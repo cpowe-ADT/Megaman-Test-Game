@@ -286,7 +286,8 @@ export class BossBeats {
     host.lockBossGate()
     host.applyBossRoomCameraLock()
     // The song's downbeat lands when the WARNING ends.
-    AudioService.playMusic(host, 'boss', { bossId: host.bossController?.blueprint.id, delayMs: BOSS_INTRO_TIMING.warningMs })
+    AudioService.playMusic(host, 'boss', { bossId: host.bossController?.blueprint.id, hold: true })
+    host.time.delayedCall(BOSS_INTRO_TIMING.warningMs, () => AudioService.releaseMusic())
     AudioService.playSfx('boss_activate')
     const phase = host.bossController?.currentPhase
     if (phase) {

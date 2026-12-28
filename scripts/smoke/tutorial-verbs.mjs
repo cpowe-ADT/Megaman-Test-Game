@@ -12,7 +12,7 @@ import path from 'node:path'
 import { chromium } from 'playwright'
 
 const INPUTS = path.resolve('scripts/smoke/inputs')
-const HINTS = ['JUMP: SPACE', 'DASH: Z', 'WALL: JUMP OFF THE WALL', 'HOLD X TO CHARGE', 'SABER: C']
+const HINTS = ['JUMP: SPACE', 'DASH: Z', 'WALL JUMP: SPACE', 'HOLD X TO CHARGE', 'SABER: C']
 const ROOK_STEPS = ['Step one.', 'Step two.', 'Step three.', 'Step four.', 'Step five.']
 
 function readRows(file) {

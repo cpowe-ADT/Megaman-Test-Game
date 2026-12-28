@@ -28,21 +28,22 @@ function padKey(action: ActionName, padBindings: PadBindings): string {
 
 export function hintText(verb: HintVerb, device: InputDevice, bindings: InputBindings, padBindings: PadBindings): string {
   const key = (action: ActionName): string => (device === 'gamepad' ? padKey(action, padBindings) : formatKeyCode(bindings[action]?.[0] ?? '?'))
-  if (verb === 'wall_jump') return 'WALL: JUMP OFF THE WALL'
   if (device === 'touch') {
     switch (verb) {
       case 'jump': return 'TAP JUMP'
       case 'dash': return 'TAP DASH'
+      case 'wall_jump': return 'WALL JUMP: TAP JUMP'
       case 'charge': return 'HOLD SHOT TO CHARGE'
       case 'saber': return 'TAP SABER'
-      case 'charge_wall': return 'CRACKED WALL: HOLD SHOT, LET GO TO BLAST IT'
+      case 'charge_wall': return 'CRACKED WALL: HOLD SHOT, LET GO'
     }
   }
   switch (verb) {
     case 'jump': return `JUMP: ${key('jump')}`
     case 'dash': return `DASH: ${key('dash')}`
+    case 'wall_jump': return `WALL JUMP: ${key('jump')}`
     case 'charge': return `HOLD ${key('shoot')} TO CHARGE`
     case 'saber': return `SABER: ${key('saber')}`
-    case 'charge_wall': return `CRACKED WALL: HOLD ${key('shoot')}, LET GO TO BLAST IT`
+    case 'charge_wall': return `CRACKED WALL: HOLD ${key('shoot')}, LET GO`
   }
 }

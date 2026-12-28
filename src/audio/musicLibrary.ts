@@ -24,7 +24,7 @@ export type MusicAssetDefinition = {
 }
 
 /** Which stage or boss a cue plays for. Without one, a cue falls back to its shared track below. */
-export type MusicContext = { stageId?: string | null; bossId?: string | null; /** Wait this long before the first note (the boss song holds for the WARNING). */ delayMs?: number }
+export type MusicContext = { stageId?: string | null; bossId?: string | null; /** Decode now, fall silent, and start on `releaseMusic()` (the boss song holds for the WARNING). */ hold?: boolean }
 
 /**
  * Every music file is normalized to one loudness target (-16 LUFS, scripts/audio/audio-lib.mjs), so every

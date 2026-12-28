@@ -11,7 +11,7 @@ _Staging: Black. The dock parallax drifts behind the text. One line per page; pa
 - **NARRATION:** Eight wardens run the city: heat, water, power, structure, transit, medicine, weather, memory. OMEGA CORE coordinates them. It was built to be trusted.
 - **NARRATION:** Tonight every district failed in the same minute. Every warden accepted an override in the next.
 - **NARRATION:** Recovery Unit 09, callsign {hero}, was built in the same program as OMEGA. It was outside the lattice, running the Sentinel Drill in the Drill Hangar.
-- **Director Iona Vale:** {hero}, this is Vale. The lattice is closed to me and only you still answer. Tonight was staged. Start at the Drill Hangar: help me prove it, or prove me wrong.
+- **Director Iona Vale:** {hero}, this is Vale. The lattice is closed to me and only you still answer. I think tonight was staged. Start at the Drill Hangar: help me prove it, or prove me wrong.
 
 ## Tutorial: Drill Hangar (Sentinel Rook)
 

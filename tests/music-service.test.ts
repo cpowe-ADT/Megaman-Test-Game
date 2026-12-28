@@ -83,8 +83,13 @@ test('the boss song waits for the WARNING, and phase two starts on a bar line of
   const service = serviceFor(h)
   try {
     h.context.currentTime = 10
-    service.playMusic(h.scene, 'boss', { bossId: 'glacier_ronin', delayMs: 1200 })
+    service.playMusic(h.scene, 'boss', { bossId: 'glacier_ronin', hold: true })
     await h.settle()
+    // Held through the WARNING however long the pause menu stays open, whatever unlocks audio meanwhile.
+    h.context.currentTime = 11.2
+    service.unlock()
+    assert.equal(h.sounding().length, 0, 'silent until released')
+    service.releaseMusic()
     const first = h.sounding()[0]
     assert.ok(Math.abs(first.startedAt! - 11.2) < 1e-9)
     const { loop } = BOSS_MUSIC.glacier_ronin
@@ -103,6 +108,25 @@ test('the boss song waits for the WARNING, and phase two starts on a bar line of
     service.playMusic(h.scene, 'stage_select')
     await h.settle()
     assert.equal(service.setMusicPhase(2), null)
+  } finally {
+    h.restore()
+  }
+})
+
+test('a held song that was stopped does not start when its timer comes', async () => {
+  const h = fakeGame()
+  const service = serviceFor(h)
+  try {
+    service.playMusic(h.scene, 'boss', { bossId: 'glacier_ronin', hold: true })
+    await h.settle()
+    service.stopMusic()
+    service.releaseMusic()
+    assert.equal(h.sounding().length, 0)
+    // Released while it still decodes: it starts when it is ready.
+    service.playMusic(h.scene, 'boss', { bossId: 'pyro_maw', hold: true })
+    service.releaseMusic()
+    await h.settle()
+    assert.equal(h.sounding().length, 1)
   } finally {
     h.restore()
   }

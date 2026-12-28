@@ -17,10 +17,10 @@ test('V11-16 hints: gamepad shows the pad button and follows a remap; touch show
   assert.equal(hintText('charge', 'gamepad', DEFAULT_BINDINGS, DEFAULT_PAD_BINDINGS), 'HOLD X TO CHARGE')
   const remapped: PadBindings = { ...DEFAULT_PAD_BINDINGS, dash: ['RB'], shoot: ['RT'] }
   assert.equal(hintText('dash', 'gamepad', DEFAULT_BINDINGS, remapped), 'DASH: RB')
-  assert.equal(hintText('charge_wall', 'gamepad', DEFAULT_BINDINGS, remapped), 'CRACKED WALL: HOLD RT, LET GO TO BLAST IT')
+  assert.equal(hintText('charge_wall', 'gamepad', DEFAULT_BINDINGS, remapped), 'CRACKED WALL: HOLD RT, LET GO')
   assert.equal(hintText('saber', 'touch', DEFAULT_BINDINGS, DEFAULT_PAD_BINDINGS), 'TAP SABER')
   assert.equal(hintText('charge', 'touch', DEFAULT_BINDINGS, DEFAULT_PAD_BINDINGS), 'HOLD SHOT TO CHARGE')
-  assert.equal(hintText('wall_jump', 'touch', DEFAULT_BINDINGS, DEFAULT_PAD_BINDINGS), 'WALL: JUMP OFF THE WALL')
+  assert.equal(hintText('wall_jump', 'touch', DEFAULT_BINDINGS, DEFAULT_PAD_BINDINGS), 'WALL JUMP: TAP JUMP')
 })
 
 test('V11-16 hints: every hint fits the lane (56 characters at the 8px pixel font)', () => {

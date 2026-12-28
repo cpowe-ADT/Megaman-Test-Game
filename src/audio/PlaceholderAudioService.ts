@@ -24,7 +24,7 @@ export const CHARGE_HOLD_RATES = { 1: 1, 2: 1.26, 3: 1.587, 4: 2 } as const
 export type SfxOptions = { x?: number; rate?: number }
 
 /** What the game asked for: a cue, its track, and the context time its first note waits for. */
-type MusicRequest = { cue: MusicCueId; track: MusicAssetDefinition; at: number; /** A phase change that came while the song was loading. */ phase?: 1 | 2 }
+type MusicRequest = { cue: MusicCueId; track: MusicAssetDefinition; hold?: boolean; /** A phase change that came while the song was loading. */ phase?: 1 | 2 }
 
 /** Exported for tests (tests/music-service.test.ts); the game uses the `AudioService` singleton. */
 export class PlaceholderAudioService {
@@ -128,17 +128,26 @@ export class PlaceholderAudioService {
 
   /**
    * Plays a cue's track. `context` picks the stage's or boss's own track (musicLibrary.resolveMusicTrack) and
-   * may hold the first note back. The previous track plays on until this one is decoded.
+   * may hold the first note back until `releaseMusic`. The previous track plays on until this one is decoded.
    */
   playMusic(scene: Phaser.Scene, cue: MusicCueId, context: MusicContext = {}): void {
     this.musicScene = scene
     this.game ??= scene.game
     const track = resolveMusicTrack(cue, context)
-    const at = (this.ensureContext()?.currentTime ?? 0) + (context.delayMs ?? 0) / 1000
-    // The same song asked for again while it loads keeps its later start.
-    this.requested = { cue, track, at: this.requested?.track.key === track.key ? Math.max(at, this.requested.at) : at }
+    this.requested = { cue, track, hold: context.hold }
+    if (context.hold) {
+      this.current = undefined
+      this.player.stop()
+    }
     // Decode now even while audio is locked, so the track is ready the moment the player unlocks it.
-    this.ensureMusicLoaded(this.requested.track)
+    this.ensureMusicLoaded(track)
+    if (this.unlocked) this.startRequestedMusic()
+  }
+
+  /** Starts a held song. The caller times it on the scene's clock, which stops in the pause menu; a stop since then wins. */
+  releaseMusic(): void {
+    if (!this.requested?.hold) return
+    this.requested.hold = false
     if (this.unlocked) this.startRequestedMusic()
   }
 
@@ -306,7 +315,7 @@ export class PlaceholderAudioService {
   private startRequestedMusic(): void {
     const request = this.requested
     const game = this.game
-    if (!request || !game || !this.musicScene || !this.enabled) return
+    if (!request || request.hold || !game || !this.musicScene || !this.enabled) return
     const { cue, track } = request
     if (this.player.key === track.key) {
       // The same song under a new cue plays on.
@@ -322,7 +331,7 @@ export class PlaceholderAudioService {
     }
     const buffer = game.cache.audio.get(track.key) as AudioBuffer
     try {
-      if (!this.player.play(track.key, buffer, track.loop, track.volume * this.musicVolumeScale, request.at)) return
+      if (!this.player.play(track.key, buffer, track.loop, track.volume * this.musicVolumeScale)) return
     } catch (error) {
       console.error(`[audio] music '${track.key}' could not start`, error)
       return

@@ -61,16 +61,15 @@ export class MusicPlayer {
     return loopPosition(phaseRegion(loop, phase), offset, context.currentTime - startedAt)
   }
 
-  /** Starts a song now or at context time `at`; whatever plays fades out from now. */
-  play(key: string, buffer: AudioBuffer, loop: MusicLoop, volume: number, at?: number): boolean {
+  /** Starts a song now; whatever plays fades out from now. */
+  play(key: string, buffer: AudioBuffer, loop: MusicLoop, volume: number): boolean {
     const context = this.context()
     this.volume = volume // before the chain exists, so the first song never opens at full level
     const chain = this.ensureChain()
     if (!context || !chain) return false
     this.stop()
     this.setVolume(volume)
-    const when = Math.max(context.currentTime, at ?? 0)
-    this.voice = this.startVoice(context, chain.input, key, buffer, loop, 1, when, 0)
+    this.voice = this.startVoice(context, chain.input, key, buffer, loop, 1, context.currentTime, 0)
     return true
   }
 
