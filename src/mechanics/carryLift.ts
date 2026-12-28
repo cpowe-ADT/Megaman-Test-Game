@@ -89,7 +89,7 @@ export type LiftCarry = { dx: number; dy: number; released: boolean }
 export function liftCarry(dx: number, dy: number, heroTop: number, ceilingBottom: number | null): LiftCarry {
   if (dy < 0 && ceilingBottom !== null) {
     const room = Math.max(0, heroTop - ceilingBottom)
-    if (-dy > room) return { dx, dy: -room, released: true }
+    if (-dy > room) return { dx, dy: -room || 0, released: true }
   }
   return { dx, dy, released: false }
 }
