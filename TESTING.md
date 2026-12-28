@@ -155,7 +155,7 @@ Do not break these without updating scripts and docs together:
 | `SMOKE_SCENARIO_TIMEOUT_MS=180000` | Per-scenario timeout; a scenario that runs longer fails with a clear timeout message and has any browser it opened force-closed. Default `120000`. |
 | `SMOKE_FORCE_FAIL=<name>` | Test-only: forces the named scenario to throw instead of running, to prove continue-on-failure and `SMOKE_FAIL_FAST` without editing a real scenario. |
 | `SMOKE_OUTPUT_DIR=<path>` | Overrides the smoke run folder instead of the default `output/smoke-runs/<ISO timestamp>`. |
-| `SMOKE_PORT=4400` | Smoke server port; default `4173`, bound to `127.0.0.1` with strict port selection. |
+| `SMOKE_PORT=4400` | Smoke server port; default `4173`, bound to `127.0.0.1`. A port already in use stops the run at once (the sweep and `perf:footprint` too), so a run never tests another server's build. |
 | `SMOKE_TIER=fast` | Runs only `scripts/smoke/tiers.json`'s `fast` list (full names or numeric prefix); unset or any other value runs every registered scenario. See "Smoke Tiers" above. |
 | `MUSIC_PROBE_PORT=4191` | `66-production-music`'s own `vite preview` port (default `4191`); distinct from `SMOKE_PORT` because this scenario always serves the real `dist/`, never the ambient `SMOKE_SERVER`. |
 | `SWEEP_PORT=4401` | Visual-sweep server port; default `4173`. Use different ports for concurrent browser runs. |
