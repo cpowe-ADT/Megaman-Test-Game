@@ -175,6 +175,8 @@ export const TIDE_REAVER_PLATFORMS: StagePlatformDefinition[] = [
   ledge('tide_shaft_8', 3296, 3360, -112),
   ledge('tide_shaft_top', 3488, 3568, -150),
   ledge('tide_shaft_alcove', 3184, 3232, -196),
+  // V11-14: the shaft's bonus, a hop (46px) above the top ledge: a fast climber has the wait for the exit sluice to spend on it.
+  ledge('tide_shaft_bonus', 3496, 3560, -196),
   // The flooded works and the lower lock.
   // The drop off the shaft's exit lands on 256px of open floor (3584-3840) before the headwind pit.
   block('tide_works_deck', 3968, 4032, 196),
@@ -199,7 +201,7 @@ export const TIDE_REAVER_CURRENTS: CurrentZoneDefinition[] = [
 ]
 
 export const TIDE_REAVER_WATER: WaterLevelGateDefinition[] = [
-  // Teach: the water behind the first sluice falls, holds low for 3s (the gate is open), and rises.
+  // Teach: the water behind the first sluice falls, holds low for 3s (the gate is open), and rises (V11-14: 5.5s a cycle, was 8.5s; so the longest wait is 2.5s).
   {
     id: 'tide_lock_teach',
     x: 1112,
@@ -207,7 +209,7 @@ export const TIDE_REAVER_WATER: WaterLevelGateDefinition[] = [
     highY: 140,
     lowY: 232,
     bottomY: FLOOR,
-    timing: { highMs: 1500, fallMs: 2000, lowMs: 3000, riseMs: 2000 },
+    timing: { highMs: 500, fallMs: 1000, lowMs: 3000, riseMs: 1000 },
     gate: { x: 1104, top: 0, bottom: FLOOR }
   },
   // Secret: the float basin climbs to 28px over the sub tank ledge's top, then drains below the floor.
@@ -222,7 +224,7 @@ export const TIDE_REAVER_WATER: WaterLevelGateDefinition[] = [
     lowY: TIDE_SHAFT_LOW_Y,
     lowYFlagged: TIDE_SHAFT_LOW_Y - TIDE_SHAFT_NOTCH_PX,
     bottomY: FLOOR,
-    timing: { highMs: 2500, fallMs: 3500, lowMs: 3500, riseMs: 3500 },
+    timing: { highMs: 1000, fallMs: 2500, lowMs: 3500, riseMs: 2500 },
     gate: { x: 3576, top: -252, bottom: -150 }
   },
   {
@@ -232,7 +234,7 @@ export const TIDE_REAVER_WATER: WaterLevelGateDefinition[] = [
     highY: 132,
     lowY: 230,
     bottomY: FLOOR,
-    timing: { highMs: 1500, fallMs: 1500, lowMs: 2500, riseMs: 1500, phaseMs: 3000 },
+    timing: { highMs: 500, fallMs: 1000, lowMs: 2500, riseMs: 1000, phaseMs: 3000 },
     gate: { x: 4224, top: 0, bottom: FLOOR }
   },
   ...TIDE_REAVER_FLOOR_GAPS.map(pool)
@@ -257,7 +259,7 @@ export const TIDE_REAVER_LOCATION_ANCHORS: LocationAnchors = {
   pickup_bonus: { x: 4560, y: 227, rest: 'ground' },
   // Part 13e (EVAL-P13-010), the Decision: one extra life per warden stage on a detour; a short side trip on
   // the main ground, verified grounded against the real stage geometry.
-  extra_life: { x: 4360, y: 228, rest: 'ground' }
+  extra_life: { x: 3528, y: -204, rest: 'ground' }
 }
 
 /**

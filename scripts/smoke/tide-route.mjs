@@ -186,8 +186,8 @@ export async function runTideRouteScenario(name, { outputDir, storyUrl, readStat
     assert.ok(walk.x >= 1060 && walk.hp > 0, `walked to the first sluice (${JSON.stringify(walk)})`)
     mark('a')
 
-    // (c) The sluice: shut while the water behind it is high (1.5s high, then 2s falling), open at low water (3s).
-    await setClock(17000)
+    // (c) The sluice: shut while the water behind it is high (0.5s high, then 1s falling), open at low water (3s); V11-14 cycle 5.5s.
+    await setClock(16500)
     const held = await drive({ targetX: 1140, maxFrames: 40, stallJumps: false })
     state = await readState(page)
     evidence.teachGateClosed = { held, water: water(state, 'tide_lock_teach') }
@@ -195,11 +195,11 @@ export async function runTideRouteScenario(name, { outputDir, storyUrl, readStat
     await capture('teach-sluice-closed')
     // Each phase-dependent step sets the clock just before its stepped drive, and asserts on a state read before
     // its capture: under load a screenshot or a real-time wait can outlast a 3s hold.
-    await setClock(20500)
+    await setClock(18000)
     state = await readState(page)
     assert.deepEqual([water(state, 'tide_lock_teach').phase, water(state, 'tide_lock_teach').gateClosed], ['low', false], 'low water opens the sluice')
     await capture('teach-sluice-open')
-    await setClock(20500)
+    await setClock(18000)
     const through = await drive({ clearEnemies: true, targetX: 1400, maxFrames: 150 })
     evidence.teachGateOpen = { through, water: water(state, 'tide_lock_teach') }
     state = await waitForState(page, (next) => next.stageRuntime?.checkpointIndex === 1, 6000, 'checkpoint 2 on real input')
@@ -317,22 +317,28 @@ export async function runTideRouteScenario(name, { outputDir, storyUrl, readStat
     assert.ok(capsuleChecks.includes('tide_reaver:capsule'), `capsule collected in the alcove (${capsuleChecks})`)
     await capture('capsule')
     await skipDialogue()
-    await setClock(39000)
+    await setClock(38000)
     await place(3528, -172)
     const blocked = await drive({ targetX: 3620, maxFrames: 40 })
     state = await readState(page)
     evidence.shaftBlocked = { blocked, water: water(state, 'tide_shaft_water') }
     assert.ok(blocked.x < 3568 && water(state, 'tide_shaft_water').gateClosed === true, `the exit sluice holds at high water (${JSON.stringify(evidence.shaftBlocked)})`)
-    await setClock(45000)
+    await setClock(41500)
     await standing('standing on the top ledge at low water')
-    await setClock(45000)
+    await setClock(41500)
     state = await readState(page)
     assert.deepEqual([water(state, 'tide_shaft_water').phase, water(state, 'tide_shaft_water').gateClosed], ['low', false], 'low water opens the exit sluice')
     // The water pilot: the radio fired at checkpoint 2, so the low line reads 186 here, not its base 230
     // (`tideReaver.ts`'s TIDE_SHAFT_LOW_Y minus TIDE_SHAFT_NOTCH_PX) -- one notch higher for the rest of the stage.
     assert.equal(water(state, 'tide_shaft_water').surfaceY, 186, `the flagged low line, one notch higher (${JSON.stringify(water(state, 'tide_shaft_water'))})`)
     await capture('shaft-low')
-    await setClock(45000)
+    // V11-14: the shaft's bonus ledge, a hop over the top ledge, holds the extra life (it left the works floor).
+    await place(3528, -232)
+    await advanceFrames(page, 30)
+    assert.ok((await collected()).includes('tide_reaver:extra_life'), 'the extra life on the shaft bonus ledge is collected')
+    await capture('shaft-bonus')
+    await place(3528, -172)
+    await setClock(41500)
     const exit = await drive({ targetX: 3640, maxFrames: 120 })
     state = await waitForState(page, (next) => next.newPlayer?.locomotion?.grounded === true && next.player.x > 3584, 8000, 'landed on the works floor past the right wall')
     evidence.shaftExit = { exit, landed: state.player }
