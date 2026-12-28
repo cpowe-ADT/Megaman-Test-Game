@@ -13,6 +13,7 @@ import { Save } from '../../systems/Save'
 import { SegmentTelemetry, segmentIdFor } from '../../telemetry/segmentTelemetry'
 import { omegaActsOf } from './OmegaActs'
 import type { StoryDirector } from './StoryDirector'
+import { isLeaving } from '../sceneFades'
 
 /** A plain 2D point, used instead of `Phaser.Math.Vector2` so this module has no runtime Phaser dependency. */
 export interface Vec2 {
@@ -136,7 +137,7 @@ export class DeathSequence {
     if (host.storyDirector) {
       host.storyDirector.onCheckpoint(host.currentCheckpointIndex, nextCheckpoint)
     } else {
-      host.showStageToast(`Checkpoint ${host.currentCheckpointIndex + 1}`, 900)
+      host.showStageToast('CHECKPOINT', 900)
     }
     if (host.currentCheckpointIndex >= stage.arena.checkpoints.length - 1 || host.player.x >= stage.arena.bossRoom.x) {
       host.activateBossEncounter()
@@ -298,6 +299,8 @@ export class DeathSequence {
       host.cameras?.main?.fadeOut(timeline.fadeOutMs, 0, 0, 0)
     })
     host.time.delayedCall(timeline.respawnAtMs, () => {
+      // Left through the pause menu during the beats: the fade to Stage Select or the title is already running.
+      if (isLeaving(host)) return
       if (lastLife) {
         // The last life plays the same beats (V11-04), then Game Over in place of the respawn.
         host.fallingToDeath = false

@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { fadeToScene } from './sceneFades'
 import AudioService from '../audio'
 import { BOSS_ROSTER } from '../bosses/roster'
 import type { BossId } from '../bosses/types'
@@ -127,6 +128,6 @@ export class BossIntroScene extends Phaser.Scene {
     if (this.finished) return
     this.finished = true
     this.sequence.skip()
-    this.scene.start('Game', this.sceneData)
+    fadeToScene(this, 'Game', this.sceneData)
   }
 }

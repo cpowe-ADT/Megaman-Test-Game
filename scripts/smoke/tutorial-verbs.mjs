@@ -23,8 +23,9 @@ function assertLaneInBounds(state, label) {
   const bounds = state.ticker?.bounds
   assert.ok(bounds, `${label}: lane bounds reported`)
   assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 448, `${label}: lane inside the frame horizontally`)
-  assert.ok(bounds.y >= 58 && bounds.y + bounds.height <= 252, `${label}: lane below the HUD band`)
-  // 05c playtest: the lane hangs from the HUD band; at the frame bottom it covered the hero's feet.
+  // V11-10: the lane sits between the HUD's rails (hudLayout: x 8..32 and 428..440), not under a 58 px band.
+  assert.ok(bounds.y >= 8 && bounds.x >= 32 && bounds.x + bounds.width <= 428, `${label}: lane clear of the HUD rails`)
+  // 05c playtest: the lane hangs from the top; at the frame bottom it covered the hero's feet.
   assert.ok(bounds.y + bounds.height <= 160, `${label}: lane ends at ${bounds.y + bounds.height}, over the floor row`)
 }
 
@@ -159,7 +160,7 @@ export async function runTutorialVerbsScenario(name, { outputDir, storyUrl, read
     assert.ok(ledgeB.newPlayer?.locomotion?.grounded, 'the dash jump ends grounded')
     assert.ok(ledgeB.player.x >= 812 && ledgeB.player.x <= 884 && ledgeB.player.y < 190, `a dash jump lands on ledge B (x ${ledgeB.player.x}, y ${ledgeB.player.y})`)
 
-    // 3 wall kick: from x 900, one replay and no warp climbs the two-screen shaft, clears the right
+    // 3 wall kick: from x 900, one replay and no warp each climbs the two-screen shaft, clears the right
     // wall and walks out past the gate at 1344; the camera must scroll up with the hero.
     await warp(900)
     await shield()
@@ -171,28 +172,32 @@ export async function runTutorialVerbsScenario(name, { outputDir, storyUrl, read
     await capture('shaft-coach')
     await replay('jump')
     assert.equal((await lock(2)).phase, 'locked', 'a ground jump does not open the wall lock')
-    await page.evaluate(() => {
-      const game = window.__phaserGame.scene.getScenes(true)[0]
-      window.__climb = { minScrollY: game.cameras.main.scrollY, minHeroY: game.player.y, startX: game.player.x }
-      window.__climbProbe = () => {
-        window.__climb.minScrollY = Math.min(window.__climb.minScrollY, game.cameras.main.scrollY)
-        window.__climb.minHeroY = Math.min(window.__climb.minHeroY, game.player.y)
-      }
-      game.events.on('postupdate', window.__climbProbe)
-    })
-    await replay('wall-kick')
-    const climb = await page.evaluate(() => {
-      window.__phaserGame.scene.getScenes(true)[0].events.off('postupdate', window.__climbProbe)
-      return window.__climb
-    })
-    // The climb ends in the charge room, so this frame shows the charge key hint over the armored frame.
-    const climbed = await capture('shaft-exit-charge-hint')
-    fs.writeFileSync(path.join(dir, 'climb.json'), JSON.stringify({ ...climb, endX: climbed.player.x, cameraBlock: climbed.camera ?? null }, null, 2))
-    assert.ok(climb.startX <= 902, `the climb starts at x 900 (${climb.startX})`)
-    assert.equal(locksOf(climbed)[2].phase, 'open', 'a wall kick opens the shaft lock')
-    assert.ok(climb.minHeroY < -136, `the hero clears the right wall top (peak y ${climb.minHeroY})`)
-    assert.ok(climb.minScrollY < -100, `the camera scrolls up with the climb (min scrollY ${climb.minScrollY})`)
-    assert.ok(climbed.player.x > 1344, `the hero walks out past the shaft gate (x ${climbed.player.x})`)
+    // Twice: quick taps that kick from wall to wall, then held jumps up the right wall.
+    for (const file of ['wall-kick-taps', 'wall-kick']) {
+      if (file === 'wall-kick') { await warp(900); await place(900, 214); await shield() }
+      await page.evaluate(() => {
+        const game = window.__phaserGame.scene.getScenes(true)[0]
+        window.__climb = { minScrollY: game.cameras.main.scrollY, minHeroY: game.player.y, startX: game.player.x }
+        window.__climbProbe = () => {
+          window.__climb.minScrollY = Math.min(window.__climb.minScrollY, game.cameras.main.scrollY)
+          window.__climb.minHeroY = Math.min(window.__climb.minHeroY, game.player.y)
+        }
+        game.events.on('postupdate', window.__climbProbe)
+      })
+      await replay(file)
+      const climb = await page.evaluate(() => {
+        window.__phaserGame.scene.getScenes(true)[0].events.off('postupdate', window.__climbProbe)
+        return window.__climb
+      })
+      // The climb ends in the charge room, so this frame shows the charge key hint over the armored frame.
+      const climbed = await capture(file === 'wall-kick' ? 'shaft-exit-charge-hint' : 'shaft-exit-taps')
+      fs.writeFileSync(path.join(dir, `climb-${file}.json`), JSON.stringify({ ...climb, endX: climbed.player.x, cameraBlock: climbed.camera ?? null }, null, 2))
+      assert.ok(climb.startX <= 902, `${file}: the climb starts at x 900 (${climb.startX})`)
+      assert.equal(locksOf(climbed)[2].phase, 'open', `${file}: a wall kick opens the shaft lock`)
+      assert.ok(climb.minHeroY < -136, `${file}: the hero clears the right wall top (peak y ${climb.minHeroY})`)
+      assert.ok(climb.minScrollY < -100, `${file}: the camera scrolls up with the climb (min scrollY ${climb.minScrollY})`)
+      assert.ok(climbed.player.x > 1344, `${file}: the hero walks out past the shaft gate (x ${climbed.player.x})`)
+    }
 
     // 4 charge: the climb ends inside the charge room; a pellet does not count, a charged shot does.
     await shield()
@@ -250,14 +255,14 @@ export async function runTutorialVerbsScenario(name, { outputDir, storyUrl, read
     assert.ok(scrap.player.x < 2240, `the scrap gate blocks the walk (x ${scrap.player.x})`)
     await replay('pellet')
     assert.equal((await lock(4)).phase, 'locked', 'a pellet does not break the scrap gate')
-    // The scrap gate art (mechanics_v1) and its sign: the key and verb from the bindings, on screen below the HUD band.
+    // The scrap gate art (mechanics_v1) and its sign: the key and verb from the bindings, on screen below the HUD's name rows (V11-10: 38 px, was a 58 px band).
     const signed = await capture('scrap-gate-sign')
     const scrapLock = locksOf(signed)[4]
     assert.equal(scrapLock.gateFrame, 'mechanics_v1/scrap_gate/000', 'an intact scrap gate')
     assert.deepEqual([scrapLock.sign?.visible, scrapLock.sign?.text], [true, 'C  SLASH'], 'the gate sign reads C  SLASH')
     const { x: signX, y: signY, width: signW, height: signH } = scrapLock.sign
-    const inView = signX - signW / 2 >= signed.camera.scrollX && signX + signW / 2 <= signed.camera.scrollX + 448 && signY - signH / 2 >= signed.camera.scrollY + 58 && signY + signH / 2 <= signed.camera.scrollY + 252
-    assert.ok(inView, `sign inside the view below the HUD band (${JSON.stringify(scrapLock.sign)}, camera ${signed.camera.scrollX}, ${signed.camera.scrollY})`)
+    const inView = signX - signW / 2 >= signed.camera.scrollX && signX + signW / 2 <= signed.camera.scrollX + 448 && signY - signH / 2 >= signed.camera.scrollY + 38 && signY + signH / 2 <= signed.camera.scrollY + 252
+    assert.ok(inView, `sign inside the view below the HUD's name rows (${JSON.stringify(scrapLock.sign)}, camera ${signed.camera.scrollX}, ${signed.camera.scrollY})`)
     await replay('saber')
     const cut = await capture('saber')
     assert.deepEqual([locksOf(cut)[4].phase, locksOf(cut)[4].progress], ['open', 3], 'three saber cuts break the scrap gate')
@@ -327,7 +332,7 @@ export async function runTutorialVerbsScenario(name, { outputDir, storyUrl, read
     const stageRadio = enqueued.filter((item) => item.kind === 'radio')
     assert.ok(stageRadio.length >= 1, 'the stage radio queued')
     assert.ok(stageRadio.every((item) => item.heroX >= 1380), `the radio queues at the shaft exit checkpoint, never before (x ${stageRadio.map((item) => Math.round(item.heroX))})`)
-    const dashExit = enqueued.find((item) => item.kind === 'toast' && item.text === 'Checkpoint 2')
+    const dashExit = enqueued.find((item) => item.kind === 'toast' && item.text === 'CHECKPOINT')
     assert.ok(dashExit && dashExit.heroX >= 896 && dashExit.heroX < 1000, 'checkpoint 2 at the dash exit shows its toast and queues no radio')
     fs.writeFileSync(path.join(dir, 'lane-log.json'), JSON.stringify(laneLog, null, 2))
     for (const entry of laneLog.filter((item) => item.kind === 'hint' || /rook/i.test(item.speaker ?? ''))) {

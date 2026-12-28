@@ -1,16 +1,16 @@
-# Rendering: pixel art at integer zoom, text at device resolution
+# Rendering: pixel art on a whole-number canvas, fitted to the window, text at device resolution
 
 - Status: canonical
 - Owner scope: runtime
-- Last reviewed: 2026-09-25 (part 12i: the bundled pixel font and the per-surface font decision)
+- Last reviewed: 2026-12-28 (v1.1: the canvas fills the window)
 
 The game is authored at 448x252 (`GAME_WIDTH`, `GAME_HEIGHT` in `src/config/renderPolicy.ts`). Every gameplay and UI coordinate stays in that space.
 
 ## How a frame reaches the screen
 
-1. `resolveRenderScale(window.innerWidth, window.innerHeight, devicePixelRatio)` (`src/config/hdRenderMath.ts`) picks the window zoom (`resolveGameZoom`: the largest whole number from 2x up, the exact ratio below that) and multiplies it by the device pixel ratio. Products within 2% of a whole number snap to it, so a 1.5x window on a 2x display is an exact 3x canvas. The result is capped at `MAX_RENDER_SCALE` (6): uncapped, a 2560x1440 window on a 2x display was a 4480x2520 canvas (45MB per buffer) with every Text at resolution 10.
-2. The Phaser canvas is created at `448 * scale` by `252 * scale` with CSS zoom `cssZoom` (`1 / dpr` below the cap, `zoom / scale` above it), so it always occupies `448 * zoom` CSS pixels. Below the cap it holds one canvas pixel per device pixel; above it the browser scales the canvas up with nearest-neighbour (`antialias: false` makes Phaser set `image-rendering: pixelated`). Game-pixel edges stay exact because a game pixel is 6 canvas pixels and a whole number (`zoom * dpr`) of device pixels; only anti-aliased text edges are resampled.
-3. Every scene's main camera is an `HdCamera` (`src/config/hdRender.ts`) at zoom `scale`. Sprites therefore land on whole device pixels, exactly as the old CSS scaling did.
+1. `resolveRenderScale(window.innerWidth, window.innerHeight, devicePixelRatio)` (`src/config/hdRenderMath.ts`) picks the window zoom and the canvas scale. The zoom (`resolveGameZoom`) is the exact fit, so the game fills the window on its limiting axis (V11-11; until v1.1 it was the largest whole number, which left a 1280x720 window 70% full); Options `Pixel scaling: INTEGER` keeps whole-number zoom and its letterbox. The scale is zoom times device pixel ratio rounded up to a whole number (down when within 2%), at most `MAX_RENDER_SCALE` (6): uncapped, a 2560x1440 window on a 2x display was a canvas of 45MB per buffer with every Text at resolution 10.
+2. The Phaser canvas is created at `448 * scale` by `252 * scale` with CSS zoom `zoom / scale`. Every game pixel is the same whole number of canvas pixels. When a game pixel also covers a whole number of device pixels the browser scales with nearest-neighbour and edges are exact; at any other window size nearest-neighbour would drop or double rows, so the canvas is smoothed (`canvasNeedsSmoothing`), which only softens an edge by a fraction of a device pixel.
+3. Every scene's main camera is an `HdCamera` (`src/config/hdRender.ts`) at zoom `scale`. Sprites therefore land on whole canvas pixels.
 4. Every `Text` object is created through patched `add.text` / `make.text` factories that set `resolution = scale`, so its internal canvas is rendered at device resolution and drawn 1:1. That is what makes text HD at any window size. `BitmapText` (the HUD digits font) is pixel art and scales like a sprite.
 5. On window resize `installHdRendering(...).refresh()` recomputes the scale, resizes the canvas, re-zooms the active cameras and re-renders tracked text.
 
@@ -44,7 +44,8 @@ Phaser zooms a camera around its centre. With a 448*scale canvas and zoom `scale
 
 ## Gates
 
+- `tests/integer-zoom.test.ts`: the canvas fills at least 95% of common desktop and phone windows on the limiting axis.
 - `tests/hd-render.test.ts`: render-scale selection, the scale cap and CSS zoom, and the top-left scroll math.
 - Smoke `40-hd-render`: a 896x504 window gets a 896x504 canvas, camera zoom 2 with origin (0,0), text resolution 2 with a 2x text canvas, identical ground and HUD-frame pixels to the 448x252 window, and shrinks back on resize; Title, Options and Stage Select text stays inside the frame at 2x (`menus-2x.json`, `menu-*-2x.png`).
 - `npm run perf:footprint` (hiDpi scenario): the canvas at 1512x860, 1920x1080 and 2560x1440 at 2x never exceeds 2688x1512.
-- The visual sweep runs at 1280x720 (zoom 2), so its boss-room screenshots show HD text.
+- The visual sweep runs at 1280x720 (canvas 3x, fitted), so its boss-room screenshots show HD text.

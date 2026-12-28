@@ -14,9 +14,9 @@
  */
 import Phaser from 'phaser'
 import { GAME_HEIGHT, GAME_WIDTH } from './renderPolicy'
-import { centerScroll, clampScroll, worldViewFor, type RenderScale } from './hdRenderMath'
+import { canvasNeedsSmoothing, centerScroll, clampScroll, worldViewFor, type RenderScale } from './hdRenderMath'
 
-export { resolveRenderScale, clampScroll, centerScroll, worldViewFor } from './hdRenderMath'
+export { canvasNeedsSmoothing, resolveRenderScale, clampScroll, centerScroll, worldViewFor } from './hdRenderMath'
 export type { RenderScale } from './hdRenderMath'
 
 type BoundsRect = { x: number; y: number; width: number; height: number; centerX: number; centerY: number }
@@ -198,7 +198,12 @@ export function installHdRendering(game: Phaser.Game, options: InstallHdRenderin
   current = options.measure()
   patchTextFactories()
 
+  const applyCanvasFilter = (): void => {
+    if (game.canvas) game.canvas.style.imageRendering = canvasNeedsSmoothing(current) ? 'auto' : 'pixelated'
+  }
+
   const bindScenes = (): void => {
+    applyCanvasFilter()
     game.scene.scenes.forEach((scene) => {
       scene.events.on(Phaser.Scenes.Events.START, () => applyToScene(scene))
       // A scene paused under a menu misses refresh(); catch up when it comes back.
@@ -217,6 +222,7 @@ export function installHdRendering(game: Phaser.Game, options: InstallHdRenderin
   const refresh = (): void => {
     const next = options.measure()
     current = next
+    applyCanvasFilter()
     if (Math.abs(game.scale.zoom - next.cssZoom) > 0.0001) game.scale.setZoom(next.cssZoom)
     const width = Math.round(GAME_WIDTH * next.scale)
     const height = Math.round(GAME_HEIGHT * next.scale)

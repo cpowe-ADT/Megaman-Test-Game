@@ -36,12 +36,34 @@ def find_period(image: Image.Image, lo: int, hi: int) -> tuple[int, float]:
     return best, best_err
 
 
+BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
+
+
+def seamless(image: Image.Image, period: int, seam: int, cell: int = 3) -> Image.Image:
+    """One period whose first `seam` columns dissolve from the art that follows it, so the wrap has no hard edge.
+
+    The model's repeat is close but not exact (Weather's clouds jumped at the join). An ordered dither keeps every
+    pixel a drawn colour: a plain cross-fade would smear the palette. `cell` is the source size of a game pixel.
+    """
+    tile = image.crop((0, 0, period, image.height))
+    seam = min(seam, image.width - period)
+    src, out = image.load(), tile.load()
+    for x in range(max(0, seam)):
+        keep_next = 1 - (x + 0.5) / seam
+        for y in range(image.height):
+            if keep_next * 16 > BAYER[(y // cell) % 4][(x // cell) % 4] + 0.5:
+                out[x, y] = src[period + x, y]
+    return tile
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--in", dest="input_path", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--factor", type=int, default=3)
     parser.add_argument("--key", action="store_true", help="key the magenta background to transparency")
+    parser.add_argument("--seam", type=int, default=0, help="source columns to dissolve across the join (v1.1: 150)")
+    parser.add_argument("--min-overlap", type=int, default=300, help="source columns that must remain past the period to compare")
     parser.add_argument("--min-period", type=int, default=320)
     args = parser.parse_args()
 
@@ -49,10 +71,10 @@ def main() -> None:
     if args.key:
         image = cutter.defringe(cutter.key_magenta(image, 60))
     # At least 300 compared columns: near the full width the error is averaged over too few and wins by accident.
-    period, err = find_period(image, args.min_period, image.width - 300)
+    period, err = find_period(image, args.min_period, image.width - args.min_overlap)
     # Snap the period to the downscale factor so the cut layer's width is a whole number of game pixels.
     period -= period % args.factor
-    tile = image.crop((0, 0, period, image.height))
+    tile = seamless(image, period, args.seam)
     small = cutter.decast_image(cutter.hard_alpha(cutter.mode_downscale(tile, 1 / args.factor, colors=40)))
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     small.save(args.out)

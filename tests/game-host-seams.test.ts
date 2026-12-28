@@ -4,6 +4,8 @@ import { CameraDirector, type CameraDirectorHost } from '../src/scenes/game/Came
 import { DeathSequence, type DeathSequenceHost } from '../src/scenes/game/DeathSequence'
 import { RunState, type RunStateHost } from '../src/scenes/game/RunState'
 import { OmegaActs } from '../src/scenes/game/OmegaActs'
+import { fadeOutThen } from '../src/scenes/sceneFades'
+import { AUTOMATION } from '../src/config/automation'
 import { DevUx, type DevUxHost } from '../src/scenes/game/DevUx'
 import { SHAKES } from '../src/player/hitFeel'
 import { Save } from '../src/systems/Save'
@@ -250,6 +252,23 @@ test('V11-04 the last blow clears the run, and neither autosave nor Save Game wr
   assert.equal(Save.loadActiveRun(), null)
   Object.assign(host, { playerLives: 1 })
   assert.ok(runState.captureActiveRunSnapshot(), 'a death with a life left still saves')
+})
+
+test('V11-04 leaving during the last-life burst is not overtaken by Game Over, nor a death with lives left by the respawn', (t) => {
+  const { cosmetics } = AUTOMATION
+  Object.assign(AUTOMATION, { cosmetics: true })
+  t.after(() => Object.assign(AUTOMATION, { cosmetics }))
+  for (const playerLives of [1, 3]) {
+    const timers: Array<() => void> = []
+    const { host, log } = makeDeathHost({ playerLives, respawnPoint: { x: 1, y: 1 }, time: { now: 0, delayedCall: (_delay: number, callback: () => void) => timers.push(callback) } } as unknown as Partial<DeathSequenceHost>)
+    Object.assign(host.scene, { isActive: () => true })
+    Object.assign(host, { events: { emit: () => true, once: () => {} }, cameras: { main: { once: () => {}, fadeOut: () => {}, fadeEffect: { start: () => {} } } } })
+    new DeathSequence(host).killPlayer('damage')
+    fadeOutThen(host as never, () => {})
+    timers.forEach((timer) => timer())
+    assert.equal(log.includes('gameOver'), false)
+    assert.equal(log.includes('sessionStats.respawn'), false)
+  }
 })
 
 test('V11-04 the archive keeps its run at the last blow: the continue is written while a life is still counted', () => {
