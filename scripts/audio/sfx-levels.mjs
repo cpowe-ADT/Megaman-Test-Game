@@ -5,7 +5,7 @@
 //
 //   node scripts/audio/sfx-levels.mjs            write the volumes
 //   node scripts/audio/sfx-levels.mjs --check    fail if the committed volumes are off (npm run audio:check runs it)
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { decodeMono, rms, round } from './audio-lib.mjs'
@@ -41,11 +41,12 @@ export function loudestWindowDb(samples) {
   return 20 * Math.log10(Math.max(1e-6, best))
 }
 
-/** Every sound file the library names, by key. */
+/** Every sound file on disk, by key (its file name), as sfxLibrary.ts resolves them. */
 export function sfxFiles() {
-  const source = readFileSync(resolve(ROOT, 'src/audio/sfxLibrary.ts'), 'utf8')
   const files = {}
-  for (const match of source.matchAll(/^ {2}(\w+): \{ path: (?:'([^']+)'|`\$\{GENERATED\}\/([^`]+)`)/gm)) files[match[1]] = match[2] ?? `assets/audio/sfx/generated/${match[3]}`
+  for (const dir of ['assets/audio/sfx', 'assets/audio/sfx/generated']) {
+    for (const name of readdirSync(resolve(ROOT, dir))) if (/\.(ogg|wav)$/.test(name)) files[name.replace(/\.\w+$/, '')] = `${dir}/${name}`
+  }
   return files
 }
 
@@ -56,7 +57,7 @@ export function measureSfxVolumes() {
   for (const { level, keys } of SFX_LEVELS) {
     for (const key of keys.split(' ')) {
       if (!files[key]) {
-        problems.push(`'${key}' has a level but no sound in sfxLibrary.ts`)
+        problems.push(`'${key}' has a level but no file in assets/audio/sfx`)
         continue
       }
       const measured = loudestWindowDb(decodeMono(resolve(ROOT, files[key]), RATE))

@@ -42,13 +42,14 @@ test('the generated loop table matches the manifest, and every loop fits its fil
       assert.equal(loop.oneShot, true)
       continue
     }
-    assert.deepEqual([loop.loopStart, loop.loopEnd, loop.barSeconds], [entry.loopStart, entry.loopEnd, entry.barSeconds], id)
+    const points = (from: typeof entry | MusicLoop) => [from.loopStart, from.loopEnd, from.barSeconds, from.phaseTwo?.from, from.phaseTwo?.loopStart, from.phaseTwo?.loopEnd]
+    points(loop).forEach((value, index) => assert.ok(value === points(entry)[index] || Math.abs(value! - points(entry)[index]!) < 1e-6, `${id}: point ${index} is ${value}, the file has ${points(entry)[index]}`))
     for (const phase of [1, 2] as const) {
-      const points = phaseRegion(loop, phase)
-      if (!points) continue
-      assert.ok(points.loopEnd < entry.seconds, `${id}: the loop ends after the file`)
-      assert.ok(phaseEntry(loop, phase) < points.loopStart)
-      const bars = (points.loopEnd - points.loopStart) / entry.barSeconds
+      const region = phaseRegion(loop, phase)
+      if (!region) continue
+      assert.ok(region.loopEnd < entry.seconds, `${id}: the loop ends after the file`)
+      assert.ok(phaseEntry(loop, phase) < region.loopStart)
+      const bars = (region.loopEnd - region.loopStart) / entry.barSeconds
       assert.ok(Math.abs(bars - entry.loopBars) < 1e-3, `${id}: ${bars} bars`)
     }
   }

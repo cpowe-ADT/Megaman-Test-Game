@@ -20,7 +20,7 @@ export const STAGE_SCORES = {
     B: '8.6 10.2 8.4 6.4 | 9.6 11.2 9.4 7.4 | 10.4 9.2 8.2 5.8 | 6.6 4.2 2.8', chordsB: ['6', '7', '1', '2']
   },
   tide_reaver: {
-    tonic: 60, scale: 'dorian', bpm: 124, form: 40, mood: 'reservoir, half-time with long falling sighs',
+    tonic: 60, scale: 'dorian', bpm: 124, form: 32, mood: 'reservoir, half-time with long falling sighs',
     A: '10.6 9.2 8.6 5.2 | 6.6 8.2 11.4 10.2 9.2 | 9.6 8.2 7.6 9.2 | 8.4 5.2 8.2 10.8', chordsA: ['1', '4', '7', '1'],
     A2nd: '9.4 11.4 9.6 r.2', turn: '7',
     B: '12.8 10.4 7.4 | 11.8 9.8 | 8.4 11.4 10.2 8.2 6.4 | 8.12 r.4', chordsB: ['3', '7', '4', '1']
@@ -56,7 +56,7 @@ export const STAGE_SCORES = {
     B: '13.6 12.2 10.8 | 12.6 10.2 7.8 | 9.4 7.4 12.8 | 11.8 9.6 r.2', chordsB: ['6', '3', '5', '2']
   },
   glacier_ronin: {
-    tonic: 62, scale: 'aeolian', bpm: 120, form: 40, mood: 'frozen archive, bells and space',
+    tonic: 62, scale: 'aeolian', bpm: 120, form: 32, mood: 'frozen archive, bells and space',
     A: '8.2 9.2 10.8 5.4 | 7.2 8.2 9.8 4.4 | 6.2 7.2 8.6 10.6 | 9.8 7.4 r.4', chordsA: ['1', '7', '6', '7'],
     A2nd: '9.8 5.4 r.4', turn: '5',
     B: '10.12 8.4 | 9.12 7.4 | 8.6 5.2 10.8 | 9.12 r.4', chordsB: ['6', '7', '1', '5']

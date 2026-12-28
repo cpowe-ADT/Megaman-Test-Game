@@ -245,7 +245,7 @@ export class PlaceholderAudioService {
     const asset = SFX_ASSETS[key]
     const seconds = (game.cache.audio.get(key) as AudioBuffer | undefined)?.duration ?? 0.3
     if (!this.sfxVoices.admit(key, (this.context?.currentTime ?? 0) * 1000, seconds)) return false
-    const takes = [key, ...(asset.variants ?? [])].filter((take) => game.cache.audio.exists(take))
+    const takes = asset.takes.filter((take) => game.cache.audio.exists(take))
     const take = takes[Math.floor(Math.random() * takes.length)]
     const camera = this.musicScene?.cameras?.main
     try {

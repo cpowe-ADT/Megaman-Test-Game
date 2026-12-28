@@ -87,30 +87,30 @@
     "scale": "dorian"
    },
    "introBars": 2,
-   "loopBars": 40,
-   "seconds": 85.262,
+   "loopBars": 32,
+   "seconds": 69.778,
    "sampleRate": 32000,
    "barSeconds": 1.9355,
    "loopStart": 7.742,
-   "loopEnd": 85.162,
+   "loopEnd": 69.678,
    "seamDb": [
     -63.4
    ],
-   "loudnessLufs": -16.01,
-   "truePeakDbtp": -2.49,
-   "rangeLu": 3.9,
+   "loudnessLufs": -15.91,
+   "truePeakDbtp": -2.14,
+   "rangeLu": 3.3,
    "masterEqDb": [
     [
      0.8,
-     3.9,
+     4.2,
      -1.5,
-     0,
+     -0.2,
      5,
-     2.8
+     2.4
     ]
    ],
-   "bytes": 543425,
-   "kbps": 51
+   "bytes": 450380,
+   "kbps": 52
   },
   "stage_volt_hopper": {
    "file": "assets/audio/music/generated/stage_volt_hopper.ogg",
@@ -303,29 +303,29 @@
     "scale": "aeolian"
    },
    "introBars": 2,
-   "loopBars": 40,
-   "seconds": 88.1,
+   "loopBars": 32,
+   "seconds": 72.1,
    "sampleRate": 32000,
    "barSeconds": 2,
    "loopStart": 8,
-   "loopEnd": 88,
+   "loopEnd": 72,
    "seamDb": [
-    -64.8
+    -65.2
    ],
    "loudnessLufs": -16.05,
-   "truePeakDbtp": -2.61,
-   "rangeLu": 5.1,
+   "truePeakDbtp": -2.72,
+   "rangeLu": 3.3,
    "masterEqDb": [
     [
      0,
-     4,
-     -1,
-     -0.2,
-     3.8,
-     4.3
+     4.1,
+     -0.9,
+     -0.3,
+     3.3,
+     3.5
     ]
    ],
-   "bytes": 552472,
+   "bytes": 453493,
    "kbps": 50
   },
   "stage_omega_fortress": {

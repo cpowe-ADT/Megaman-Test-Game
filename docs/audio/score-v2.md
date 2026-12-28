@@ -109,3 +109,11 @@ Riffs are one bar; X and Y are built from the boss's own stage hook.
 - The kick ducks bass, guitars, pads and arpeggios by up to 32%. Rhythm guitars are two takes, left and right, with 12% of each in the other side for mono speakers.
 - -16 LUFS integrated, true peak under -1 dBTP in the encoded file, Ogg Vorbis at 32 kHz stereo, 48 kbit/s on average.
 - In the game: dialogue pulls the music down 4 dB; pause 6 dB with a 900 Hz low-pass; hits, explosions and the WARNING 3 dB for 200 ms.
+
+## Sound effects
+
+`sfx-params.json` holds every generated sound as synth settings; Kenney's CC0 packs still provide the menu, pickup, hero-hit, boss-hit and stage-clear sounds. `src/audio/combatSfx.ts` and `shotSfx.ts` choose the sound for an event.
+
+- Volume is never set by hand: a key has a level in `scripts/audio/sfx-levels.mjs` (loudest 50 ms: menu -26 dBFS, shots -23, hits -21, explosions -18, alarms and stings -17) and the script writes the volume that reaches it.
+- `playSfx` plays at most 3 of one key and 16 in all, drops a repeat within 30 ms, detunes frequent sounds by up to 4%, picks one of up to three takes, and pans by up to 40% from the sound's place on screen.
+- A boss attack without a sound of its own plays one of five tells (shot, dash, lob, slam, area) as the wind-up starts, pitched per boss.

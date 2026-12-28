@@ -7,37 +7,45 @@ export type MusicLoopRegion = { loopStart: number; loopEnd: number }
 export type MusicLoop = Partial<MusicLoopRegion> & {
   barSeconds?: number
   oneShot?: boolean
-  seconds?: number
   phaseTwo?: MusicLoopRegion & { from: number }
 }
 
+/** A song from its bars: the tail is two bars, and a boss's second phase follows 0.1 s after the first, without an intro. */
+function musicLoop(barSeconds: number, introBars: number, loopBars: number, phaseTwo = false): MusicLoop {
+  const loopStart = (introBars + 2) * barSeconds
+  const loopEnd = loopStart + loopBars * barSeconds
+  const from = loopEnd + 0.1
+  const second = from + 2 * barSeconds
+  return { loopStart, loopEnd, barSeconds, ...(phaseTwo && { phaseTwo: { from, loopStart: second, loopEnd: second + loopBars * barSeconds } }) }
+}
+
 export const MUSIC_LOOPS = {
-  stage_tutorial_sentinel: { loopStart: 10.287, loopEnd: 78.867, barSeconds: 1.7145 },
-  stage_pyro_maw: { loopStart: 9.351, loopEnd: 71.691, barSeconds: 1.5585 },
-  stage_tide_reaver: { loopStart: 7.742, loopEnd: 85.162, barSeconds: 1.9355 },
-  stage_volt_hopper: { loopStart: 8.472, loopEnd: 76.248, barSeconds: 1.412 },
-  stage_basalt_titan: { loopStart: 8.572, loopEnd: 77.148, barSeconds: 2.143 },
-  stage_ferro_blade: { loopStart: 9.6, loopEnd: 73.6, barSeconds: 1.6 },
-  stage_mire_wraith: { loopStart: 9.23, loopEnd: 83.07, barSeconds: 2.3075 },
-  stage_gale_vixen: { loopStart: 8.889, loopEnd: 80.001, barSeconds: 1.4815 },
-  stage_glacier_ronin: { loopStart: 8, loopEnd: 88, barSeconds: 2 },
-  stage_omega_fortress: { loopStart: 9.999, loopEnd: 76.659, barSeconds: 1.6665 },
-  boss_sentinel_rook: { loopStart: 6.4, loopEnd: 32, barSeconds: 1.6, phaseTwo: { from: 32.1, loopStart: 35.3, loopEnd: 60.9 } },
-  boss_pyro_maw: { loopStart: 5.854, loopEnd: 29.27, barSeconds: 1.4635, phaseTwo: { from: 29.37, loopStart: 32.297, loopEnd: 55.713 } },
-  boss_tide_reaver: { loopStart: 6.154, loopEnd: 30.77, barSeconds: 1.5385, phaseTwo: { from: 30.87, loopStart: 33.947, loopEnd: 58.563 } },
-  boss_volt_hopper: { loopStart: 5.454, loopEnd: 27.27, barSeconds: 1.3635, phaseTwo: { from: 27.37, loopStart: 30.097, loopEnd: 51.913 } },
-  boss_basalt_titan: { loopStart: 6.858, loopEnd: 34.29, barSeconds: 1.7145, phaseTwo: { from: 34.39, loopStart: 37.819, loopEnd: 65.251 } },
-  boss_ferro_blade: { loopStart: 5.714, loopEnd: 28.57, barSeconds: 1.4285, phaseTwo: { from: 28.67, loopStart: 31.527, loopEnd: 54.383 } },
-  boss_mire_wraith: { loopStart: 6.576, loopEnd: 32.88, barSeconds: 1.644, phaseTwo: { from: 32.98, loopStart: 36.268, loopEnd: 62.572 } },
-  boss_gale_vixen: { loopStart: 5.582, loopEnd: 27.91, barSeconds: 1.3955, phaseTwo: { from: 28.01, loopStart: 30.801, loopEnd: 53.129 } },
-  boss_glacier_ronin: { loopStart: 6.316, loopEnd: 31.58, barSeconds: 1.579, phaseTwo: { from: 31.68, loopStart: 34.838, loopEnd: 60.102 } },
-  boss_omega_core: { loopStart: 6, loopEnd: 30, barSeconds: 1.5, phaseTwo: { from: 30.1, loopStart: 33.1, loopEnd: 57.1 } },
-  title: { loopStart: 7.272, loopEnd: 50.904, barSeconds: 1.818 },
-  stage_select: { loopStart: 8.136, loopEnd: 56.952, barSeconds: 2.034 },
-  prologue: { loopStart: 5.714, loopEnd: 51.426, barSeconds: 2.857 },
-  game_over: { loopStart: 5.455, loopEnd: 27.275, barSeconds: 2.7275 },
-  victory: { oneShot: true, seconds: 8 },
-  results: { loopStart: 4.068, loopEnd: 20.34, barSeconds: 2.034 },
-  ending: { loopStart: 10, loopEnd: 50, barSeconds: 2.5 },
-  credits: { loopStart: 6.858, loopEnd: 75.438, barSeconds: 1.7145 }
-} as const satisfies Record<string, MusicLoop>
+  stage_tutorial_sentinel: musicLoop(1.7145, 4, 40),
+  stage_pyro_maw: musicLoop(1.5585, 4, 40),
+  stage_tide_reaver: musicLoop(1.9355, 2, 32),
+  stage_volt_hopper: musicLoop(1.412, 4, 48),
+  stage_basalt_titan: musicLoop(2.143, 2, 32),
+  stage_ferro_blade: musicLoop(1.6, 4, 40),
+  stage_mire_wraith: musicLoop(2.3075, 2, 32),
+  stage_gale_vixen: musicLoop(1.4815, 4, 48),
+  stage_glacier_ronin: musicLoop(2, 2, 32),
+  stage_omega_fortress: musicLoop(1.6665, 4, 40),
+  boss_sentinel_rook: musicLoop(1.6, 2, 16, true),
+  boss_pyro_maw: musicLoop(1.4635, 2, 16, true),
+  boss_tide_reaver: musicLoop(1.5385, 2, 16, true),
+  boss_volt_hopper: musicLoop(1.3635, 2, 16, true),
+  boss_basalt_titan: musicLoop(1.7145, 2, 16, true),
+  boss_ferro_blade: musicLoop(1.4285, 2, 16, true),
+  boss_mire_wraith: musicLoop(1.644, 2, 16, true),
+  boss_gale_vixen: musicLoop(1.3955, 2, 16, true),
+  boss_glacier_ronin: musicLoop(1.579, 2, 16, true),
+  boss_omega_core: musicLoop(1.5, 2, 16, true),
+  title: musicLoop(1.818, 2, 24),
+  stage_select: musicLoop(2.034, 2, 24),
+  prologue: musicLoop(2.857, 0, 16),
+  game_over: musicLoop(2.7275, 0, 8),
+  victory: { oneShot: true },
+  results: musicLoop(2.034, 0, 8),
+  ending: musicLoop(2.5, 2, 16),
+  credits: musicLoop(1.7145, 2, 40)
+} satisfies Record<string, MusicLoop>

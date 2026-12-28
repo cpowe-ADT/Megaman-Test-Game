@@ -4,19 +4,19 @@ Measured from the shipped Ogg files by `scripts/audio/measure-music.mjs`; loops 
 
 Every track is inside every automatic rule.
 
-Strong beats checked against the chord (lead, harmony, doubles and answers): 1406, clashes 0. Across 50 written phrases: 4% repeated notes (the old random walk: 34%), 22% leaps of a 4th or more (old: 3%).
+Strong beats checked against the chord (lead, harmony, doubles and answers): 1382, clashes 0. The loudest step any loop jump adds to the decoded waveform is -22.0 dBFS (-120 means the two points decode identically). Across 50 written phrases: 4% repeated notes (the old random walk: 34%), 22% leaps of a 4th or more (old: 3%).
 
 | Track | Loop s | LUFS | dBTP | Range 3 s dB | >2k dB | >6k dB | Seam dB | Phase two dB | kB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | stage_tutorial_sentinel | 68.6 | -16.0 | -3.6 | 6.4 | -8.7 | -15.9 | -71.7 | - | 467 |
 | stage_pyro_maw | 62.3 | -16.0 | -2.7 | 6.2 | -8.9 | -16.0 | -72.5 | - | 469 |
-| stage_tide_reaver | 77.4 | -16.0 | -2.5 | 5.4 | -11.0 | -16.7 | -63.4 | - | 543 |
+| stage_tide_reaver | 61.9 | -15.9 | -2.1 | 4.9 | -11.0 | -16.4 | -63.4 | - | 450 |
 | stage_volt_hopper | 67.8 | -16.0 | -3.2 | 5.1 | -9.3 | -15.8 | -64.2 | - | 453 |
 | stage_basalt_titan | 68.6 | -16.0 | -3.0 | 6.2 | -9.4 | -16.9 | -75.0 | - | 450 |
 | stage_ferro_blade | 64.0 | -16.0 | -4.4 | 7.6 | -8.9 | -15.5 | -73.6 | - | 485 |
 | stage_mire_wraith | 73.8 | -16.0 | -1.7 | 3.5 | -11.1 | -17.1 | -66.6 | - | 473 |
 | stage_gale_vixen | 71.1 | -16.0 | -4.6 | 6.0 | -9.2 | -15.8 | -66.9 | - | 493 |
-| stage_glacier_ronin | 80.0 | -16.1 | -2.6 | 5.3 | -9.2 | -17.1 | -64.8 | - | 552 |
+| stage_glacier_ronin | 64.0 | -16.1 | -2.7 | 4.8 | -9.2 | -17.4 | -65.2 | - | 453 |
 | stage_omega_fortress | 66.7 | -16.0 | -3.5 | 7.1 | -9.0 | -15.9 | -74.9 | - | 467 |
 | boss_sentinel_rook | 25.6 | -15.9 | -3.6 | 8.7 | -10.0 | -17.4 | -69.1 / -72.7 | 3.28 | 408 |
 | boss_pyro_maw | 23.4 | -16.0 | -4.0 | 4.5 | -9.9 | -17.6 | -65.8 / -70.6 | 3.24 | 369 |

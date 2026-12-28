@@ -28,14 +28,9 @@ function trackRow(id, entry, song) {
   const measured = measureChannels(channels, region)
   const loudness = measureLoudness(resolve(ROOT, entry.file))
   const sections = entry.oneShot ? null : sectionRange(channels, { loopStart: region.from, loopEnd: region.to, bar: at(entry.barSeconds) })
-  // The decoded step across the jump against the track's own average step: a click is many times larger.
-  let click = null
-  if (!entry.oneShot) {
-    const mono = (i) => channels[0][i] + channels[1][i]
-    let sum = 0
-    for (let i = region.to - 2000; i < region.to; i += 1) sum += Math.abs(mono(i) - mono(i - 1))
-    click = Math.abs(mono(region.from) - mono(region.to - 1)) / Math.max(1e-6, sum / 2000)
-  }
+  // What the jump adds to the waveform: the loop start against the sample it replaces, the natural next one.
+  const at0 = (i) => (channels[0][i] + channels[1][i]) / 2
+  const click = entry.oneShot ? null : Math.max(...[entry, entry.phaseTwo].filter(Boolean).map((loop) => 20 * Math.log10(Math.max(1e-6, Math.abs(at0(at(loop.loopStart)) - at0(at(loop.loopEnd)))))))
   const strong = song.leadNotes.filter((note) => note.role !== 'run' && note.step % 8 === 0)
   const clashes = strong.filter((note) => !isChordTone(note.key, note.chord, note.midi)).length
   return {
@@ -69,7 +64,7 @@ function main() {
   })
   const reference = measureChannels(decodeStereo(resolve(ROOT, REFERENCE), SR))
   const failures = []
-  for (const { id, entry, measured, loudness, sections, clashes, phaseTwo } of rows) {
+  for (const { id, entry, measured, loudness, sections, click, clashes, phaseTwo } of rows) {
     const fail = (text) => failures.push(`${id}: ${text}`)
     if (Math.abs(loudness.integratedLufs + 16) > 0.5) fail(`${loudness.integratedLufs} LUFS`)
     if (loudness.truePeakDbtp > -1) fail(`true peak ${loudness.truePeakDbtp} dBTP`)
@@ -78,12 +73,13 @@ function main() {
     if (measured.quietest1s < measured.rmsDb - 20) fail('a silent second')
     if (clashes > 0) fail(`${clashes} strong-beat clashes`)
     if (entry.seamDb?.some((value) => value > -50)) fail(`seam ${entry.seamDb.join('/')} dB`)
+    if (click !== null && click > -20) fail(`the loop jump adds a ${f1(click)} dBFS step`)
     if (entry.kind === 'stage' && measured.range3s < 3) fail(`level range ${f1(measured.range3s)} dB`)
     if (phaseTwo !== null && phaseTwo < 3) fail(`phase two only ${f2(phaseTwo)} dB away`)
     if (sections && !Number.isFinite(sections.range)) fail('no sections')
   }
 
-  const head = '| Track | Loop s | LUFS | dBTP | LRA | Level range 3 s dB | 20-80 | 80-250 | 250-1k | 1-4k | 4-8k | 8k+ | >2k | >6k | DC dB | Seam dB (before encoding) | Jump at seam (x mean step) | Mono loss dB | Phase two distance dB | kB |'
+  const head = '| Track | Loop s | LUFS | dBTP | LRA | Level range 3 s dB | 20-80 | 80-250 | 250-1k | 1-4k | 4-8k | 8k+ | >2k | >6k | DC dB | Seam dB (before encoding) | Step added at the jump dBFS | Mono loss dB | Phase two distance dB | kB |'
   const rule = `|${' ---: |'.repeat(20).replace(' ---: |', ' --- |')}`
   const table = [head, rule, ...rows.map(({ id, entry, measured, loudness, click, phaseTwo }) =>
     `| ${id} | ${f1(measured.seconds)} | ${f1(loudness.integratedLufs)} | ${f1(loudness.truePeakDbtp)} | ${f1(loudness.rangeLu)} | ${f1(measured.range3s)} | ${measured.bands.map(f1).join(' | ')} | ${f1(measured.above2k)} | ${f1(measured.above6k)} | ${f1(measured.dcDb)} | ${entry.seamDb?.map(f1).join(' / ') ?? '-'} | ${click === null ? '-' : f1(click)} | ${f1(measured.monoLossDb)} | ${phaseTwo === null ? '-' : f2(phaseTwo)} | ${Math.round(entry.bytes / 1000)} |`),
@@ -92,7 +88,7 @@ function main() {
   const verdict = failures.length ? `${failures.length} outside the rules:\n\n${failures.map((line) => `- ${line}`).join('\n')}` : 'Every track is inside every automatic rule.'
   const strong = rows.reduce((sum, row) => sum + row.strong, 0)
   const intro = `Measured from the shipped Ogg files by \`scripts/audio/measure-music.mjs\`; loops only, without intro and tail (a one-shot without its last ring). **Nobody has listened to these tracks: numbers say the files are clean and balanced, not that they are good.** Band columns are shares of total power in dB (targets ${BAND_TARGETS.join(', ')}); \`>2k\` and \`>6k\` are the share above 2 and 6 kHz. Phase two distance is the mean difference between the two phases' spectra, in dB over bands of 0.3 octave; both play at the same loudness.`
-  const checked = `${verdict}\n\nStrong beats checked against the chord (lead, harmony, doubles and answers): ${strong}, clashes ${rows.reduce((sum, row) => sum + row.clashes, 0)}. ${melody.summary}`
+  const checked = `${verdict}\n\nStrong beats checked against the chord (lead, harmony, doubles and answers): ${strong}, clashes ${rows.reduce((sum, row) => sum + row.clashes, 0)}. The loudest step any loop jump adds to the decoded waveform is ${f1(Math.max(...rows.map((row) => row.click ?? -120)))} dBFS (-120 means the two points decode identically). ${melody.summary}`
   writeFileSync(resolve(OUT, 'v2-report.md'), `# Score v2 measurements\n\n${intro}\n\n${checked}\n\n${table.join('\n')}\n\n## Written phrases\n\n${melody.lines.join('\n')}\n\n## Master EQ and sections\n\n${rows.map(({ id, entry, sections }) => `- ${id}: EQ ${entry.masterEqDb.map((gains) => gains.join('/')).join(' and ')} dB; four-bar levels ${sections ? sections.values.map(f1).join(' ') : '-'} dBFS`).join('\n')}\n`)
   const small = ['| Track | Loop s | LUFS | dBTP | Range 3 s dB | >2k dB | >6k dB | Seam dB | Phase two dB | kB |', '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |', ...rows.map(({ id, entry, measured, loudness, phaseTwo }) => `| ${id} | ${f1(measured.seconds)} | ${f1(loudness.integratedLufs)} | ${f1(loudness.truePeakDbtp)} | ${f1(measured.range3s)} | ${f1(measured.above2k)} | ${f1(measured.above6k)} | ${entry.seamDb?.map(f1).join(' / ') ?? '-'} | ${phaseTwo === null ? '-' : f2(phaseTwo)} | ${Math.round(entry.bytes / 1000)} |`), `| CC0 boss track (reference) | ${f1(reference.seconds)} | - | - | ${f1(reference.range3s)} | ${f1(reference.above2k)} | ${f1(reference.above6k)} | - | - | - |`]
   writeFileSync(resolve(ROOT, 'docs/audio/score-v2-measurements.md'), `# Score v2 measurements\n\n${intro}\n\n${checked}\n\n${small.join('\n')}\n\nThe full table (every band, DC, stereo, every phrase) is written to \`output/audio-review/v2-report.md\` by the same command, with \`listen.html\` beside it.\n`)
