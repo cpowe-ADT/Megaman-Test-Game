@@ -304,7 +304,7 @@ test('DevUx.state.on toggles through the host and stays reachable like Game._dev
 // Prompt 05 §5.2: contact hit-stop, the shake budget and the death sequence timing.
 // ----------------------------------------------------------------------------------
 
-test('5.2-1 CameraDirector.onContactHit records the hit before its hit-stop: sword 5, pellet 2, weakness 8', (t) => {
+test('5.2-1 CameraDirector.onContactHit records the hit before its hit-stop: sword 5, pellet none, full charge 3, weakness 8', (t) => {
   storageFixture(t)
   const { host, calls } = makeCameraHost()
   const director = new CameraDirector(host)
@@ -312,7 +312,12 @@ test('5.2-1 CameraDirector.onContactHit records the hit before its hit-stop: swo
   assert.equal(host.hitstopRemainingFrames, 5)
   assert.deepEqual(director.contactHits.map((hit) => [hit.kind, hit.frames]), [['sword_ground', 5]])
   assert.deepEqual(director.hitstops.map((stop) => [stop.kind, stop.frames]), [['sword_ground', 5]])
-  director.onContactHit('pellet')
+  director.onShotHit(0)
+  director.onShotHit(2)
+  assert.deepEqual(director.contactHits.slice(1).map((hit) => [hit.kind, hit.frames]), [['pellet', 0], ['pellet', 0]])
+  assert.equal(director.hitstops.length, 1, 'a pellet never freezes the game')
+  director.onShotHit(3)
+  assert.deepEqual([director.hitstops.at(-1)?.kind, director.hitstops.at(-1)?.frames], ['charge', 3])
   director.onContactHit('boss_weakness')
   assert.equal(host.hitstopRemainingFrames, 8)
   assert.equal(calls.filter((call) => call === 'pause').length, 3)

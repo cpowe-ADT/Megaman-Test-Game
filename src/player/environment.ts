@@ -27,8 +27,11 @@ export const NEUTRAL_PLAYER_ENVIRONMENT: Readonly<PlayerEnvironment> = Object.fr
   forceY: 0
 })
 
-/** Ground friction on ice (02 §2.2: x0.35): starting, turning and stopping all take about three times longer. */
-export const ICE_FRICTION_SCALE = 0.35
+/**
+ * Ground friction on ice. It was x0.35 of the old 1700/2100 accel and decel; those rose to 4400/6600 (V11-01), so
+ * the scale fell with them and the ice slides as far as the stages were laid out for (about 530 and 790 px/s^2).
+ */
+export const ICE_FRICTION_SCALE = 0.12
 /** A grounded dash started on ice lasts 40% longer at the same speed: +40% distance. */
 export const ICE_DASH_DISTANCE_SCALE = 1.4
 /** Default cap of the push the forces build, px/s. */

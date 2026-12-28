@@ -467,7 +467,8 @@ test('PlayerMotor dash-jump carry ends on opposite input and on wall contact', (
   wall.motor.update(createIntent({ moveAxis: 1, jumpHeld: true }), FRAME_60, false)
   wall.state.blocked.right = false
   wall.motor.update(createIntent({ moveAxis: 1, jumpHeld: true }), FRAME_60, false)
-  assert.ok(wall.state.velocity.x < 50, `vx after wall contact ${wall.state.velocity.x}`)
+  // Two frames of plain air steering from 0, not the carry's 320.
+  assert.ok(wall.state.velocity.x <= (2 * MOVE.airAccel) / 60 + 0.001, `vx after wall contact ${wall.state.velocity.x}`)
 })
 
 test('PlayerMotor wall kick: release toward-wall input, jump 50ms later, kicks away from the wall', () => {
@@ -619,20 +620,47 @@ function landAt(speed: number) {
   return { motor, state, landing: motor.update(createIntent(), FRAME_60, false) }
 }
 
-test('5.2-4 a hard landing (over 400px/s) locks run and jump for 80ms; the buffered jump still fires after', () => {
-  const { motor, state, landing } = landAt(520)
+test('V11-01 a full jump lands below the hard-landing speed; a hard landing takes no control away', () => {
+  const fullJump = landAt(528)
+  assert.equal(fullJump.landing.justLanded, true)
+  assert.equal(fullJump.landing.hardLanding, false, 'a full jump is not a hard landing')
+  assert.equal(playerConfig.HARD_LANDING_LAG_MS, 0)
+
+  const { motor, state, landing } = landAt(MOVE.terminalVelocity - 1)
   assert.equal(landing.justLanded, true)
   assert.equal(landing.hardLanding, true)
   assert.ok((landing.landingSpeed ?? 0) > playerConfig.HARD_LANDING_SPEED)
-  for (let frame = 0; frame < 4; frame += 1) {
-    const locked = motor.update(createIntent({ moveAxis: 1, jumpPressed: frame === 3 }), FRAME_60, false)
-    assert.equal(state.velocity.x, 0)
-    assert.equal(locked.justJumped, false)
+  const after = motor.update(createIntent({ moveAxis: 1, jumpPressed: true }), FRAME_60, false)
+  assert.ok(state.velocity.x > 0, 'run answers on the next frame')
+  assert.equal(after.justJumped, true, 'jump answers on the next frame')
+})
+
+test('V11-01 the run reaches full speed in 50ms, stops in 4px and reverses in the air within 150ms', () => {
+  const run = createMotor(groundedBody())
+  for (let frame = 0; frame < 3; frame += 1) run.motor.update(createIntent({ moveAxis: 1 }), FRAME_60, false)
+  assert.equal(run.state.velocity.x, MOVE.runSpeed)
+  let slide = 0
+  for (let frame = 0; frame < 10; frame += 1) {
+    run.motor.update(createIntent(), FRAME_60, false)
+    slide += run.state.velocity.x / 60
   }
-  motor.update(createIntent({ moveAxis: 1 }), FRAME_60, false)
-  const after = motor.update(createIntent({ moveAxis: 1 }), FRAME_60, false)
-  assert.ok(state.velocity.x > 0)
-  assert.equal(after.justJumped, true, 'a jump pressed in the lag is buffered, not eaten')
+  assert.equal(run.state.velocity.x, 0)
+  assert.ok(slide < 4, `slide ${slide.toFixed(1)}px`)
+
+  const air = createMotor({ velocity: { x: MOVE.runSpeed, y: 10 } })
+  for (let frame = 0; frame < 9; frame += 1) air.motor.update(createIntent({ moveAxis: -1 }), FRAME_60, false)
+  assert.equal(air.state.velocity.x, -MOVE.runSpeed)
+})
+
+test('V11-01 ice still slides as far as it did before the crisper ground: about 33px from a run, 8 times plain ground', () => {
+  const { motor, state } = createMotor({ ...groundedBody(), velocity: { x: MOVE.runSpeed, y: 0 } })
+  motor.setEnvironment({ surface: 'ice' })
+  let slide = 0
+  for (let frame = 0; frame < 40; frame += 1) {
+    motor.update(createIntent(), FRAME_60, false)
+    slide += state.velocity.x / 60
+  }
+  assert.ok(slide > 26 && slide < 36, `ice slide ${slide.toFixed(1)}px`)
 })
 
 test('5.2-4 a light landing keeps control on the landing frame after', () => {
@@ -861,7 +889,7 @@ function framesToStop(surface: 'ground' | 'ice'): number {
   return frames
 }
 
-test('12b ice: a grounded dash on ice runs 1.4x as long at the same speed (+40% distance) and stopping takes ~1/0.35 as long', () => {
+test('12b ice: a grounded dash on ice runs 1.4x as long at the same speed (+40% distance) and stopping takes over twice as long', () => {
   const ground = dashOn('ground')
   const ice = dashOn('ice')
   assert.equal(ice.peak, ground.peak, 'same dash speed')

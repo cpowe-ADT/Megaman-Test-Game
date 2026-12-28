@@ -157,9 +157,12 @@ export const WORLD_GRAVITY_Y = 800
 /** Release is ignored for the first 3 physics frames of a jump, so a tap and a 50ms hold give the same minimum hop. */
 export const JUMP_MIN_HOLD_MS = 3 * FEEL_FRAME_MS
 
-/** A landing faster than this (px/s) is hard: squash, dust and a short control lag. */
-export const HARD_LANDING_SPEED = 400
-export const HARD_LANDING_LAG_MS = 80
+/**
+ * A landing faster than this (px/s) is hard: squash and dust. A full jump lands at about 528, so only real
+ * drops qualify (terminal velocity is 550). No landing takes control away (V11-01): the lag is 0.
+ */
+export const HARD_LANDING_SPEED = 540
+export const HARD_LANDING_LAG_MS = 0
 export const LANDING_SQUASH_FRAMES = 6
 
 /** Counts a hit-stop authored in 60Hz frames down by elapsed time; returns 0 once spent. */
@@ -242,9 +245,9 @@ const baseSwordWindowAir = (hitbox: HitboxShape): SwordWindowConfig => ({
 export const PLAYER_GAMEPLAY_CONFIG: PlayerGameplayConfig = {
   movement: {
     runSpeed: 220,
-    accel: 1700,
-    decel: 2100,
-    airAccel: 1050,
+    accel: 4400,
+    decel: 6600,
+    airAccel: 3300,
     gravity: 1050,
     terminalVelocity: 550,
     jumpVelocity: -400,
@@ -340,7 +343,7 @@ export const PLAYER_GAMEPLAY_CONFIG: PlayerGameplayConfig = {
   },
   damage: {
     maxHp: 8,
-    iFramesMs: 650,
+    iFramesMs: 1000,
     hitstunMs: {
       light: 170,
       heavy: 280

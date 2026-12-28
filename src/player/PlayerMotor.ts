@@ -63,7 +63,7 @@ export class PlayerMotor {
   private launchPending = false
   /** Release is ignored while this runs (a tap and a 50ms hold give the same minimum hop). */
   private jumpMinHoldRemainingMs = 0
-  /** Control lag after a hard landing: no run, jump or dash; the jump buffer still fills. */
+  /** Control lag after a hard landing (`HARD_LANDING_LAG_MS`, 0 since V11-01): no run, jump or dash; the jump buffer still fills. */
   private landingLagRemainingMs = 0
   private lastAirborneVelocityY = 0
   private terrainProbe?: MotorTerrainProbe

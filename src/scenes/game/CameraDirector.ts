@@ -5,7 +5,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../../config/renderPolicy'
 import { Settings } from '../../systems/Settings'
 import { clampScroll } from '../../config/hdRenderMath'
 import { tickHitstopFrames } from '../../player/config'
-import { CONTACT_HIT_FEEL, isWeaknessContact, resolveShakeRequest, type ContactHitKind, type ShakeConfig } from '../../player/hitFeel'
+import { CONTACT_HIT_FEEL, isWeaknessContact, resolveShakeRequest, shotContactKind, type ContactHitKind, type ShakeConfig } from '../../player/hitFeel'
 import { initialCameraFollowState, snapScrollToGamePixel, stepCameraFollow, type CameraFollowState } from './cameraFollow'
 
 /** Recent hit-stops and the contact hits that caused them, newest last (smoke 24 reads both). */
@@ -127,6 +127,11 @@ export class CameraDirector {
     if (feel.shake) {
       this.onCameraShake(feel.shake)
     }
+  }
+
+  /** A player shot landed: only a level 3 or 4 charge stops the world (`shotContactKind`). */
+  onShotHit(chargeLevel?: number): void {
+    this.onContactHit(shotContactKind(chargeLevel))
   }
 
   /** Boss damage landed: the weakness hit-stop fires only when damage was applied at a weakness multiplier. */

@@ -713,7 +713,7 @@ export class Game extends Phaser.Scene {
           element: meta.element
         }),
       damageEnemy: (enemy, damage, extras) => {
-        this.cameraDirector.onContactHit('pellet')
+        this.cameraDirector.onShotHit(extras?.chargeLevel)
         const handledByFramework = this.enemySpawner?.applyDamageToSprite(enemy, {
           amount: damage,
           type: 'bullet',

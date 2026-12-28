@@ -59,7 +59,7 @@ export interface BossDamageRouterHost {
   currentPhaseName: string
   bossHitFeedbackTimer?: Phaser.Time.TimerEvent
   storyDirector?: Pick<StoryDirector, 'onWeaknessHit'>
-  readonly cameraDirector: Pick<CameraDirector, 'onBossHit' | 'onContactHit'>
+  readonly cameraDirector: Pick<CameraDirector, 'onBossHit' | 'onShotHit'>
   getCurrentWeaponConfig(): { id: string }
   recordCombatHit(source: CombatHitSource, target: CombatHitTarget, amount: number, kind: string, accepted: boolean, note?: string): void
   updatePhaseHud(action?: string): void
@@ -170,7 +170,7 @@ export class BossDamageRouter {
       // when the boss's own hit reaction calls for it (a lockout-window hit still lands but stays free
       // of hit-stop, `44-boss-beats`). onBossHit takes the max, not a second hit-stop, for a weakness hit.
       if (played.hitStop) {
-        host.cameraDirector.onContactHit('pellet')
+        host.cameraDirector.onShotHit(hitContext.chargeLevel)
         host.cameraDirector.onBossHit(multiplier, hit.amountApplied)
       }
       this.showHitFeedback(weaponId, multiplier)

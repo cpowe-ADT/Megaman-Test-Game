@@ -318,7 +318,7 @@ test('collision router: FrostShatter freezes (1.5s hitstun, no knockback)', () =
   const hits: Array<{ target: unknown; damage: number; extras?: unknown }> = []
   const router = routerFor(bullet, { hits })
   router.handlePlayerBulletHitsEnemy(bullet as any, sprite() as any)
-  assert.deepEqual(hits[0].extras, { hitstunMs: 1500, knockback: undefined })
+  assert.deepEqual(hits[0].extras, { chargeLevel: 0, hitstunMs: 1500, knockback: undefined })
   assert.equal(router.lastOnHit?.applied, 'freeze:1500')
 })
 

@@ -87,7 +87,7 @@ Hitbox.ts 97: (no header)
 Hurtbox.ts 8: (no header)
 IFrameController.ts 20: (no header)
 Knockback.ts 10: (no header)
-SwordHitRouter.ts 198: (no header)
+SwordHitRouter.ts 197: (no header)
 heroCombatVisuals.ts 146: Presentation data for the hero's...
 heroFxPlayer.ts 88: (no header)
 index.ts 9: (no header)
@@ -259,10 +259,10 @@ PlayerStateMachine.ts 63: (no header)
 SolidPlatformProbe.ts 49: (no header)
 SwordTrailProfile.ts 54: (no header)
 VfxSfxRouter.ts 441: (no header)
-config.ts 354: Player config: the movement...
-environment.ts 93: The motor's environment input...
+config.ts 357: Player config: the movement...
+environment.ts 96: The motor's environment input...
 featureFlags.ts 75: (no header)
-hitFeel.ts 76: (no header)
+hitFeel.ts 92: (no header)
 index.ts 5: (no header)
 swordCollision.ts 31: (no header)
 types.ts 181: Player runtime types: intent...
@@ -290,7 +290,7 @@ types.ts 67: (no header)
 weaponArt.ts 87: Warden weapon shots and the boss...
 weaponEffects.ts 128: Pure rules for the warden...
 ### src/projectiles/collision
-ProjectileCollisionRouter.ts 466: (no header)
+ProjectileCollisionRouter.ts 467: (no header)
 index.ts 2: (no header)
 projectileClash.ts 30: (no header)
 projectileHitTracking.ts 68: (no header)
@@ -325,7 +325,7 @@ BossDamageRouter.ts 216: (no header)
 BossHazards.ts 246: (no header)
 BossPresentation.ts 368: (no header)
 BossTelegraphs.ts 162: (no header)
-CameraDirector.ts 222: (no header)
+CameraDirector.ts 227: (no header)
 DeathSequence.ts 347: (no header)
 DevUx.ts 435: (no header)
 EnemyRuntime.ts 106: (no header)
@@ -501,13 +501,13 @@ build-script.mjs 105: Generates docs/story/script.m...
 Data only: scripts/smoke/ (1 json), scripts/smoke/inputs/ (11 json), scripts/sprites/ (11 json), scripts/sprites/derive_specs/ (3 json).
 
 ## tests/
-155 `tests/*.test.ts` files; names drop `.test.ts` and the area prefix. Run one: `node --import ./tools/register-ts-loader.mjs --test tests/<name>.test.ts`. Also here: agent-budget.json, fixtures/, perf-baseline.json, perf-budget.json.
+156 `tests/*.test.ts` files; names drop `.test.ts` and the area prefix. Run one: `node --import ./tools/register-ts-loader.mjs --test tests/<name>.test.ts`. Also here: agent-budget.json, fixtures/, perf-baseline.json, perf-budget.json.
 audio (2): cue-map, sfx-keys
 boss (15): bodies, body-alignment, break, bullet-spawn, combat-profiles, hazard-spawners, hit-feel, intro-logic, phase-kits, projectile-controller, room-layout, roster, runtime-config, scene-event-bindings, telegraphs
 camera (2): director, follow
 dialogue (4): content, playback, portraits, typewriter
 enemy (8): animation-manifest, attack-hitbox, behavior-profiles, charge-attack, ice-slide, ledge-probe, shield-arc, spawner-respawn
-hit (4): contract, resolver, wires-boss-damage, hitFeel
+hit (5): contract, feel, resolver, wires-boss-damage, hitFeel
 input (3): actions, automation-held, blur
 mechanics (14): breakable-wall, conveyor, crumble-group, current-zone, ice-floor, icicle, lab, lab-12b, rising-liquid, rockfall, timed-rail-group, vent, visuals, wind-zone
 music (2): residency, service
