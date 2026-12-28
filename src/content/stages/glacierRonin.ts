@@ -115,11 +115,9 @@ function shelves(id: string, left: number, count: number, width: number): Crumbl
 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and turrets use their own y. */
 const standingOn = (top: number) => top - 51
-/** Brief and prompt 02: every placement spawns at least 448px before its x (camera-relative). */
-const SPAWN_AHEAD = 452
 
-function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number], retireAfter = 200): EnemyLevelMarker {
-  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1], spawnTriggerX: x - SPAWN_AHEAD, retireTriggerX: x + retireAfter }
+function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -258,8 +256,8 @@ export const GLACIER_RONIN_LOCATION_ANCHORS: LocationAnchors = {
 
 /**
  * 20 placements of the brief's seven types (armored bot 4, frost turret 4, drone 3, gunner 3, laser eye 2,
- * bouncer 2, mine bot 2) and the mini-boss; each spawns once the hero is 452px short of it (off camera)
- * and retires behind. The gallery's turrets sit on each bay's far stack, one lane each. The custodian stands
+ * bouncer 2, mine bot 2) and the mini-boss; the camera streams each in a screen
+ * ahead (`markerStreaming.ts`). The gallery's turrets sit on each bay's far stack, one lane each. The custodian stands
  * 368px into its room, so it wakes as the hero enters (its reach is 360px).
  */
 export const GLACIER_RONIN_ENEMIES: EnemyLevelMarker[] = [
@@ -268,7 +266,7 @@ export const GLACIER_RONIN_ENEMIES: EnemyLevelMarker[] = [
   enemy('glacier_teach_eye', 'enemy_laser_eye', 1296, 206),
   enemy('glacier_esc_scraper', 'enemy_armored_bot', 1560, standingOn(FLOOR), [1470, 1604]),
   enemy('glacier_esc_mine', 'enemy_mine_bot', 1752, standingOn(196)),
-  enemy('glacier_store_drone', 'enemy_drone', 1880, 40, undefined, 300),
+  enemy('glacier_store_drone', 'enemy_drone', 1880, 40),
   enemy('glacier_store_gunner', 'enemy_gunner_bot', 2150, standingOn(FLOOR), [2096, 2190]),
   enemy('glacier_store_turret', 'enemy_frost_turret', 2228, 180),
   enemy('glacier_secret_bouncer', 'enemy_bouncer', 2470, standingOn(168)),

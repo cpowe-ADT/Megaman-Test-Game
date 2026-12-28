@@ -7,6 +7,7 @@ import { EnemyCombat } from './EnemyCombat'
 import { EnemyMotor } from './EnemyMotor'
 import { EnemyAI } from './EnemyAI'
 import { createEnemyBrain } from './enemyBrains'
+import { resolvePatrolRange } from './enemyMotion'
 import { frontShieldGapSide, shieldBlocksShot } from './shieldArc'
 import { DamageEvent, EnemyBrain, EnemyDefinition, EnemyPatrolBounds, EnemyRuntimeContext, EnemyState } from './types'
 
@@ -65,6 +66,8 @@ export class EnemyEntity {
   readonly sprite: Phaser.Physics.Arcade.Sprite
   readonly spawnPosition: Phaser.Math.Vector2
   readonly patrolBounds?: EnemyPatrolBounds
+  /** Where it wanders while unaware: the authored patrol, or its family's short beat round the placement. */
+  readonly patrolRange: EnemyPatrolBounds
   readonly variant?: string
 
   state: EnemyState = 'idle'
@@ -89,6 +92,7 @@ export class EnemyEntity {
     this.context = context
     this.spawnPosition = new Phaser.Math.Vector2(options.x, options.y)
     this.patrolBounds = options.patrolBounds
+    this.patrolRange = resolvePatrolRange(definition.movementType, options.x, options.patrolBounds)
     this.variant = options.variant
 
     const textureInfo = resolveEnemyTexture(context.scene, typeKey)
@@ -129,7 +133,7 @@ export class EnemyEntity {
       this.ai.update(now, deltaMs)
     }
     this.combat.update(now, this.facing)
-    this.motor.update(now)
+    this.motor.update(now, deltaMs)
     this.animator.update(this.state, this.facing, this.brain?.animationKey?.())
   }
 
@@ -144,15 +148,15 @@ export class EnemyEntity {
       return this.combat.currentHp
     }
 
-    const remaining = this.combat.receiveDamage(event, this.context.scene.time.now)
+    const remaining = this.combat.receiveDamage(event, this.context.now())
     if (remaining <= 0) {
       this.state = 'dead'
-      this.brain?.onDefeated(this.context.scene.time.now)
+      this.brain?.onDefeated(this.context.now())
       return 0
     }
 
     if (this.brain) {
-      this.brain.onHurt(this.context.scene.time.now)
+      this.brain.onHurt(this.context.now())
     } else {
       this.state = 'stunned'
     }
@@ -192,6 +196,7 @@ export class EnemyEntity {
 
   destroy(): void {
     try {
+      this.combat.destroyViews()
       this.brain?.destroy()
     } catch {
       // The brain's display objects may already be gone with the scene.

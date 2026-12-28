@@ -74,7 +74,8 @@ export function readSolidRects(group: Phaser.Physics.Arcade.StaticGroup | undefi
   const rects: SolidRect[] = []
   group?.getChildren().forEach((child) => {
     const body = (child as Phaser.GameObjects.GameObject & { body?: Phaser.Physics.Arcade.StaticBody }).body
-    if (body) {
+    // A gate that opened or a wall that broke keeps its object but not its body.
+    if (body && body.enable !== false) {
       rects.push({ left: body.x, right: body.x + body.width, top: body.y, bottom: body.y + body.height })
     }
   })

@@ -92,19 +92,9 @@ function gust(id: string, left: number, right: number, direction: 1 | -1, height
 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and turrets use their own y. */
 const standingOn = (top: number) => top - 51
-/** Every placement spawns 452px before its x (off camera) and retires 200px behind. */
-const SPAWN_AHEAD = 452
 
 function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
-  return {
-    id,
-    typeKey,
-    x,
-    y,
-    ...(patrol ? { patrolMinX: patrol[0], patrolMaxX: patrol[1] } : {}),
-    spawnTriggerX: x - SPAWN_AHEAD,
-    retireTriggerX: x + 200
-  }
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -272,7 +262,7 @@ export const OMEGA_ENEMIES: EnemyLevelMarker[] = [
   enemy('omega_chasm_courier', 'enemy_shield_drone', 3990, 120),
   enemy('omega_flood_eye', 'enemy_laser_eye', 4300, 100),
   enemy('omega_flood_mine', 'enemy_mine_bot', 4368, standingOn(188)),
-  // Act 3 (8); the last retires at x 7040, before the Core's door.
+  // Act 3 (8); the last stands 200px and more short of the Core's door.
   enemy('omega_core_eye', 'enemy_laser_eye', 5760, 150),
   enemy('omega_core_hauler', 'enemy_armored_bot', 5776, standingOn(FLOOR), [5740, 5812]),
   enemy('omega_core_drone', 'enemy_drone', 6050, 120),

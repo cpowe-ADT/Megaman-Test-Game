@@ -8,7 +8,8 @@ test('beam is a timed line hitbox with a 400 ms telegraph (laser_eye)', () => {
   assert.equal(laserEye.attack.type, 'beam')
   assert.equal(laserEye.attack.windupMs, 400, 'the telegraph before the beam goes active')
   assert.ok(laserEye.hitboxes.beam, 'the beam has its own named hitbox')
-  assert.deepEqual(laserEye.hitboxes.beam, { width: 48, height: 6, offsetX: 10, offsetY: 6 })
+  assert.deepEqual(laserEye.hitboxes.beam, { width: 240, height: 6, offsetX: 10, offsetY: 6 })
+  assert.equal(laserEye.hitboxes.beam.offsetX + laserEye.hitboxes.beam.width, laserEye.attack.range, 'the lane is the attack range')
 
   const attack = laserEye.attack
   assert.equal(resolveAttackPhase(attack, -1), 'none')

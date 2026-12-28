@@ -272,15 +272,13 @@ test('Public Archives pickups sit on their anchors with the usual ids', () => {
   }
 })
 
-test('Public Archives enemies: 18+ of the seven brief families and the Glacier custodian, spawning 448px ahead, the locked room on ice', () => {
+test('Public Archives enemies: 18+ of the seven brief families and the Glacier custodian, the locked room on ice', () => {
   const stage = getCampaignStage(STAGE)
   const markers = stage.enemyMarkers
   const route = markers.filter((entry) => !GLACIER_RONIN_MIDBOSS_MARKERS.includes(entry.id))
   assert.ok(route.length >= 18, `${route.length} placements`)
   assert.deepEqual([...new Set(route.map((entry) => entry.typeKey))].sort(), FAMILIES)
   for (const entry of markers) {
-    assert.ok((entry.spawnTriggerX ?? 0) <= entry.x - 448, `${entry.id} spawns a screen ahead`)
-    assert.ok((entry.retireTriggerX ?? 0) > entry.x, `${entry.id} retires behind`)
     assert.ok(stage.arena.checkpoints.every((checkpoint) => Math.abs(checkpoint.x - entry.x) > 48), `${entry.id} is not on a checkpoint`)
   }
   const lock = (stage.arena.roomLocks ?? []).find((entry) => isDefeatLock(entry))
@@ -290,7 +288,7 @@ test('Public Archives enemies: 18+ of the seven brief families and the Glacier c
   for (const id of GLACIER_RONIN_MIDBOSS_MARKERS) {
     const entry = markers.find((marker) => marker.id === id)
     assert.ok(entry && entry.typeKey === 'custodian_walker_glacier', `${id} is the Glacier skin`)
-    assert.ok(entry.x > lock.room.x && entry.x < lock.gateX && (entry.retireTriggerX ?? 0) > lock.gateX, `${id} fights inside the room`)
+    assert.ok(entry.x > lock.room.x && entry.x < lock.gateX, `${id} fights inside the room`)
     assert.ok((entry.patrolMinX ?? 0) > lock.room.x && (entry.patrolMaxX ?? Infinity) < lock.gateX, `${id} walks between the room's walls`)
     assert.ok(entry.x - lock.room.x >= CUSTODIAN_TUNING.aggroRangeX, `${id} wakes as the hero enters, not before`)
   }

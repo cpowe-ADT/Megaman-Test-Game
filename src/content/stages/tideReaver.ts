@@ -84,11 +84,9 @@ function pool(gap: FloorGap): WaterLevelGateDefinition {
 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and turrets use their own y. */
 const standingOn = (top: number) => top - 51
-/** Brief and prompt 02: every placement spawns at least 448px before its x (camera-relative). */
-const SPAWN_AHEAD = 452
 
-function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, retireAfter = 200): EnemyLevelMarker {
-  return { id, typeKey, x, y, spawnTriggerX: x - SPAWN_AHEAD, retireTriggerX: x + retireAfter }
+function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -263,8 +261,8 @@ export const TIDE_REAVER_LOCATION_ANCHORS: LocationAnchors = {
 }
 
 /**
- * 19 placements: the brief's five families and the mini-boss. Each spawns 452px before its x (off
- * camera) and retires behind. The nest spawns while the hero is still in the escalate segment and
+ * 19 placements: the brief's five families and the mini-boss. The camera streams each in a
+ * screen ahead (`markerStreaming.ts`). The nest spawns while the hero is still in the escalate segment and
  * fights from the intake housing, inside the locked room.
  */
 export const TIDE_REAVER_ENEMIES: EnemyLevelMarker[] = [

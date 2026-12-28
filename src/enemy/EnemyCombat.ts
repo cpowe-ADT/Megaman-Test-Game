@@ -3,7 +3,10 @@ import { EnemyAttackConfig, EnemyDefinition, EnemyRuntimeContext, DamageEvent } 
 import { EnemyProjectileCatalog, spawnEnemyProjectile } from './EnemyProjectiles'
 import { EnemyMotor } from './EnemyMotor'
 import { resolveHeavyPush } from './enemyDamage'
-import { computeHitboxRect, resolveAttackPhase, resolveHitboxKey, type EnemyAttackPhase } from './attackHitbox'
+import { computeHitboxRect, resolveHitboxKey, type EnemyAttackPhase, type HitboxRect } from './attackHitbox'
+import { AttackTimer } from './attackTimer'
+import { beamLaneCovers, resolveBeamLane } from './enemyBeam'
+import { EnemyBeamView } from './EnemyBeamView'
 import { rectHurtboxOverlap } from '../combat/Hitbox'
 
 export type { EnemyAttackPhase }
@@ -17,8 +20,10 @@ export class EnemyCombat {
   private maxHp: number
   private invulnerableUntil = 0
   private stunnedUntil = 0
-  private attackStartedAt = -1
-  private attackWindowEndsAt = -1
+  private readonly timer: AttackTimer
+  /** The lane of the running beam attack, fixed at its windup so the warning line is the hit. */
+  private beamLane: HitboxRect | null = null
+  private readonly beamView?: EnemyBeamView
   private attackHitApplied = false
   private projectileBurstsFired = 0
   private readonly touchedPlayers = new Set<string>()
@@ -39,6 +44,8 @@ export class EnemyCombat {
     this.enableProjectiles = enableProjectiles
     this.hp = definition.stats.hp
     this.maxHp = definition.stats.hp
+    this.timer = new AttackTimer(definition.attack)
+    this.beamView = definition.attack.type === 'beam' ? new EnemyBeamView(context.scene) : undefined
     this.sprite.setDataEnabled()
     this.sprite.data?.set('hp', this.hp)
     this.sprite.data?.set('maxHp', this.maxHp)
@@ -53,32 +60,44 @@ export class EnemyCombat {
   }
 
   get isStunned(): boolean {
-    return this.context.scene.time.now < this.stunnedUntil
+    return this.context.now() < this.stunnedUntil
   }
 
   canAttack(now: number): boolean {
-    return !this.isDead && now >= this.attackWindowEndsAt
+    return !this.isDead && this.timer.canAttack(now)
   }
 
-  beginAttack(now: number): void {
-    this.attackStartedAt = now
-    const cfg = this.definition.attack
-    this.attackWindowEndsAt =
-      now + cfg.windupMs + cfg.activeMs + cfg.recoveryMs + Math.max(0, cfg.cooldownMs - cfg.recoveryMs)
+  beginAttack(now: number, facing: 1 | -1): void {
+    this.timer.begin(now)
+    this.beamLane = this.definition.attack.type === 'beam' ? this.resolveLane(facing) : null
     this.attackHitApplied = false
     this.projectileBurstsFired = 0
     this.touchedPlayers.clear()
   }
 
   getAttackPhase(now: number): EnemyAttackPhase {
-    if (this.attackStartedAt < 0) {
-      return 'none'
-    }
-    return resolveAttackPhase(this.definition.attack, now - this.attackStartedAt)
+    return this.timer.phase(now)
+  }
+
+  /** A beam enemy fires only when the hero stands in its lane; every other attack has no lane to clear. */
+  hasClearShot(facing: 1 | -1): boolean {
+    return this.definition.attack.type !== 'beam' || beamLaneCovers(this.resolveLane(facing), this.playerBodyRect())
+  }
+
+  private resolveLane(facing: 1 | -1): HitboxRect {
+    const { hitboxes, attack } = this.definition
+    const box = hitboxes[resolveHitboxKey(attack.type, hitboxes)] ?? hitboxes.melee
+    return resolveBeamLane(this.sprite.x, this.sprite.y, facing, box, this.motor.readLiveSolids())
+  }
+
+  /** The hero's own body, not the sprite frame, so a dash or a crouch really ducks under a beam. */
+  private playerBodyRect(): HitboxRect {
+    const { x, y, width, height } = this.context.player.body as Phaser.Physics.Arcade.Body
+    return { x, y, width, height }
   }
 
   update(now: number, facing: 1 | -1): void {
-    if (this.isDead || this.attackStartedAt < 0) {
+    if (this.isDead || !this.timer.running) {
       return
     }
 
@@ -98,8 +117,9 @@ export class EnemyCombat {
     }
 
     if (phase === 'none') {
-      this.attackStartedAt = -1
+      this.timer.finish()
     }
+    this.beamView?.draw(this.beamLane, phase, 1 + this.timer.activeElapsedMs(now) / Math.max(1, attack.windupMs))
   }
 
   receiveDamage(event: DamageEvent, now: number): number {
@@ -113,6 +133,9 @@ export class EnemyCombat {
     const heavy = this.definition.stats.heavy
     if (!heavy) {
       this.stunnedUntil = Math.max(this.stunnedUntil, now + hitstun)
+      if (this.timer.cancelWindup(now, hitstun)) {
+        this.beamView?.draw(null, 'none', 0)
+      }
     }
 
     if (event.knockback && heavy) {
@@ -153,6 +176,7 @@ export class EnemyCombat {
       return
     }
     this.defeatFinished = true
+    this.destroyViews()
     const anySprite = this.sprite as any
     if (typeof anySprite.disableBody === 'function') {
       anySprite.disableBody(true, true)
@@ -162,14 +186,16 @@ export class EnemyCombat {
     this.context.onEnemyDefeated(this.sprite)
   }
 
+  destroyViews(): void {
+    this.beamView?.destroy()
+  }
+
   getActiveHitboxRect(facing: 1 | -1): Phaser.Geom.Rectangle | null {
-    const phase = this.getAttackPhase(this.context.scene.time.now)
+    const phase = this.getAttackPhase(this.context.now())
     if (phase !== 'active') {
       return null
     }
-    const key = resolveHitboxKey(this.definition.attack.type, this.definition.hitboxes)
-    const hitbox = this.definition.hitboxes[key] ?? this.definition.hitboxes.melee
-    const rect = computeHitboxRect(this.sprite.x, this.sprite.y, facing, hitbox)
+    const rect = this.beamLane ?? computeHitboxRect(this.sprite.x, this.sprite.y, facing, this.definition.hitboxes.melee)
     return new Phaser.Geom.Rectangle(rect.x, rect.y, rect.width, rect.height)
   }
 
@@ -181,7 +207,7 @@ export class EnemyCombat {
 
     // The hit contract (prompt 06 phase 6.0, `EVAL-P6-015`): the exact box `EnemyDebugOverlay` draws in
     // red is the box that decides the hit, through the same `resolveHurtbox` the sword and player shots use.
-    const playerBounds = this.context.player.getBounds()
+    const playerBounds = this.beamLane ? this.playerBodyRect() : this.context.player.getBounds()
     if (!rectHurtboxOverlap(hitRect, playerBounds)) {
       return
     }
@@ -212,7 +238,7 @@ export class EnemyCombat {
     if (attack.type === 'burst') {
       const burstCount = Math.max(1, attack.burstCount ?? 1)
       const spacing = Math.max(40, attack.burstSpacingMs ?? 90)
-      const elapsedActive = now - (this.attackStartedAt + attack.windupMs)
+      const elapsedActive = this.timer.activeElapsedMs(now)
       const expectedBursts = Math.min(burstCount, Math.floor(elapsedActive / spacing) + 1)
       while (this.projectileBurstsFired < expectedBursts) {
         this.spawnProjectile(facing, projectile)

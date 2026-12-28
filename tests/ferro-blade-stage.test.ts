@@ -240,7 +240,7 @@ test('Transit Security secrets: the heart past the wrong-way belt takes a dash j
   assert.deepEqual([byCategory.sub_tank.x, byCategory.capsule.x, byCategory.capsule.y, byCategory.pickup_bonus.x], [3400, 3536, 159.5, 5008])
 })
 
-test('Transit Security enemies: 19+ placements of the six brief families and the Ferro nest, each spawning 448px+ ahead and retiring behind', () => {
+test('Transit Security enemies: 19+ placements of the six brief families and the Ferro nest', () => {
   const stage = getCampaignStage('ferro_blade')
   const markers = stage.enemyMarkers
   const families = ['enemy_bouncer', 'enemy_frost_turret', 'enemy_gunner_bot', 'enemy_laser_eye', 'enemy_shield_drone', 'enemy_slicer_bot']
@@ -250,8 +250,6 @@ test('Transit Security enemies: 19+ placements of the six brief families and the
   const signature = markers.filter((entry) => entry.typeKey === 'enemy_slicer_bot').length
   for (const family of families) assert.ok(markers.filter((entry) => entry.typeKey === family).length <= signature, 'the sheet trimmer is the most common')
   for (const entry of markers) {
-    assert.ok((entry.spawnTriggerX ?? 0) <= entry.x - SCREEN, `${entry.id} spawns a screen ahead`)
-    assert.ok((entry.retireTriggerX ?? 0) > entry.x, `${entry.id} retires behind`)
     assert.ok(stage.arena.checkpoints.every((checkpoint) => Math.abs(checkpoint.x - entry.x) > 48), `${entry.id} is not on a checkpoint`)
   }
   // Brief spots: laser eyes (inspectors) over the hall's housings, a coolant nozzle over the hall.
@@ -262,7 +260,7 @@ test('Transit Security enemies: 19+ placements of the six brief families and the
   const lock = (stage.arena.roomLocks ?? []).find((entry) => isDefeatLock(entry))!
   assert.deepEqual(lock.defeatMarkers, FERRO_BLADE_MIDBOSS_MARKERS)
   const nest = markers.find((marker) => marker.id === FERRO_BLADE_MIDBOSS_MARKERS[0])!
-  assert.ok(nest.typeKey === 'relay_turret_nest_ferro' && nest.x > lock.room.x && (nest.patrolMaxX ?? 0) < lock.gateX && (nest.retireTriggerX ?? 0) > lock.gateX, 'the nest fights inside the room')
+  assert.ok(nest.typeKey === 'relay_turret_nest_ferro' && nest.x > lock.room.x && (nest.patrolMaxX ?? 0) < lock.gateX, 'the nest fights inside the room')
   const feed = (stage.arena.conveyors ?? []).find((entry) => entry.id === 'ferro_mid_belt')!
   const housing = surface(stage.arena.midPlatforms.find((platform) => platform.id === 'ferro_mid_housing')!)
   assert.ok((feed.speed ?? 0) > 0 && conveyorBox(feed).right === housing.left && nest.x > housing.left && nest.x < housing.right, 'the belt carries a hero who stands still to the nest')

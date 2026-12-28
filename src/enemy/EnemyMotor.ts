@@ -1,9 +1,10 @@
 import Phaser from 'phaser'
 import { GAME_WIDTH } from '../config/renderPolicy'
 import { WORLD_GRAVITY_Y } from '../player/config'
+import { easeShare, planHopVelocityX } from './enemyMotion'
 import { isWalkBlocked, type SolidRect } from './floorProbe'
 import { readSolidRects } from './minibossAdapter'
-import { EnemyDefinition, EnemyRuntimeContext } from './types'
+import { EnemyDefinition, EnemyPatrolBounds, EnemyRuntimeContext } from './types'
 
 export class EnemyMotor {
   private readonly sprite: Phaser.Physics.Arcade.Sprite
@@ -14,6 +15,8 @@ export class EnemyMotor {
   private currentIntentX = 0
   private currentIntentY = 0
   private solids: SolidRect[] | null = null
+  /** The speed the current hop took off with, kept until it lands; `null` on the ground or once knocked. */
+  private hopVelocityX: number | null = null
 
   constructor(sprite: Phaser.Physics.Arcade.Sprite, definition: EnemyDefinition, context: EnemyRuntimeContext) {
     this.sprite = sprite
@@ -39,20 +42,33 @@ export class EnemyMotor {
   }
 
   applyKnockback(vector: Phaser.Math.Vector2, durationMs: number, now: number): void {
+    this.hopVelocityX = null
     this.knockback.copy(vector)
     this.knockbackUntil = Math.max(this.knockbackUntil, now + durationMs)
   }
 
-  hop(direction: 1 | -1, impulseY = -250): void {
+  /** Hops toward `direction` as far as the ground and `range` allow; false when only a hop on the spot fits. */
+  hop(direction: 1 | -1, impulseY: number, range: EnemyPatrolBounds): boolean {
     const body = this.sprite.body as Phaser.Physics.Arcade.Body | undefined
     if (!body) {
-      return
+      return false
     }
-    body.setVelocityX(direction * Math.max(this.definition.stats.speed, 60))
-    body.setVelocityY(impulseY)
+    const gravityY = body.gravity.y + this.context.scene.physics.world.gravity.y
+    this.hopVelocityX = planHopVelocityX({
+      solids: this.readSolids(),
+      x: body.center.x,
+      halfWidth: body.halfWidth,
+      floorTop: body.bottom,
+      direction,
+      speed: Math.max(this.definition.stats.speed, 60),
+      airMs: gravityY > 0 ? (2000 * Math.abs(impulseY)) / gravityY : 0,
+      range
+    })
+    body.setVelocity(this.hopVelocityX, impulseY)
+    return this.hopVelocityX !== 0
   }
 
-  update(now: number): void {
+  update(now: number, deltaMs: number): void {
     const body = this.sprite.body as Phaser.Physics.Arcade.Body | undefined
     if (!body) {
       return
@@ -60,9 +76,10 @@ export class EnemyMotor {
     this.syncColliderToFrame(body)
 
     if (now < this.knockbackUntil) {
+      const share = easeShare(0.35, deltaMs)
       body.setVelocity(
-        Phaser.Math.Linear(body.velocity.x, this.knockback.x, 0.35),
-        Phaser.Math.Linear(body.velocity.y, this.knockback.y, 0.35)
+        Phaser.Math.Linear(body.velocity.x, this.knockback.x, share),
+        Phaser.Math.Linear(body.velocity.y, this.knockback.y, share)
       )
       return
     }
@@ -75,15 +92,33 @@ export class EnemyMotor {
 
     if (movementType === 'flyer' || movementType === 'drone') {
       body.setAllowGravity(false)
+      const share = easeShare(0.18, deltaMs)
       body.setVelocity(
-        Phaser.Math.Linear(body.velocity.x, this.currentIntentX, 0.18),
-        Phaser.Math.Linear(body.velocity.y, this.currentIntentY, 0.18)
+        Phaser.Math.Linear(body.velocity.x, this.currentIntentX, share),
+        Phaser.Math.Linear(body.velocity.y, this.currentIntentY, share)
       )
       return
     }
 
     body.setAllowGravity(true)
-    body.setVelocityX(Phaser.Math.Linear(body.velocity.x, this.currentIntentX, 0.25))
+    if (this.hopVelocityX !== null) {
+      // The take-off tick still reads as grounded; only a body that is no longer rising has landed.
+      if (!this.isGrounded() || body.velocity.y < 0) {
+        body.setVelocityX(this.hopVelocityX)
+        return
+      }
+      this.hopVelocityX = null
+    }
+    if (movementType === 'hopper' && this.currentIntentX !== 0 && this.isGrounded() && this.blockedOnGround(this.currentIntentX)) {
+      // A bouncer's charge stops at the edge of its floor instead of running into the pit.
+      body.setVelocityX(0)
+      return
+    }
+    body.setVelocityX(Phaser.Math.Linear(body.velocity.x, this.currentIntentX, easeShare(0.25, deltaMs)))
+  }
+
+  private blockedOnGround(intentX: number): boolean {
+    return this.readSolids().length > 0 && this.atLedge(intentX > 0 ? 1 : -1)
   }
 
   private syncColliderToFrame(body: Phaser.Physics.Arcade.Body): void {
@@ -126,6 +161,11 @@ export class EnemyMotor {
       bodyHeight: body.height,
       facing
     })
+  }
+
+  /** The solids as they stand this frame (a wall broken since the last read is gone). */
+  readLiveSolids(): SolidRect[] {
+    return readSolidRects(this.context.worldPlatforms)
   }
 
   private readSolids(): SolidRect[] {

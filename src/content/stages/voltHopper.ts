@@ -87,11 +87,9 @@ const FULL_SPEED: HazardTiming = { onMs: 800, offMs: 1000 }
 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and turrets use their own y. */
 const standingOn = (top: number) => top - 51
-/** Brief and prompt 02: every placement spawns at least 448px before its x (camera-relative). */
-const SPAWN_AHEAD = 452
 
-function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, retireAfter = 200, patrol?: [number, number]): EnemyLevelMarker {
-  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1], spawnTriggerX: x - SPAWN_AHEAD, retireTriggerX: x + retireAfter }
+function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -219,8 +217,8 @@ export const VOLT_HOPPER_LOCATION_ANCHORS: LocationAnchors = {
 }
 
 /**
- * 20 placements: the brief's five families (19) and the mini-boss. Each spawns 452px before its x (off
- * camera) and retires behind. The twins spawn while the hero is still in the yard and fight over the rails
+ * 20 placements: the brief's five families (19) and the mini-boss. The camera streams each in a
+ * screen ahead (`markerStreaming.ts`). The twins spawn while the hero is still in the yard and fight over the rails
  * inside the locked room (twin 0 perches at the marker, twin 1 at the patrol's far end).
  */
 export const VOLT_HOPPER_ENEMIES: EnemyLevelMarker[] = [
@@ -235,7 +233,7 @@ export const VOLT_HOPPER_ENEMIES: EnemyLevelMarker[] = [
   enemy('volt_yard_bouncer_b', 'enemy_bouncer', 2456, standingOn(FLOOR)),
   enemy('volt_yard_rocket_a', 'enemy_rocket_bot', 2600, standingOn(204)),
   enemy('volt_yard_rocket_b', 'enemy_rocket_bot', 2664, standingOn(FLOOR)),
-  enemy('volt_mid_twins', 'sentry_twin', 2808, 136, 420, [2808, 3048]),
+  enemy('volt_mid_twins', 'sentry_twin', 2808, 136, [2808, 3048]),
   enemy('volt_secret_drone', 'enemy_shield_drone', 3330, 120),
   enemy('volt_master_eye_1', 'enemy_laser_eye', 3964, 150),
   enemy('volt_master_drone', 'enemy_shield_drone', 4110, 112),

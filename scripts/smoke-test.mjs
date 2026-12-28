@@ -52,7 +52,7 @@ let smokeFromMatched = smokeFromScenario == null
 const smokeFailFast = String(process.env.SMOKE_FAIL_FAST ?? '') === '1'
 const smokeScenarioTimeoutMs = Number(process.env.SMOKE_SCENARIO_TIMEOUT_MS ?? 120000) || 120000
 // Route walks that cross a whole stage get more room (50-pyro-route: six steps, about 100s on a quiet machine).
-const SMOKE_LONG_SCENARIO_TIMEOUT_MS = { '50-pyro-route': 300000, '54-mire-route': 300000, '55-tide-route': 480000, '56-volt-route': 480000, '57-basalt-route': 480000, '58-glacier-route': 300000, '59-ferro-route': 480000, '60-gale-route': 480000, '61-omega-three-acts': 600000, '47-full-campaign': 2400000 }
+const SMOKE_LONG_SCENARIO_TIMEOUT_MS = { '50-pyro-route': 300000, '54-mire-route': 300000, '55-tide-route': 480000, '56-volt-route': 480000, '57-basalt-route': 480000, '58-glacier-route': 300000, '59-ferro-route': 480000, '60-gale-route': 480000, '61-omega-three-acts': 600000, '64-enemy-behavior-lab': 240000, '47-full-campaign': 2400000 }
 const smokeForceFailScenario = String(process.env.SMOKE_FORCE_FAIL ?? '').trim() || null
 // 13h.2 (EVAL-P8-008): SMOKE_LONG=1 opts in to scenarios that play the whole campaign end to end (twice, for
 // 47-full-campaign). These stay out of an ordinary SMOKE_TIER=full run (npm run verify, nightly CI) even though

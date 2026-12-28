@@ -146,6 +146,8 @@ export interface DamageEvent {
 
 export interface EnemyRuntimeContext {
   scene: Phaser.Scene
+  /** Enemy time (`enemyClock.ts`): scene time that stands still while the game is paused or in dialogue. */
+  now: () => number
   player: Phaser.Physics.Arcade.Sprite
   stageId: string
   enemyGroup: Phaser.Physics.Arcade.Group
@@ -168,12 +170,6 @@ export interface EnemyLevelMarker {
   y: number
   patrolMinX?: number
   patrolMaxX?: number
-  /** Unread since 13h.3a (`EVAL-P6-006`): `EnemySpawner` now spawns camera-relatively (`markerStreaming.ts`),
-   * one screen ahead of the camera's edge, regardless of these three. Kept on the type for stage data that
-   * still sets them; a later lane can drop them stage file by stage file. */
-  spawnTriggerX?: number
-  spawnLeadX?: number
-  retireTriggerX?: number
   /** `false` opts this marker out of the camera-relative respawn (13h.3a): once retired it stays gone, the
    * way a mini-boss or `room_lock` wave marker always does. Unset (the default) respawns. */
   persistent?: boolean

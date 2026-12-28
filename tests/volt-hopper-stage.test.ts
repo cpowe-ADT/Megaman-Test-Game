@@ -225,7 +225,7 @@ test('Power District secrets: the heart needs wall kicks, the sub tank is behind
   assert.deepEqual([byCategory.sub_tank.x, byCategory.capsule.y, byCategory.pickup_bonus.x], [3400, 159.5, 5040])
 })
 
-test('Power District enemies: 19+ placements of the five brief families and the twins, each spawning 448px+ ahead and retiring behind', () => {
+test('Power District enemies: 19+ placements of the five brief families and the twins', () => {
   const stage = getCampaignStage('volt_hopper')
   const markers = stage.enemyMarkers
   const families = ['enemy_bouncer', 'enemy_laser_eye', 'enemy_rocket_bot', 'enemy_shield_drone', 'enemy_shock_hopper']
@@ -235,8 +235,6 @@ test('Power District enemies: 19+ placements of the five brief families and the 
   const signature = markers.filter((entry) => entry.typeKey === 'enemy_shock_hopper').length
   for (const family of families) assert.ok(markers.filter((entry) => entry.typeKey === family).length <= signature, 'the relay tender is the most common')
   for (const entry of markers) {
-    assert.ok((entry.spawnTriggerX ?? 0) <= entry.x - SCREEN, `${entry.id} spawns a screen ahead`)
-    assert.ok((entry.retireTriggerX ?? 0) > entry.x, `${entry.id} retires behind`)
     assert.ok(stage.arena.checkpoints.every((checkpoint) => Math.abs(checkpoint.x - entry.x) > 48), `${entry.id} is not on a checkpoint`)
   }
   // Brief spots: bouncers in the yard, rocket loaders at its exit, laser eyes on the pylons.
@@ -249,7 +247,7 @@ test('Power District enemies: 19+ placements of the five brief families and the 
   // The mid-boss: the twins inside the locked room, over its rails.
   assert.deepEqual(lock.defeatMarkers, VOLT_HOPPER_MIDBOSS_MARKERS)
   const twins = markers.find((marker) => marker.id === VOLT_HOPPER_MIDBOSS_MARKERS[0])!
-  assert.ok(twins.typeKey === 'sentry_twin' && twins.x > lock.room.x && (twins.patrolMaxX ?? 0) < lock.gateX && (twins.retireTriggerX ?? 0) > lock.gateX, 'the twins fight inside the room')
+  assert.ok(twins.typeKey === 'sentry_twin' && twins.x > lock.room.x && (twins.patrolMaxX ?? 0) < lock.gateX, 'the twins fight inside the room')
   const roomRails = (stage.arena.timedRailGroups ?? []).map(resolveRailGroup).filter((group) => group.live).flatMap((group) => group.rails).filter((rail) => rail.x > lock.room.x && rail.x < lock.gateX)
   assert.ok(roomRails.length >= 4, 'rails on the room floor')
 })

@@ -7,8 +7,9 @@ import {
 } from './EnemyBehaviorProfiles'
 import { resolveChargeVelocityX } from './chargeAttack'
 import { EnemyCombat } from './EnemyCombat'
+import { nextPatrolDirection } from './enemyMotion'
 import { EnemyMotor } from './EnemyMotor'
-import { EnemyDefinition, EnemyState } from './types'
+import { EnemyDefinition, EnemyPatrolBounds, EnemyState } from './types'
 import type { EnemyEntity } from './EnemyEntity'
 
 export class EnemyAI {
@@ -60,11 +61,12 @@ export class EnemyAI {
     const deltaY = player.y - sprite.y
     const seesPlayer = this.canSeePlayer(distance, deltaX, deltaY, now)
 
-    // A charge commits to its facing at the windup: the hero ducking past mid-charge must not turn it
-    // around under itself.
-    const chargingNow =
-      this.definition.attack.type === 'charge' && (state === 'attack_windup' || state === 'attack_active')
-    if (!chargingNow) {
+    // A charge and a beam commit to their facing at the windup: the hero ducking past mid-charge must not
+    // turn it around under itself, and a beam goes where its warning line showed.
+    const attackType = this.definition.attack.type
+    const committed =
+      (attackType === 'charge' || attackType === 'beam') && (state === 'attack_windup' || state === 'attack_active')
+    if (!committed) {
       this.updateFacing()
     }
 
@@ -94,7 +96,7 @@ export class EnemyAI {
       case 'chase':
         this.applyChaseMovement(deltaX, deltaY, now)
         if (this.combat.canAttack(now) && this.shouldStartAttack(deltaX, deltaY)) {
-          this.combat.beginAttack(now)
+          this.combat.beginAttack(now, this.entity.facing)
           this.transition('attack_windup', now)
           return
         }
@@ -149,7 +151,10 @@ export class EnemyAI {
       case 'hopper':
         this.motor.setIntent(0, 0)
         if (this.motor.isGrounded() && this.stateElapsed(now) > this.definition.ai.reactionTime) {
-          this.motor.hop(this.patrolDirection, -220)
+          this.patrolDirection = nextPatrolDirection(this.entity.sprite.x, this.patrolDirection, this.entity.patrolRange, false)
+          if (!this.motor.hop(this.patrolDirection, -220, this.entity.patrolRange)) {
+            this.flipPatrolDirection()
+          }
           this.stateEnteredAt = now
         }
         break
@@ -161,6 +166,12 @@ export class EnemyAI {
           Math.abs(targetDeltaY) <= this.profile.hoverDeadzoneY
             ? 0
             : Phaser.Math.Clamp(targetDeltaY * 1.2, -speed * 0.8, speed * 0.8)
+        this.patrolDirection = nextPatrolDirection(
+          this.entity.sprite.x,
+          this.patrolDirection,
+          this.entity.patrolRange,
+          this.motor.hitWall()
+        )
         this.motor.setIntent(this.patrolDirection * speed * 0.65, vy)
         break
       }
@@ -169,9 +180,12 @@ export class EnemyAI {
         break
       default:
         this.motor.setIntent(this.patrolDirection * speed * 0.8, 0)
-        if (this.shouldFlipPatrolDirection()) {
-          this.flipPatrolDirection()
-        }
+        this.patrolDirection = nextPatrolDirection(
+          this.entity.sprite.x,
+          this.patrolDirection,
+          this.entity.patrolRange,
+          this.motor.hitWall() || this.motor.atLedge(this.patrolDirection)
+        )
         break
     }
   }
@@ -192,7 +206,7 @@ export class EnemyAI {
           Math.abs(deltaY) <= this.profile.verticalAggroTolerance
         ) {
           const hopDirection = horizontalIntent === 0 ? towardPlayer : (Math.sign(horizontalIntent) as 1 | -1)
-          this.motor.hop(hopDirection, -250)
+          this.motor.hop(hopDirection, -250, this.chaseRange())
           this.stateEnteredAt = now
         }
         break
@@ -220,7 +234,7 @@ export class EnemyAI {
     }
   }
 
-  private applyRetreatMovement(_now: number): void {
+  private applyRetreatMovement(now: number): void {
     const spawn = this.entity.spawnPosition
     const sprite = this.entity.sprite
     const towardSpawn: 1 | -1 = spawn.x >= sprite.x ? 1 : -1
@@ -238,7 +252,23 @@ export class EnemyAI {
       return
     }
 
+    if (this.definition.movementType === 'hopper') {
+      this.motor.setIntent(0, 0)
+      if (this.motor.isGrounded() && this.stateElapsed(now) > this.definition.ai.reactionTime) {
+        this.motor.hop(towardSpawn, -220, { minX: Math.min(sprite.x, spawn.x), maxX: Math.max(sprite.x, spawn.x) })
+        this.stateEnteredAt = now
+      }
+      return
+    }
+
     this.motor.setIntent(towardSpawn * speed * 0.7, 0)
+  }
+
+  /** How far a chase may hop: the authored patrol when the marker names one, else the leash. */
+  private chaseRange(): EnemyPatrolBounds {
+    const { leashRange } = this.definition.ai
+    const { x } = this.entity.spawnPosition
+    return this.entity.patrolBounds ?? { minX: x - leashRange, maxX: x + leashRange }
   }
 
   private canSeePlayer(distance: number, deltaX: number, deltaY: number, now: number): boolean {
@@ -259,16 +289,6 @@ export class EnemyAI {
     this.entity.facing = playerX >= sprite.x ? 1 : -1
   }
 
-  private shouldFlipPatrolDirection(): boolean {
-    if (this.entity.patrolBounds) {
-      const nextX = this.entity.sprite.x + this.patrolDirection * 8
-      if (nextX <= this.entity.patrolBounds.minX || nextX >= this.entity.patrolBounds.maxX) {
-        return true
-      }
-    }
-    return this.motor.hitWall() || this.motor.atLedge(this.patrolDirection)
-  }
-
   private shouldStartAttack(deltaX: number, deltaY: number): boolean {
     const camera = this.entity.context.scene.cameras.main.worldView
     const margin = this.profile.offscreenAttackMargin
@@ -279,14 +299,19 @@ export class EnemyAI {
       sprite.y >= camera.top - margin &&
       sprite.y <= camera.bottom + margin
 
-    return shouldEnemyAttackNow(this.profile, deltaX, deltaY, isOnscreen)
+    return shouldEnemyAttackNow(this.profile, deltaX, deltaY, isOnscreen) && this.combat.hasClearShot(this.entity.facing)
   }
 
   private flipPatrolDirection(): void {
     this.patrolDirection = this.patrolDirection === 1 ? -1 : 1
   }
 
+  /** Grounded families drop from their marker to the floor, so only the walk along it counts for them. */
   private distanceFromSpawn(): number {
+    const { movementType } = this.definition
+    if (movementType !== 'flyer' && movementType !== 'drone') {
+      return Math.abs(this.entity.sprite.x - this.entity.spawnPosition.x)
+    }
     return Phaser.Math.Distance.Between(
       this.entity.sprite.x,
       this.entity.sprite.y,
