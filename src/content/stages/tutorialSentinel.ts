@@ -118,14 +118,15 @@ export const TUTORIAL_SENTINEL_PATCH: StageExtensionPatch = {
     { id: 'tutorial_check_spike_2', x: 2584, y: 230 }
   ],
   midPlatforms: TUTORIAL_MID_PLATFORMS,
-  // Brief roster (8 placements, 5 types) plus the charge target; spawn triggers keep one arrival at a time.
+  // The brief's roster (8 placements, 5 types; three stand in `campaign.ts`) plus the charge target. One arrival at a time (V11-06): walking right, each
+  // notices the hero at least 48px after the one before (`tests/enemy-placement.test.ts`).
   enemyMarkers: [
     marker('tutorial_armored', 'enemy_armored_bot', 1600, 185, 1540, 1700),
     marker('tutorial_drone_2', 'enemy_drone', 1740, 112),
-    marker('tutorial_gunner_2', 'enemy_gunner_bot', 2040, 185, 2010, 2080),
+    marker('tutorial_gunner_2', 'enemy_gunner_bot', 2004, 185, 1980, 2024),
     marker('tutorial_hopper_2', 'enemy_shock_hopper', 2150, 185),
     marker('tutorial_shield', 'enemy_shield_drone', 2296, 128),
-    marker('tutorial_rocket', 'enemy_rocket_bot', 2368, 145)
+    marker('tutorial_rocket', 'enemy_rocket_bot', 2368, 145, 2352, 2384)
   ],
   roomLocks: [
     teachRoom(0, 'jump'),

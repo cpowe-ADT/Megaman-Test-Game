@@ -1427,14 +1427,21 @@ async function runEnemyStreamingScenario(name) {
 
     // 13h.3a (EVAL-P6-006): markers now stream camera-relatively (one screen, 448px), a wider window than
     // the old per-marker retire triggers, so the camera needs to clear the intro marker by a full screen
-    // before it retires; 700 no longer does that.
+    // before it retires; 700 no longer does that. A marker the camera merely leaves goes back to pending and
+    // is not counted in `retiredMarkers` (only a defeat or a fall out of the stage is), so the proof is the
+    // enemies themselves: the intro mine (x 440) and the teach slicer (x 620) are gone, later ones are live.
+    const streamedIn = (state, limitX) => (state.enemies ?? []).filter((enemy) => Number(enemy.x) < limitX).length
+    if (streamedIn(midState, 700) < 2) {
+      throw new Error('Expected the intro mine and the teach slicer to be live near the stage start.')
+    }
     await page.evaluate(() => window.stageDebug?.setPlayerX?.(1300))
 
     const finalState = await waitForState(
       page,
       (state) =>
         state.scene === 'Game' &&
-        Number(state.enemySpawner?.retiredMarkers ?? 0) >= 1 &&
+        streamedIn(state, 700) === 0 &&
+        (state.enemies ?? []).some((enemy) => Number(enemy.x) > 1000) &&
         Number(state.enemySpawner?.activeMarkers ?? 0) >= 1,
       6000
     )

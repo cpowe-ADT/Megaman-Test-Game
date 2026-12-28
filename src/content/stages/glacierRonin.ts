@@ -115,6 +115,8 @@ function shelves(id: string, left: number, count: number, width: number): Crumbl
 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and turrets use their own y. */
 const standingOn = (top: number) => top - 51
+/** A laser eye's own y so its lane crosses a hero standing on `top`: a jump clears it, a dash ducks under. */
+const laneOver = (top: number) => top - 26
 
 function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
   return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
@@ -263,14 +265,14 @@ export const GLACIER_RONIN_LOCATION_ANCHORS: LocationAnchors = {
 export const GLACIER_RONIN_ENEMIES: EnemyLevelMarker[] = [
   enemy('glacier_teach_scraper', 'enemy_armored_bot', 700, standingOn(FLOOR), [632, 768]),
   enemy('glacier_teach_drone', 'enemy_drone', 900, 140),
-  enemy('glacier_teach_eye', 'enemy_laser_eye', 1296, 206),
-  enemy('glacier_esc_scraper', 'enemy_armored_bot', 1560, standingOn(FLOOR), [1470, 1604]),
-  enemy('glacier_esc_mine', 'enemy_mine_bot', 1752, standingOn(196)),
+  enemy('glacier_teach_eye', 'enemy_laser_eye', 1140, laneOver(FLOOR)),
+  enemy('glacier_esc_scraper', 'enemy_armored_bot', 1560, standingOn(FLOOR), [1524, 1604]),
+  enemy('glacier_esc_mine', 'enemy_mine_bot', 1752, standingOn(196), [1736, 1760]),
   enemy('glacier_store_drone', 'enemy_drone', 1880, 40),
   enemy('glacier_store_gunner', 'enemy_gunner_bot', 2150, standingOn(FLOOR), [2096, 2190]),
   enemy('glacier_store_turret', 'enemy_frost_turret', 2228, 180),
   enemy('glacier_secret_bouncer', 'enemy_bouncer', 2470, standingOn(168)),
-  enemy('glacier_secret_eye', 'enemy_laser_eye', 2580, 120),
+  enemy('glacier_secret_eye', 'enemy_laser_eye', 2580, laneOver(168)),
   // 12c: "it slides further than it means to" (the brief's mini-boss line) — the Glacier skin's ice-slide variant.
   { ...enemy('glacier_mid_custodian', 'custodian_walker_glacier', 3056, standingOn(FLOOR), [2768, 3104]), variant: 'glacier_slide' },
   enemy('glacier_gallery_mine', 'enemy_mine_bot', 3440, standingOn(FLOOR)),
@@ -282,7 +284,7 @@ export const GLACIER_RONIN_ENEMIES: EnemyLevelMarker[] = [
   enemy('glacier_pre_bouncer', 'enemy_bouncer', 4640, standingOn(FLOOR)),
   enemy('glacier_pre_drone', 'enemy_drone', 4900, 140),
   enemy('glacier_pre_gunner', 'enemy_gunner_bot', 5000, standingOn(FLOOR), [4960, 5030]),
-  enemy('glacier_pre_armored', 'enemy_armored_bot', 5220, standingOn(FLOOR), [5150, 5240])
+  enemy('glacier_pre_armored', 'enemy_armored_bot', 4816, standingOn(FLOOR), [4770, 4870])
 ]
 
 /**

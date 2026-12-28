@@ -208,10 +208,10 @@ export const CAMPAIGN_STAGES: Record<CampaignStageId, CampaignStageDefinition> =
     arenaLabel: 'Drill Hangar',
     rewardEnabled: false,
     enemyMarkers: [
-      marker('tutorial_gunner', 'enemy_gunner_bot', 136, 185, 110, 176),
+      marker('tutorial_gunner', 'enemy_gunner_bot', 304, 185, 280, 330),
       // 06.P: the hopper moved from the jump screen to the saber room (one threat at a time on screen one).
       marker('tutorial_hopper', 'enemy_shock_hopper', 1860, 185),
-      marker('tutorial_drone', 'enemy_drone', 1480, 126)
+      marker('tutorial_drone', 'enemy_drone', 1650, 126, 1626, 1674)
     ],
     arena: {
       allowFallOff: false,

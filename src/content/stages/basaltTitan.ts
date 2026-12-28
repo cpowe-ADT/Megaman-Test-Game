@@ -89,6 +89,8 @@ const SKY_TOP = 70
 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and turrets use their own y. */
 const standingOn = (top: number) => top - 51
+/** A laser eye's own y so its lane crosses a hero standing on `top`: a jump clears it, a dash ducks under. */
+const laneOver = (top: number) => top - 26
 
 function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
   return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
@@ -293,22 +295,21 @@ export const BASALT_TITAN_LOCATION_ANCHORS: LocationAnchors = {
 }
 
 /**
- * 20 placements of the brief's five families and the mini-boss, plus four more in the pads' second waves.
+ * 19 placements of the brief's five families and the mini-boss, plus four more in the pads' second waves.
  * The camera streams each in a screen ahead (`markerStreaming.ts`).
  */
 export const BASALT_TITAN_ENEMIES: EnemyLevelMarker[] = [
   enemy('basalt_teach_mine', 'enemy_mine_bot', 752, standingOn(196)),
   enemy('basalt_teach_bouncer', 'enemy_bouncer', 1000, standingOn(FLOOR)),
-  enemy('basalt_esc_mine', 'enemy_mine_bot', 1448, standingOn(FLOOR)),
   enemy('basalt_esc_bouncer', 'enemy_bouncer', 1680, standingOn(FLOOR)),
-  enemy('basalt_support_eye_a', 'enemy_laser_eye', 1716, 176),
+  enemy('basalt_support_eye_a', 'enemy_laser_eye', 1716, laneOver(FLOOR)),
   enemy('basalt_pad_a_hopper_1', 'enemy_shock_hopper', 1928, standingOn(212)),
   enemy('basalt_pad_a_hauler', 'enemy_armored_bot', 2016, standingOn(212), [1960, 2080]),
   enemy('basalt_pad_a_hopper_2', 'enemy_shock_hopper', 2104, standingOn(212)),
   enemy('basalt_roof_mine', 'enemy_mine_bot', 2380, standingOn(168)),
-  enemy('basalt_bulkhead_eye', 'enemy_laser_eye', 2624, 150),
+  enemy('basalt_bulkhead_eye', 'enemy_laser_eye', 2624, laneOver(168)),
   enemy('basalt_mid_custodian', 'custodian_walker_basalt', 2960, standingOn(204), [2888, 2968]),
-  enemy('basalt_climb_eye', 'enemy_laser_eye', 3512, 60),
+  enemy('basalt_climb_eye', 'enemy_laser_eye', 3512, laneOver(68)),
   enemy('basalt_climb_mine', 'enemy_mine_bot', 3512, standingOn(-68)),
   enemy('basalt_shaft_mine', 'enemy_mine_bot', 3640, standingOn(190)),
   enemy('basalt_shaft_bouncer', 'enemy_bouncer', 3720, standingOn(FLOOR)),
