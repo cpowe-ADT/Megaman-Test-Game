@@ -1,6 +1,7 @@
 import type Phaser from 'phaser'
 import AudioService from '../../audio'
 import { BossProjectileController, resolveBossMuzzleY } from '../../boss/framework/BossProjectileController'
+import { phaseRiserRate } from '../../audio/combatSfx'
 import { BOSS_INTRO_TIMING } from '../../boss/fightBeats'
 import { HAZARD_PIECES_BY_ATTACK, type BossHazardId } from '../../boss/hazards/hazardSpawners'
 import { getBossAttackCombatProfile } from '../../bosses/bossCombatProfiles'
@@ -107,7 +108,8 @@ export class BossBeats {
     const onInterrupted = (event: { attackId?: string }) => host.bossProjectileController?.cancelPendingAttack(String(event?.attackId ?? ''))
     const onPhase = (event: { phaseIndex?: number; phaseData?: { desperation?: boolean } }) => {
       // Phase two (and any later phase) jumps to the song's phase-two half on the next bar line; a no-op after the first.
-      if (Number(event?.phaseIndex ?? 0) >= 1) AudioService.setMusicPhase(2)
+      const wait = Number(event?.phaseIndex ?? 0) >= 1 ? AudioService.setMusicPhase(2) : null
+      if (wait !== null) AudioService.playSfx('phase_riser', { rate: phaseRiserRate(wait) })
       if (event?.phaseData?.desperation) this.presentation.beginDesperation()
       if (event?.phaseIndex === 1) host.storyDirector?.onBossPhaseTwo()
       // The Core's three transitions carry the three `finale_phase` lines; a rematch in the archive carries none.

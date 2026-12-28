@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Procedural sound-effect synthesizer (sfxr-style). Every sound is a recorded parameter set in
-// assets/audio/sfx/generated/sfx-params.json: one or more voices (square, saw, triangle, sine or noise)
-// with a pitch slide, arpeggio, vibrato, duty sweep, tremolo, low/high-pass filters and an
-// attack/sustain/punch/decay envelope. The seed drives the noise, so the same parameters always
+// assets/audio/sfx/generated/sfx-params.json: one or more voices (square, saw, triangle, sine, fm or noise)
+// with a pitch slide, arpeggio, vibrato, random pitch steps, duty sweep, tremolo, drive, low/high/band-pass
+// filters and an attack/sustain/punch/decay envelope, and an optional echo over the whole sound. The seed drives the noise, so the same parameters always
 // render the same file. Output is Ogg Vorbis or 16-bit WAV, peak-normalized.
 //
 //   node scripts/audio/sfx-synth.mjs            render every sound
@@ -31,10 +31,16 @@ function envelopeAt(voice, t) {
   return d >= 1 ? 0 : (1 - d) ** (voice.curve ?? 1.5)
 }
 
+/** A fixed random value from -1 to 1 for step `index`: the pitch steps of a spark. */
+function randomStep(seed, index) {
+  return createRng((seed * 2654435761 + index * 40503) >>> 0)() * 2 - 1
+}
+
 function frequencyAt(voice, t) {
   const local = voice.repeat ? t % voice.repeat : t
   let freq = voice.freq * 2 ** ((voice.slide ?? 0) * local + 0.5 * (voice.slideAccel ?? 0) * local * local)
   for (const step of voice.arp ?? []) if (local >= step.at) freq *= step.ratio
+  if (voice.random) freq *= 2 ** ((voice.random.depth / 12) * randomStep(voice.random.seed ?? 1, Math.floor(t / voice.random.every)))
   const vibrato = voice.vibrato
   if (vibrato && t >= (vibrato.delay ?? 0)) freq *= 2 ** ((vibrato.depth / 12) * Math.sin(TAU * vibrato.rate * t))
   return Math.min(voice.maxFreq ?? 20000, Math.max(voice.minFreq ?? 20, freq))
@@ -48,10 +54,13 @@ function renderVoice(voice, out, sampleRate, rng) {
   let phase = 0
   let noise = rng() * 2 - 1
   let noisePhase = 0
+  let modPhase = 0
   let low1 = 0
   let low2 = 0
   let highIn = 0
   let highOut = 0
+  let bandLow = 0
+  let band = 0
   const gain = voice.gain ?? 1
   for (let index = 0; index < length && start + index < out.length; index += 1) {
     const t = index / sampleRate
@@ -75,6 +84,13 @@ function renderVoice(voice, out, sampleRate, rng) {
         case 'sine':
           sample = Math.sin(TAU * phase)
           break
+        case 'fm': {
+          const index = (voice.index ?? 2) * Math.exp(-(voice.indexDecay ?? 0) * t)
+          modPhase += (freq * (voice.ratio ?? 2)) / subRate
+          modPhase -= Math.floor(modPhase)
+          sample = Math.sin(TAU * phase + index * Math.sin(TAU * modPhase))
+          break
+        }
         case 'noise':
           noisePhase += freq / subRate
           if (noisePhase >= 1) {
@@ -96,6 +112,13 @@ function renderVoice(voice, out, sampleRate, rng) {
       low2 += alpha * (low1 - low2)
       sample = low2
     }
+    if (voice.bpf) {
+      const centre = Math.min(sampleRate * 0.22, voice.bpf * 2 ** ((voice.bpfSlide ?? 0) * t))
+      const f = 2 * Math.sin((Math.PI * centre) / sampleRate)
+      bandLow += f * band
+      band += f * (sample - bandLow - (voice.bandQ ?? 0.5) * band)
+      sample = band
+    }
     if (voice.hpf) {
       const rc = 1 / (TAU * voice.hpf)
       const alpha = rc / (rc + 1 / sampleRate)
@@ -104,7 +127,10 @@ function renderVoice(voice, out, sampleRate, rng) {
       sample = highOut
     }
     const am = voice.am ? 1 - voice.am.depth * 0.5 * (1 - Math.cos(TAU * voice.am.rate * t)) : 1
-    out[start + index] += sample * envelopeAt(voice, t) * am * gain
+    const level = envelopeAt(voice, voice.reverse ? length / sampleRate - t : t)
+    // Drive last, with the envelope inside it: the loud start saturates and the tail cleans up.
+    const shaped = sample * level * am
+    out[start + index] += (voice.drive ? Math.tanh(shaped * voice.drive) / Math.tanh(voice.drive) : shaped) * gain
   }
 }
 
@@ -127,10 +153,18 @@ function renderLoop(entry, sampleRate) {
 export function renderSfx(entry) {
   const sampleRate = entry.rate ?? 44100
   if (entry.loop) return { samples: renderLoop(entry, sampleRate), sampleRate }
-  const seconds = Math.max(...entry.voices.map(voiceSeconds))
+  const echo = entry.echo
+  const seconds = Math.max(...entry.voices.map(voiceSeconds)) + (echo ? echo.delay * (echo.repeats ?? 1) : 0)
   const out = new Float32Array(Math.ceil(seconds * sampleRate) + 1)
   const rng = createRng(entry.seed)
   for (const voice of entry.voices) renderVoice(voice, out, sampleRate, rng)
+  if (echo) {
+    const gap = Math.round(echo.delay * sampleRate)
+    const dry = out.slice()
+    for (let repeat = 1; repeat <= (echo.repeats ?? 1); repeat += 1) {
+      for (let index = gap * repeat; index < out.length; index += 1) out[index] += dry[index - gap * repeat] * echo.gain ** repeat
+    }
+  }
   normalizePeak(out, entry.peakDb ?? -1)
   // 3ms fade-out so no sound ends on a click.
   const fade = Math.min(out.length, Math.round(sampleRate * 0.003))

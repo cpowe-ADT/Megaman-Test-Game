@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 import AudioService from '../../audio'
-import { playerShotGate, shotRefusalReason } from '../../audio/shotSfx'
+import { playerShotGate, shotRefusalReason, weaponShotSfx } from '../../audio/shotSfx'
 import { muzzleAnchor } from '../../combat/heroCombatVisuals'
 import { getWeaponConfig, getWeaponDisplayName, WEAPON_TUNING } from '../../content/weapons'
 import {
@@ -182,6 +182,9 @@ export class WeaponRuntime {
       playerShotGate.note(fired ? { accepted: true, weaponId: currentWeapon.id, chargeLevel } : { accepted: false, weaponId: currentWeapon.id, chargeLevel, reason: shotRefusalReason(currentWeapon.id) })
     }
     if (!fired) return false
+    // A held stream (Flame Serpent) spawns without a player event, so its puffs sound here.
+    const stream = options.sustain ? weaponShotSfx(currentWeapon.id, 0) : null
+    if (stream) AudioService.playSfx(stream.key, { x: player.x, rate: stream.rate })
     const { projectile: bullet, shot } = fired
     host.weaponEnergyById[currentWeapon.id] = fired.remainingEnergy
     fired.projectiles.forEach((projectile) => host.devRegister(projectile, 'bullet'))
@@ -224,7 +227,7 @@ export class WeaponRuntime {
 
   changeWeapon(delta: number): void {
     this.host.currentWeaponIndex = wrapWeaponIndex(this.host.currentWeaponIndex, delta, this.host.weapons.length)
-    AudioService.playSfx('ui_move')
+    AudioService.playSfx('weapon_switch')
     this.updateLabel()
   }
 

@@ -6,7 +6,8 @@ import { MusicPlayer } from './MusicPlayer'
 import type { MusicDuckState } from './musicPlayback'
 import { MusicTrackLoader } from './MusicTrackLoader'
 import { musicKeysToEvict } from './musicResidency'
-import { SFX_ASSETS, resolveSfxKey, type SfxAssetKey } from './sfxLibrary'
+import { SFX_ASSETS, resolveSfxKey, sfxAliasRate, type SfxAssetKey } from './sfxLibrary'
+import { SfxVoices, panForX, variedRate } from './sfxVoices'
 
 /** Development builds (and smoke, which runs the dev server) throw on an SFX key with no sound. */
 const STRICT_SFX_KEYS = Boolean(import.meta.env?.DEV)
@@ -16,6 +17,9 @@ export const MUSIC_LOAD_RETRY_MS = 2000
 
 /** Playback rate of the charge hum per level: one octave from level 1 to a full charge. */
 export const CHARGE_HOLD_RATES = { 1: 1, 2: 1.26, 3: 1.587, 4: 2 } as const
+
+/** `x`: where the sound is in the world (it pans); `rate`: its pitch. */
+export type SfxOptions = { x?: number; rate?: number }
 
 /** What the game asked for: a cue, its track, and the context time its first note waits for. */
 type MusicRequest = { cue: MusicCueId; track: MusicAssetDefinition; at: number }
@@ -33,6 +37,7 @@ export class PlaceholderAudioService {
   private readonly output = () => (this.game?.sound as Partial<Phaser.Sound.WebAudioSoundManager> | undefined)?.destination
   private readonly player = new MusicPlayer(() => this.ensureContext(), this.output)
   private readonly chargeVoice = new LoopVoice(() => this.ensureContext(), this.output)
+  private readonly sfxVoices = new SfxVoices()
   private musicVolumeScale = 1
   private sfxVolumeScale = 1
   private musicVolumeStep = VOLUME_STEPS
@@ -84,7 +89,7 @@ export class PlaceholderAudioService {
     }
   }
 
-  playSfx(key: string): void {
+  playSfx(key: string, options: SfxOptions = {}): void {
     if (!this.enabled || !key) {
       return
     }
@@ -94,7 +99,7 @@ export class PlaceholderAudioService {
       return
     }
 
-    this.playLoadedSfx(normalized)
+    this.playLoadedSfx(normalized, { ...options, rate: (options.rate ?? 1) * sfxAliasRate(key) })
   }
 
   /**
@@ -232,14 +237,24 @@ export class PlaceholderAudioService {
    * Plays through the game's sound manager, never a scene's: a scene without music of its own (the boss card,
    * Profiles from Title) used to have no sound owner and fell back to an oscillator blip (v1.1 audit, bug 1).
    */
-  private playLoadedSfx(key: SfxAssetKey): boolean {
+  private playLoadedSfx(key: SfxAssetKey, options: SfxOptions): boolean {
     const game = this.game
     if (!game || !this.unlocked || !game.cache.audio.exists(key)) {
       return false
     }
     const asset = SFX_ASSETS[key]
+    const seconds = (game.cache.audio.get(key) as AudioBuffer | undefined)?.duration ?? 0.3
+    if (!this.sfxVoices.admit(key, (this.context?.currentTime ?? 0) * 1000, seconds)) return false
+    const takes = [key, ...(asset.variants ?? [])].filter((take) => game.cache.audio.exists(take))
+    const take = takes[Math.floor(Math.random() * takes.length)]
+    const camera = this.musicScene?.cameras?.main
     try {
-      game.sound.play(asset.key, { volume: asset.volume * this.sfxVolumeScale })
+      game.sound.play(take, {
+        volume: SFX_ASSETS[take].volume * this.sfxVolumeScale,
+        rate: asset.varies ? variedRate(Math.random(), options.rate) : options.rate ?? 1,
+        pan: options.x !== undefined && camera ? panForX(options.x, camera.midPoint.x, camera.displayWidth) : 0
+      })
+      if (asset.ducksMusic) this.player.sting()
       return true
     } catch {
       return false

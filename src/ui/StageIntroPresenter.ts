@@ -7,8 +7,8 @@ import { ReadyBlink, StageIntroSequence, type StageIntroSnapshot } from '../scen
 import { PIXEL_FONT, pixelFontSize } from './menu/menuTheme'
 import { GAME_SIZE } from '../config/renderPolicy'
 
-/** No `stage_intro` sfx exists yet: READY plays this existing key (listed in TESTING.md). */
-export const READY_STING_SFX = 'ui_confirm'
+/** READY's own arpeggio (V11-13; listed in TESTING.md). */
+export const READY_STING_SFX = 'ready_sting'
 
 export type StageIntroPresenterOptions = {
   callout: string

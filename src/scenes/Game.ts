@@ -7,7 +7,7 @@ import { installProgressionDebugHooks } from './game/ProgressionDebugHooks'
 import { createPauseOverlay } from './game/createPauseOverlay'
 import { openNewCampaign } from './NewCampaignScene'
 import Phaser from 'phaser'
-import AudioService from '../audio'
+import AudioService, { defeatSfx } from '../audio'
 import { BossController } from '../bosses/BossController'
 import { BossId } from '../bosses/types'
 import { getBossById } from '../bosses/roster'
@@ -1213,7 +1213,7 @@ export class Game extends Phaser.Scene {
   private onTargetDefeated(target: Phaser.Physics.Arcade.Sprite): void {
     const anyTarget = target as any
     const { x, y, displayHeight } = target
-    AudioService.playSfx('enemy_hit')
+    AudioService.playSfx(defeatSfx(target.data?.get?.('maxHp')), { x })
     if (typeof anyTarget.disableBody === 'function') {
       anyTarget.disableBody(true, true)
     } else {

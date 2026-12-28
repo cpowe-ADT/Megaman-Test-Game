@@ -41,13 +41,14 @@ test('a sound plays its file after the scene that owned the music shut down, nev
   const played: string[] = []
   const { context } = fakeContext()
   const cache = new Set(['boss_intro_sting'])
-  const game = { cache: { audio: { exists: (key: string) => cache.has(key) } }, sound: { context, play: (key: string) => played.push(key) } }
+  const game = { cache: { audio: { exists: (key: string) => cache.has(key), get: () => ({ duration: 0.1 }) } }, sound: { context, play: (key: string) => played.push(key) } }
   const scene = { game, cache: game.cache, sound: game.sound }
   const service = new PlaceholderAudioService()
   service.attachGame(game as never)
   service.unlock()
   service.playSfx('boss_intro_sting')
   service.onSceneShutdown(scene as never)
+  context.currentTime = 1
   service.playSfx('boss_intro_sting')
   assert.deepEqual(played, ['boss_intro_sting', 'boss_intro_sting'])
   // A sound whose file did not load is silent, not a beep (createOscillator throws in this context).
@@ -57,17 +58,17 @@ test('a sound plays its file after the scene that owned the music shut down, nev
 
 test('a refused shot has no shot sound and no muzzle flash; an empty weapon clicks', () => {
   const gate = new PlayerShotGate()
-  assert.equal(gate.resolve('shot_basic'), 'shot_basic', 'no runtime noted anything: the key plays')
+  assert.equal(gate.resolve('shot_basic')?.key, 'shot_basic', 'no runtime noted anything: the key plays')
   assert.equal(gate.refused(), false)
   gate.note({ accepted: false, weaponId: 'Buster', chargeLevel: 0, reason: shotRefusalReason('Buster') })
   assert.equal(gate.refused(), true)
   assert.equal(gate.resolve('shot_basic'), null, 'the three-shot limit is silent')
   gate.note({ accepted: false, weaponId: 'FlameSerpent', chargeLevel: 0, reason: shotRefusalReason('FlameSerpent') })
-  assert.equal(gate.resolve('shot_basic'), 'weapon_empty')
+  assert.equal(gate.resolve('shot_basic')?.key, 'weapon_empty')
   gate.note({ accepted: true, weaponId: 'Buster', chargeLevel: 3 })
   assert.equal(gate.refused(), false)
-  assert.equal(gate.resolve('shot_charge_lv3'), 'shot_charge_lv3')
-  assert.equal(resolveShotSfx('shot_basic', null), 'shot_basic')
+  assert.deepEqual(gate.resolve('shot_charge_lv3'), { key: 'shot_charge_lv3', rate: 1 })
+  assert.deepEqual(resolveShotSfx('shot_basic', null), { key: 'shot_basic', rate: 1 })
 })
 
 test('the charge hum is one held loop that rises per level and fades by itself when nobody renews it', () => {

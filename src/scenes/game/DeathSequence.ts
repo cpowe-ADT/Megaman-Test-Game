@@ -129,6 +129,7 @@ export class DeathSequence {
     host.currentCheckpointIndex += 1
     host.respawnPoint = { x: nextCheckpoint.x, y: nextCheckpoint.y }
     host.currentCheckpointId = nextCheckpoint.id
+    AudioService.playSfx('checkpoint')
     host.flushStatistics()
     Save.unlockCheckpoint(host.activeStageId, nextCheckpoint.id)
     host.autosaveActiveRun()

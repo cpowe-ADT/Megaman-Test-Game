@@ -12,10 +12,11 @@ import { PORTRAIT_ATLAS_KEY, PORTRAIT_FRAME_SIZE, portraitForSpeaker } from './d
 import { ensurePortraitAtlas } from './portraitAtlasLoader'
 import { typewriterBlipTicked, typewriterConfirmAction, typewriterVisibleChars } from './dialogueTypewriter'
 import AudioService from '../audio'
+import { speakerBlipRate } from '../audio/combatSfx'
 import { Settings } from '../systems/Settings'
 
-/** An existing, quiet, short UI tick (already used for menu cursor moves): the typewriter's blip. */
-const TYPEWRITER_BLIP_SFX = 'ui_move'
+/** The typewriter's blip, pitched per speaker so each voice is its own (V11-13). */
+const TYPEWRITER_BLIP_SFX = 'dialogue_blip'
 
 /** Left margin shared by the portrait slot and the text column (matches the panel's accent bar). */
 const TEXT_LEFT = 27
@@ -193,7 +194,7 @@ export class DialogueOverlayController {
     if (!this.isActive() || this.visibleChars >= this.currentText.length) return
     const next = typewriterVisibleChars(this.currentText.length, time - this.lineStartedAtMs)
     if (next === this.visibleChars) return
-    if (typewriterBlipTicked(this.visibleChars, next)) AudioService.playSfx(TYPEWRITER_BLIP_SFX)
+    if (typewriterBlipTicked(this.visibleChars, next)) AudioService.playSfx(TYPEWRITER_BLIP_SFX, { rate: speakerBlipRate(this.playback.snapshot().speakerId) })
     this.visibleChars = next
     this.bodyText.setText(this.currentText.slice(0, this.visibleChars))
   }
