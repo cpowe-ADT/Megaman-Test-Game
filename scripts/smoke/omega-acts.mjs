@@ -21,7 +21,7 @@ import { chromium } from 'playwright'
 const WARDENS = ['pyro_maw', 'tide_reaver', 'volt_hopper', 'basalt_titan', 'ferro_blade', 'mire_wraith', 'gale_vixen', 'glacier_ronin']
 const WEAPONS = ['FlameSerpent', 'HydroLance', 'ThunderSpike', 'QuakeKnuckle', 'MagcutDisc', 'AcidGlob', 'AeroDarts', 'FrostShatter']
 /** One hero position per act-1 screen (on what it stands on; the climb and the shaft from inside). */
-const ACT1_SHOTS = [[120, 214], [560, 214], [1052, 182], [1700, 214], [1880, 214], [2616, -90], [2952, 78], [3490, 214], [3996, 214], [4144, 166]]
+const ACT1_SHOTS = [[120, 214], [560, 214], [1052, 182], [1700, 214], [1880, 214], [2616, -176], [2952, 78], [3490, 214], [3996, 214], [4144, 166]]
 const ACT3_SHOTS = [[5720, 214], [6150, 214], [6600, 214], [6940, 214]]
 
 export async function runOmegaActsScenario(name, { outputDir, storyUrl, readState, waitForState, advanceFrames, tapKey }) {
@@ -131,6 +131,23 @@ export async function runOmegaActsScenario(name, { outputDir, storyUrl, readStat
     mark('loaded')
 
     // (a) Act 1: the contact sheet, crossing checkpoint 2 (the radio) on the way; real input over the act-1 checkpoint.
+    await shield()
+    // (a2) V11-14/15: the climb's carry lift raises a hero standing on it (the stage clock set test-side to its start;
+    // first, while the climb's coolant is still low).
+    await place(2480, 164)
+    await page.evaluate(() => { window.__phaserGame.scene.getScene('Game').data.get('stageMechanics').clockMs = 0 })
+    await advanceFrames(page, 12)
+    const liftStart = await readState(page)
+    const climbLift = (next) => (next.mechanics?.carryLifts ?? []).find((entry) => entry.id === 'omega_climb_lift')
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      await advanceFrames(page, 20)
+      state = await readState(page)
+      ;(evidence.climbTrace ??= []).push([climbLift(state)?.top, Math.round(state.player.y), climbLift(state)?.heroOn, state.playerState?.hp])
+      if ((climbLift(state)?.top ?? 999) <= 60) break
+    }
+    evidence.climbLift = { before: climbLift(liftStart), after: climbLift(state), heroBefore: liftStart.player?.y, heroAfter: state.player?.y }
+    assert.ok(climbLift(state)?.heroOn === true && state.player.y < liftStart.player.y - 80, `the hero rides the climb lift up (${JSON.stringify(evidence.climbLift)} ${JSON.stringify(evidence.climbTrace)})`)
+    await capture('climb-lift')
     await shield()
     for (const [index, [x, y]] of ACT1_SHOTS.entries()) {
       await place(x, y)
