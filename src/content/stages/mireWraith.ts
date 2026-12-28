@@ -272,7 +272,7 @@ export const MIRE_WRAITH_ENEMIES: EnemyLevelMarker[] = [
   enemy('mire_works_bouncer', 'enemy_bouncer', 4280, standingOn(FLOOR)),
   enemy('mire_works_shield', 'enemy_shield_drone', 4400, 130),
   enemy('mire_pre_mine', 'enemy_mine_bot', 4700, standingOn(FLOOR)),
-  enemy('mire_pre_drone', 'enemy_drone', 4960, 140),
+  enemy('mire_pre_drone', 'enemy_drone', 4960, 110),
   enemy('mire_pre_bouncer', 'enemy_bouncer', 4540, standingOn(FLOOR))
 ]
 

@@ -277,7 +277,7 @@ export const GLACIER_RONIN_ENEMIES: EnemyLevelMarker[] = [
   { ...enemy('glacier_mid_custodian', 'custodian_walker_glacier', 3056, standingOn(FLOOR), [2768, 3104]), variant: 'glacier_slide' },
   enemy('glacier_gallery_mine', 'enemy_mine_bot', 3440, standingOn(FLOOR)),
   enemy('glacier_gallery_turret_1', 'enemy_frost_turret', 3590, 164),
-  enemy('glacier_gallery_scraper', 'enemy_armored_bot', 3672, standingOn(FLOOR), [3646, 3714]),
+  enemy('glacier_gallery_scraper', 'enemy_armored_bot', 3560, standingOn(FLOOR), [3512, 3600]),
   enemy('glacier_gallery_turret_2', 'enemy_frost_turret', 3958, 164),
   enemy('glacier_gallery_gunner', 'enemy_gunner_bot', 4200, standingOn(FLOOR), [4150, 4280]),
   enemy('glacier_gallery_turret_3', 'enemy_frost_turret', 4358, 164),

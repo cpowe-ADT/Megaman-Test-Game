@@ -224,7 +224,7 @@ export const TIDE_REAVER_WATER: WaterLevelGateDefinition[] = [
     lowY: TIDE_SHAFT_LOW_Y,
     lowYFlagged: TIDE_SHAFT_LOW_Y - TIDE_SHAFT_NOTCH_PX,
     bottomY: FLOOR,
-    timing: { highMs: 1000, fallMs: 2500, lowMs: 3500, riseMs: 2500 },
+    timing: { highMs: 500, fallMs: 2000, lowMs: 3500, riseMs: 2000 },
     gate: { x: 3576, top: -252, bottom: -150 }
   },
   {

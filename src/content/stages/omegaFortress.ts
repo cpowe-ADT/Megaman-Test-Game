@@ -241,8 +241,8 @@ export const OMEGA_CLIMB_SWAPS: LaneSwapDefinition[] = [
 export const OMEGA_CLIMB_ICE: IceFloorDefinition[] = [{ id: 'omega_climb_ice', x: 2616, y: -142, width: 80, type: 'oneWay' }]
 
 export const OMEGA_RISING_LIQUIDS: RisingLiquidDefinition[] = [
-  // 40px under the floor, 17s to 20px under the ice shelf (Heat Works used 14s; the lift and the swap pair wait on a beat).
-  { id: 'omega_coolant_climb', x: 2344, width: 328, floorY: FLOOR + 40, topY: -130, riseMs: 17000, triggerX: 2368, color: COOLANT, surfaceColor: COOLANT_SURFACE },
+  // 40px under the floor, 20s to 16px under the high swap lane (the swap pair waits up to 3s, twice).
+  { id: 'omega_coolant_climb', x: 2344, width: 328, floorY: FLOOR + 40, topY: -118, riseMs: 20000, triggerX: 2368, color: COOLANT, surfaceColor: COOLANT_SURFACE },
   // The flood run: about 1.7s after the trigger it covers the floor; it stops 16px under the lowest block.
   { id: 'omega_coolant_flood', x: 4064, width: 336, floorY: FLOOR + 40, topY: 204, riseMs: 3000, triggerX: 4080, color: COOLANT, surfaceColor: COOLANT_SURFACE }
 ]

@@ -281,7 +281,7 @@ export const GALE_VIXEN_ENEMIES: EnemyLevelMarker[] = [
   enemy('gale_mast_eye', 'enemy_laser_eye', 4210, laneOver(-36)),
   enemy('gale_cable_drone', 'enemy_drone', 4900, 120),
   enemy('gale_cable_eye', 'enemy_laser_eye', 5096, laneOver(212)),
-  enemy('gale_pre_hopper', 'enemy_shock_hopper', 5130, standingOn(FLOOR)),
+  enemy('gale_pre_hopper', 'enemy_shock_hopper', 5090, standingOn(FLOOR), [5068, 5140]),
   enemy('gale_pre_drone', 'enemy_drone', 5440, 130),
   enemy('gale_pre_gunner', 'enemy_gunner_bot', 4700, standingOn(196), [4670, 4725])
 ]
