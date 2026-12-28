@@ -132,7 +132,8 @@ export class BossPresentation {
           this.bar.tick += 1
           this.bar.fraction = this.bar.tick / ticks
           host.hud?.setBossBarFill(this.bar.fraction)
-          AudioService.playSfx('ui_move')
+          // One semitone up per tick.
+          AudioService.playSfx('bar_fill', { rate: 2 ** (this.bar.tick / 12) })
           this.bar.sfxTicks += 1
           if (this.bar.tick < ticks) return
           host.hud?.setBossBarFill(null)
@@ -152,7 +153,7 @@ export class BossPresentation {
     const arena = resolveDesperationArena(getBossCombatProfile(controller.blueprint.id as BossId).room)
     this.desperation.startedAtMs = host.time.now
     this.desperation.arena = arena
-    AudioService.playSfx('boss_activate')
+    AudioService.playSfx('desperation_alarm')
     if (arena.hazardFractions.length === 0) return
     const pulse = () => {
       if (host.bossEncounterActive && !host.victoryTriggered && host.bossController) this.pulseArena(arena, host.bossController)
@@ -190,6 +191,8 @@ export class BossPresentation {
         this.burst(origin, index)
       })
     )
+    // The final blast opens with a 0.3 s swell, so it starts early and lands on the flash.
+    this.after(Math.max(0, timeline.explosionEndMs - 300), () => AudioService.playSfx('boss_explode_final'))
     this.after(timeline.explosionEndMs, () => {
       this.flash()
       this.death.bossGoneAtMs = host.time.now
@@ -308,7 +311,7 @@ export class BossPresentation {
     const ring = host.add.circle(origin.x + offset.x, origin.y + offset.y, 5, style.color, style.alpha)
     ring.setDepth(BURST_DEPTH).setScale(offset.scale)
     host.tweens.add({ targets: ring, scale: offset.scale * 3.2, alpha: 0, duration: 280, onComplete: () => ring.destroy() })
-    AudioService.playSfx('enemy_hit')
+    AudioService.playSfx('boss_burst', { x: origin.x + offset.x, rate: 1.18 - index * 0.05 })
     this.death.bursts += 1
   }
 

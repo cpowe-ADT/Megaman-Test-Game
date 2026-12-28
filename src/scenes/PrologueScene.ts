@@ -47,7 +47,7 @@ export class PrologueScene extends Phaser.Scene {
     const sequence = DIALOGUE_REGISTRY.getGlobalSequence('prologue')
     this.pages = sequence ? resolvePlaybackLines(sequence.id, sequence.lines, { hero: IDENTITY.HERO_CALLSIGN }) : []
     Save.markStorySeen('prologue')
-    AudioService.playMusic(this, 'title')
+    AudioService.playMusic(this, 'prologue')
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => AudioService.onSceneShutdown(this))
 
     const { width, height } = GAME_SIZE

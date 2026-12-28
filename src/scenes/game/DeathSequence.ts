@@ -130,6 +130,7 @@ export class DeathSequence {
     host.currentCheckpointIndex += 1
     host.respawnPoint = { x: nextCheckpoint.x, y: nextCheckpoint.y }
     host.currentCheckpointId = nextCheckpoint.id
+    AudioService.playSfx('checkpoint')
     host.flushStatistics()
     Save.unlockCheckpoint(host.activeStageId, nextCheckpoint.id)
     host.autosaveActiveRun()
@@ -231,8 +232,8 @@ export class DeathSequence {
     host.gameOverTriggered = true
     host.bossProjectileController?.stop()
     this.endActiveRun()
+    // The Game Over scene brings its own song; a sting here played over its first bar.
     AudioService.stopMusic()
-    AudioService.playSfx('game_over')
     const stageId = host.activeStageId ?? 'unknown'
     // A pause opened during the last life's burst, or a screen opened from it, must not sit over Game Over.
     for (const key of ['SystemMenu', 'NewCampaign', 'Options', 'Controls']) {

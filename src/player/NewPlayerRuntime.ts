@@ -484,7 +484,7 @@ export class NewPlayerRuntime {
 
   private dispatchLocomotionSfx(now: number, motorSnapshot: MotorSnapshot): void {
     if (motorSnapshot.justJumped) {
-      this.vfxSfx.dispatch([{ type: 'sfx', key: 'jump' }])
+      this.vfxSfx.dispatch([{ type: 'sfx', key: motorSnapshot.wallJumping ? 'wall_jump' : 'jump' }])
     }
 
     if (motorSnapshot.justLanded) {

@@ -3,6 +3,23 @@ import type { MusicAssetDefinition } from './musicLibrary'
 
 type MusicGame = Pick<Phaser.Game, 'cache' | 'sound'>
 
+/** Songs are written at 32 kHz. */
+export const MUSIC_SAMPLE_RATE = 32000
+
+/**
+ * Decodes at the songs' own rate. A live context decodes to the device's rate (usually 48 kHz), which holds half
+ * as much memory again for samples that carry nothing new.
+ */
+async function decodeMusic(context: BaseAudioContext, bytes: ArrayBuffer): Promise<AudioBuffer> {
+  if (typeof OfflineAudioContext !== 'function') return context.decodeAudioData(bytes)
+  try {
+    return await new OfflineAudioContext(2, 1, MUSIC_SAMPLE_RATE).decodeAudioData(bytes.slice(0))
+  } catch {
+    // A browser that refuses the rate: the device's own costs memory, not the music.
+    return context.decodeAudioData(bytes)
+  }
+}
+
 /**
  * Fetches and decodes one music track into Phaser's audio cache when its cue is first asked for,
  * instead of every track at boot. Concurrent requests for the same key share one job. Eviction is
@@ -36,7 +53,7 @@ export class MusicTrackLoader {
         }
         return response.arrayBuffer()
       })
-      .then((bytes) => context.decodeAudioData(bytes))
+      .then((bytes) => decodeMusic(context, bytes))
       .then((buffer) => {
         if (!game.cache.audio.exists(asset.key)) {
           game.cache.audio.add(asset.key, buffer)

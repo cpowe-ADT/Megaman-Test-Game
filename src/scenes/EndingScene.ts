@@ -105,7 +105,7 @@ export class EndingScene extends Phaser.Scene {
     }
     this.pages = cards
     Save.markStorySeen('epilogue', 'credits')
-    AudioService.playMusic(this, 'completion')
+    AudioService.playMusic(this, 'ending')
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => AudioService.onSceneShutdown(this))
 
     const { width, height } = GAME_SIZE
@@ -180,6 +180,8 @@ export class EndingScene extends Phaser.Scene {
 
   private render(): void {
     const { width, height } = GAME_SIZE
+    // The credits and the title card after them share the medley; everything before is the ending's own song.
+    AudioService.playMusic(this, this.phase === 'credits' || this.phase === 'title' || this.phase === 'done' ? 'credits' : 'ending')
     this.creditsTween?.stop()
     this.creditsText?.destroy()
     this.creditsText = undefined

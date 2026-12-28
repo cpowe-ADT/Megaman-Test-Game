@@ -2382,7 +2382,7 @@ async function runMusicCueScenario(name) {
     )
     await waitForPageCheck(page, () => Boolean(window.bossDebug?.forceVictory))
     await page.evaluate(() => window.bossDebug?.forceVictory?.())
-    await waitForState(page, (state) => state.scene === 'Game' && state.victory?.modalOpen === true && state.audio?.musicCue === null)
+    await waitForState(page, (state) => state.scene === 'Game' && state.victory?.modalOpen === true && ['victory', 'results'].includes(state.audio?.musicCue))
     await tapKey(page, 'Enter')
     const finalState = await waitForState(
       page,
