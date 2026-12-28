@@ -277,7 +277,7 @@ test('PlayerMotor applies the same progression multiplier to run, dash, and boos
 
   const wall = createMotor({
     velocity: { x: 0, y: 120 },
-    touching: { up: false, down: false, left: false, right: true }
+    blocked: { up: false, down: false, left: false, right: true }
   })
   wall.motor.setMovementSpeedMultiplier(multiplier)
   wall.motor.update(createIntent({ moveAxis: 1 }), 16, false)
@@ -293,7 +293,7 @@ test('PlayerMotor applies the same progression multiplier to run, dash, and boos
 test('PlayerMotor caps wall slide speed and wall jumps away from the wall', () => {
   const { motor, state } = createMotor({
     velocity: { x: 0, y: 220 },
-    touching: { up: false, down: false, left: false, right: true }
+    blocked: { up: false, down: false, left: false, right: true }
   })
 
   const slide = motor.update(createIntent({ moveAxis: 1 }), 16, false)
@@ -492,7 +492,7 @@ test('PlayerMotor fires a jump buffered 60ms before wall contact, with neutral i
   motor.update(createIntent({ jumpPressed: true, jumpHeld: true }), 20, false)
   motor.update(createIntent({ jumpHeld: true }), 20, false)
   motor.update(createIntent({ jumpHeld: true }), 20, false)
-  state.touching.right = true
+  state.blocked.right = true
   const kick = motor.update(createIntent({ jumpHeld: true }), 20, false)
   assert.equal(kick.jumpSource, 'wall')
   assert.ok(state.velocity.x < 0)
@@ -995,4 +995,16 @@ test('PlayerMotor air dash along a dash-jump keeps the carry after it; an air da
   }
   assert.equal(afterAirDash(1), DASH.dashSpeed, 'the dash-jump carry resumes once the air dash ends')
   assert.ok(Math.abs(afterAirDash(-1)) < DASH.dashSpeed, 'an air dash against the carry ends it')
+})
+
+test('PlayerMotor: a jump pressed in the air as a shot, an enemy or a pickup overlaps the hero is no wall kick', () => {
+  for (const side of ['left', 'right'] as const) {
+    const { motor, state } = createMotor({ velocity: { x: 220, y: -300 } })
+    state.touching[side] = true // Phaser marks every overlap as touching
+    const step = motor.update(createIntent({ moveAxis: 1, jumpPressed: true, jumpHeld: true }), 16, false)
+    assert.notEqual(step.jumpSource, 'wall')
+    assert.equal(state.velocity.x, 220)
+    state.velocity.y = 200
+    assert.equal(motor.update(createIntent({ moveAxis: side === 'right' ? 1 : -1 }), 16, false).wallSliding, false, 'nor is it a wall to slide on')
+  }
 })

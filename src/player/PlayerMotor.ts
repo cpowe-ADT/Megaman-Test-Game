@@ -133,8 +133,9 @@ export class PlayerMotor {
       this.launchPending = false
     }
     const grounded = rawGrounded && !this.launchPending
-    const touchingLeftWall = Boolean(body.blocked.left || body.touching.left)
-    const touchingRightWall = Boolean(body.blocked.right || body.touching.right)
+    // `blocked` only: Phaser sets `touching` for every overlap, so a jump pressed as a shot, an enemy or a pickup passed was a wall kick off thin air.
+    const touchingLeftWall = Boolean(body.blocked.left)
+    const touchingRightWall = Boolean(body.blocked.right)
     // Environment (12b): the belt carry and the halved push count only on the ground; neutral adds 0 and scales by 1.
     const environment = this.environment
     const onIce = grounded && environment.surface === 'ice'

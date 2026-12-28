@@ -14,6 +14,7 @@ import type { HUD } from '../../ui/HUD'
 import type { BossBodies } from './BossBodies'
 import type { BossHazards } from './BossHazards'
 import { combatSourceForDamage, resolvePlayerDamageAmount, type CombatHitSource, type CombatHitTarget } from './combatRules'
+import { markWallContact } from '../../physics/solidContact'
 
 export type { CombatHitSource, CombatHitTarget } from './combatRules'
 
@@ -127,7 +128,9 @@ export class HitWires {
       )
     }
     if (host.player && hazards?.solids) {
-      this.bossHazardSolidWire = host.physics.add.collider(host.player, hazards.solids)
+      this.bossHazardSolidWire = host.physics.add.collider(host.player, hazards.solids, (heroObj, solidObj) =>
+        markWallContact(asObject(heroObj).body as Phaser.Physics.Arcade.Body, asObject(solidObj).body as Phaser.Physics.Arcade.Body)
+      )
     }
     if (host.player && host.bossBullets) {
       host.playerHitWire = host.physics.add.overlap(host.player, host.bossBullets, (playerObj, bulletObj) =>
