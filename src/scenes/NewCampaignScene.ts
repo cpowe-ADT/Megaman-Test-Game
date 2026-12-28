@@ -39,6 +39,7 @@ export class NewCampaignScene extends Phaser.Scene {
   model!: NewCampaignModel
   flow!: NewCampaignFlow
   private entry!: Entry
+  private lastFrameAt = 0
   private lines: Phaser.GameObjects.Text[] = []
   private cards: Array<{ plate: Phaser.GameObjects.Rectangle; name: Phaser.GameObjects.Text }> = []
   private answers!: Record<ReplaceAnswer, { plate: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }>
@@ -62,6 +63,7 @@ export class NewCampaignScene extends Phaser.Scene {
 
   create(entry: Entry): void {
     this.entry = entry
+    this.lastFrameAt = performance.now()
     // Registered before Stage Select and Game, so without this it opens unseen underneath them, still taking taps.
     this.scene.bringToTop()
     const urlSeed = new URLSearchParams(window.location.search).get('seed')
@@ -104,9 +106,13 @@ export class NewCampaignScene extends Phaser.Scene {
   }
 
   /** The press that opened this screen, or the question, must be let go and stay up a moment before another counts. */
-  update(_time: number, delta: number): void {
+  update(): void {
+    // Real time: the loop's own delta is smoothed, and on a slow device it runs several times slower than a hand does.
+    const now = performance.now()
+    const elapsed = now - this.lastFrameAt
+    this.lastFrameAt = now
     const pointerUp = !this.input.manager.pointers.some((pointer) => pointer?.isDown)
-    this.flow.tick(delta, pointerUp && InputActions.forScene(this).confirmReleased())
+    this.flow.tick(elapsed, pointerUp && InputActions.forScene(this).confirmReleased())
   }
 
   private text(x: number, y: number, value: string, scale: 1 | 2, color: string): Phaser.GameObjects.Text {

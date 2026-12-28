@@ -47,10 +47,10 @@ export class NewCampaignFlow {
   /** `begin` starts the campaign; false when it changed nothing. */
   constructor(readonly model: NewCampaignModel, readonly replaces: boolean, private readonly begin: () => boolean) {}
 
-  /** Each frame: `released` is every confirm input and pointer being up. */
+  /** Each frame, in real time: `released` is every confirm input and pointer being up. One long hitch is not quiet time. */
   tick(deltaMs: number, released: boolean): void {
     if (this.armed) return
-    this.quietMs = released ? this.quietMs + Math.min(deltaMs, 50) : 0
+    this.quietMs = released ? this.quietMs + Math.min(deltaMs, 100) : 0
     this.armed = this.quietMs >= PRESS_QUIET_MS
   }
 
