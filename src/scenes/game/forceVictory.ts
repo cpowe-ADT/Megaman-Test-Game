@@ -1,4 +1,4 @@
-/** What `bossDebug.forceVictory` needs from the game scene. */
+/** Debug clear. What `bossDebug.forceVictory` needs from the game scene. */
 export type ForcedVictoryHost = {
   bossBeats?: { forcedClear: boolean; presentation: { finishDeathNow(): void } }
   onBossDefeated(): void

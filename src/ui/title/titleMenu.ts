@@ -1,4 +1,4 @@
-/** The Title's one list (V11-08): which rows show, where the cursor opens, and the question before a run is dropped. Pure. */
+/** Title rows. One list (V11-08): which rows show, where the cursor opens, and the question before a run is dropped. Pure. */
 export type TitleRowId = 'continue' | 'new_game' | 'options' | 'controls' | 'keep_run' | 'abandon_run'
 export type TitleRow = Readonly<{ id: TitleRowId; label: string; detail?: string }>
 export type TitleMode = 'menu' | 'abandon'

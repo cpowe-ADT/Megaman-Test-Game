@@ -1,5 +1,5 @@
 /**
- * Save file safety (V11-07): what is kept beside a stored value so one bad write or one unreadable file never costs a
+ * Save copies. File safety (V11-07): what is kept beside a stored value so one bad write or one unreadable file never costs a
  * campaign. `<key>.bak` is the last good text before the newest write; `<key>.corrupt` is the last text that would not
  * read, kept so it can still be rescued by hand; `<key>.previous` is the campaign a new one replaced, kept until the new
  * one has real progress. The stored text itself is never changed here: same key, same format,

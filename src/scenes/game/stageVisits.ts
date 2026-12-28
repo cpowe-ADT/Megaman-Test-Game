@@ -1,5 +1,5 @@
 /**
- * What this session has already shown on the stage being played (V11-09), so a retry gets to the playing: the same
+ * Retry memory. What this session has already shown on the stage being played (V11-09), so a retry gets to the playing: the same
  * stage entered again skips its cards, and a boss met before gets the short intro. Kept in memory only: a reload, a
  * different stage, a clear or a visit to the Title starts fresh. Pure.
  */

@@ -1,4 +1,4 @@
-/** Stage rank (V11-07): S, A, B or C from time against the stage's par, deaths and damage taken. Pure. */
+/** Stage rank. S, A, B or C (V11-07) from time against the stage's par, deaths and damage taken. Pure. */
 import type { CampaignStageId } from '../content/campaign'
 
 export type StageRank = 'S' | 'A' | 'B' | 'C'

@@ -1,4 +1,4 @@
-/** Where Stage Select points next, and why in a few words (V11-09, brief 5). Pure. */
+/** Next stage hint. Where Stage Select points, and why in a few words (V11-09, brief 5). Pure. */
 import { getSelectableBossStages, FINAL_STAGE_ID, isCampaignStageCleared } from '../content/campaign'
 import type { ProgressionSaveLike } from './types'
 import { evaluateFinalGate, getBossWeaknessProfile, isStageAccessible } from './state'

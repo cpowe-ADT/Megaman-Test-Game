@@ -1,5 +1,5 @@
 /**
- * NEW CAMPAIGN as rules, without a scene (V11-09 review): what each press or tap does, where it lands, and when it
+ * NEW CAMPAIGN rules. No scene here (V11-09 review): what each press or tap does, where it lands, and when it
  * counts at all. Starting over a campaign takes a second, separate answer whose button sits where no press that led
  * here could land, so no run of stray taps can replace a save.
  */

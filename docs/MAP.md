@@ -274,10 +274,10 @@ index.ts 5: (no header)
 presentation.ts 158: (no header)
 profiles.ts 351: Save profiles...
 seed.ts 165: (no header)
-stageRank.ts 50: Stage rank (V11-07): S, A, B or...
+stageRank.ts 50: Stage rank
 state.ts 674: (no header)
 statistics.ts 38: (no header)
-suggestedStage.ts 18: Where Stage Select points next...
+suggestedStage.ts 18: Next stage hint
 types.ts 136: Progression types: modes...
 upgrades.ts 49: (no header)
 ### src/projectiles
@@ -350,14 +350,14 @@ atmosphere.ts 74: District weather (V11-11): what...
 cameraFollow.ts 205: (no header)
 combatRules.ts 160: (no header)
 createPauseOverlay.ts 10: (no header)
-forceVictory.ts 14: What bossDebug.forceVictory...
+forceVictory.ts 14: Debug clear
 gameOverLogic.ts 41: (no header)
 pauseLogic.ts 12: (no header)
 stageBackgroundLoading.ts 179: (no header)
 stageTileLoading.ts 39: (no header)
-stageVisits.ts 36: What this session has already...
+stageVisits.ts 36: Retry memory
 ### src/scenes/menu
-newCampaignFlow.ts 142: NEW CAMPAIGN as rules, without a...
+newCampaignFlow.ts 142: NEW CAMPAIGN rules
 newCampaignModel.ts 26: (no header)
 optionsModel.ts 75: (no header)
 systemMenuSelector.ts 80: (no header)
@@ -373,7 +373,7 @@ tileSkin.ts 115: Pure tile-placement math for the...
 ### src/systems
 Save.ts 868: Save data: the save shape...
 Settings.ts 143: Settings: defaults and...
-saveStorage.ts 234: Save file safety (V11-07): what...
+saveStorage.ts 234: Save copies
 subTanks.ts 26: Sub tank fill rules
 ### src/systems/debug
 ProbeLogger.ts 33: (no header)
@@ -432,12 +432,12 @@ StageSelectDressing.ts 197: (no header)
 districtPreview.ts 51: (no header)
 ### src/ui/story
 StoryPanelLayer.ts 60: (no header)
-prologuePacing.ts 12: How long a prologue page stays...
+prologuePacing.ts 12: Page timing
 storyPanels.ts 49: Part 12i (EVAL-P8-003): the...
 ### src/ui/title
 TitleBackdrop.ts 167: (no header)
 titleAttract.ts 69: (no header)
-titleMenu.ts 36: The Title's one list (V11-08)...
+titleMenu.ts 36: Title rows
 
 ## scripts/ (128 files)
 ### scripts

@@ -1,4 +1,4 @@
-/** How long a prologue page stays before it turns itself (V11-09): time to look at the picture, then an easy reading pace. Pure. */
+/** Page timing. How long a prologue page stays before it turns itself (V11-09): time to look at the picture, then an easy reading pace. Pure. */
 export const PROLOGUE_LOOK_MS = 2000
 export const PROLOGUE_MS_PER_CHARACTER = 55
 
