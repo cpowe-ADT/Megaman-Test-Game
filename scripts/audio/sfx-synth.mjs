@@ -108,9 +108,25 @@ function renderVoice(voice, out, sampleRate, rng) {
   }
 }
 
+/**
+ * A held loop: `entry.loop` seconds repeat seamlessly inside `LOOP_PAD_SECONDS` of the same signal on both sides,
+ * so a decoder's edge filter never touches the loop points. Frequencies must fit a whole number of cycles.
+ */
+export const LOOP_PAD_SECONDS = 0.05
+function renderLoop(entry, sampleRate) {
+  const size = Math.round(entry.loop * sampleRate)
+  const pad = Math.round(LOOP_PAD_SECONDS * sampleRate)
+  const long = new Float32Array(size * 4)
+  const rng = createRng(entry.seed)
+  for (const voice of entry.voices) renderVoice({ ...voice, attack: 1e-4, sustain: entry.loop * 5, decay: 0.01, punch: 0 }, long, sampleRate, rng)
+  // The third pass, after the filters settled.
+  return normalizePeak(long.slice(size * 2 - pad, size * 3 + pad), entry.peakDb ?? -1)
+}
+
 /** Renders one sound's parameter set to mono float samples. Pure: the same entry gives the same samples. */
 export function renderSfx(entry) {
   const sampleRate = entry.rate ?? 44100
+  if (entry.loop) return { samples: renderLoop(entry, sampleRate), sampleRate }
   const seconds = Math.max(...entry.voices.map(voiceSeconds))
   const out = new Float32Array(Math.ceil(seconds * sampleRate) + 1)
   const rng = createRng(entry.seed)

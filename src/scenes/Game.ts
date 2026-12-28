@@ -969,7 +969,6 @@ export class Game extends Phaser.Scene {
     if (this.dialogueOverlay?.isActive()) return this.dialogueOverlay.skip()
     if (this.victoryModal?.isOpen()) return this.victoryModal.confirm()
     if (this.scene.isActive('SystemMenu')) {
-      AudioService.playSfx('pause_resume')
       this.scene.stop('SystemMenu')
       this.onSystemMenuAction('resume')
       return

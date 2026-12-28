@@ -134,6 +134,19 @@
     "weapon_get": { "file": "assets/audio/sfx/generated/weapon_get.ogg", "seed": 12305, "peakDb": -2, "voices": [
       { "wave": "square", "duty": 0.5, "freq": 523, "arp": [{ "at": 0.09, "ratio": 1.335 }, { "at": 0.18, "ratio": 1.2 }], "attack": 0.004, "sustain": 0.26, "decay": 0.14, "curve": 1.1, "gain": 0.55 },
       { "wave": "triangle", "freq": 1046, "arp": [{ "at": 0.09, "ratio": 1.335 }, { "at": 0.18, "ratio": 1.2 }], "attack": 0.004, "sustain": 0.26, "decay": 0.16, "gain": 0.22, "delay": 0.02 }
+    ] },
+    "charge_hold": { "file": "assets/audio/sfx/generated/charge_hold.wav", "rate": 32000, "seed": 13101, "peakDb": -3, "loop": 0.5, "voices": [
+      { "wave": "saw", "freq": 220, "lpf": 2600, "am": { "rate": 14, "depth": 0.55 }, "gain": 0.6 },
+      { "wave": "saw", "freq": 224, "lpf": 2600, "am": { "rate": 14, "depth": 0.55 }, "gain": 0.6 },
+      { "wave": "square", "duty": 0.5, "freq": 440, "lpf": 3200, "am": { "rate": 14, "depth": 0.8 }, "gain": 0.18 }
+    ] },
+    "low_hp": { "file": "assets/audio/sfx/generated/low_hp.ogg", "rate": 32000, "seed": 13102, "peakDb": -3, "voices": [
+      { "wave": "square", "duty": 0.5, "freq": 988, "lpf": 5000, "attack": 0.003, "sustain": 0.052, "decay": 0.012, "curve": 1 },
+      { "wave": "square", "duty": 0.5, "freq": 988, "lpf": 5000, "delay": 0.12, "attack": 0.003, "sustain": 0.052, "decay": 0.02, "curve": 1 }
+    ] },
+    "weapon_empty": { "file": "assets/audio/sfx/generated/weapon_empty.ogg", "rate": 32000, "seed": 13103, "peakDb": -3, "voices": [
+      { "wave": "square", "duty": 0.5, "freq": 160, "attack": 0.001, "sustain": 0.014, "decay": 0.008 },
+      { "wave": "square", "duty": 0.5, "freq": 160, "delay": 0.05, "attack": 0.001, "sustain": 0.014, "decay": 0.01 }
     ] }
   }
 }

@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import AudioService from '../audio'
+import { playerShotGate } from '../audio/shotSfx'
 import type { PlayerRuntimeEvent } from './types'
 import { GAMEPLAY_TEXTURE_KEYS } from '../ui/gameplay/GameplayTextures'
 import { resolveSwordTrailPose } from './SwordTrailProfile'
@@ -57,6 +58,8 @@ export class VfxSfxRouter {
     }
     for (const event of events) {
       if (event.type === 'vfx') {
+        // A refused shot (three on screen, or no energy) has no muzzle flash.
+        if (event.key.startsWith('fx_muzzle_') && playerShotGate.refused()) continue
         this.spawnVfx(event.key)
       } else if (event.type === 'sfx') {
         this.playSfx(event.key)
@@ -71,6 +74,8 @@ export class VfxSfxRouter {
       return
     }
     this.destroyed = true
+    AudioService.setChargeHold(0)
+    playerShotGate.reset()
     this.scaleTween?.stop()
     this.scaleTween = undefined
     this.ownedTimers.forEach((timer) => timer.remove(false))
@@ -103,6 +108,7 @@ export class VfxSfxRouter {
     if (this.destroyed) {
       return
     }
+    AudioService.setChargeHold(level)
     if (level === 0) {
       this.chargeAura?.setVisible(false)
       this.chargeAuraLevel = 0
@@ -436,6 +442,7 @@ export class VfxSfxRouter {
   }
 
   private playSfx(key: string): void {
-    AudioService.playSfx(key)
+    const played = key === 'shot_basic' || key.startsWith('shot_charge_') ? playerShotGate.resolve(key) : key
+    if (played) AudioService.playSfx(played)
   }
 }

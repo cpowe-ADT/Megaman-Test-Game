@@ -1,6 +1,7 @@
 import type Phaser from 'phaser'
 import { Settings, VOLUME_STEPS, type SettingsData } from '../systems/Settings'
 import { getMusicAssetEntries, resolveMusicTrack, type MusicAssetDefinition, type MusicContext, type MusicCueId, type ResolvedMusicTrack } from './musicLibrary'
+import { LoopVoice } from './LoopVoice'
 import { MusicTrackLoader } from './MusicTrackLoader'
 import { musicKeysToEvict } from './musicResidency'
 import { SFX_ASSETS, resolveSfxKey, type SfxAssetKey } from './sfxLibrary'
@@ -15,18 +16,12 @@ export const MUSIC_LOAD_RETRY_MS = 2000
 
 type MusicSound = Phaser.Sound.BaseSound & { setVolume?: (value: number) => unknown; seek?: number }
 
-type SfxSequenceStep = {
-  freq: number
-  durationMs: number
-  type?: OscillatorType
-  gain?: number
-}
+/** Playback rate of the charge hum per level: one octave from level 1 to a full charge. */
+export const CHARGE_HOLD_RATES = { 1: 1, 2: 1.26, 3: 1.587, 4: 2 } as const
 
 /** Exported for tests (tests/music-service.test.ts); the game uses the `AudioService` singleton. */
 export class PlaceholderAudioService {
   private context?: AudioContext
-  private noiseBuffer?: AudioBuffer
-  private activeNodes = new Set<AudioNode>()
   private enabled = true
   private unlocked = false
   private currentMusic?: Phaser.Sound.BaseSound
@@ -40,6 +35,10 @@ export class PlaceholderAudioService {
   private musicGame?: Phaser.Game
   private game?: Phaser.Game
   private readonly musicLoader = new MusicTrackLoader()
+  private readonly chargeVoice = new LoopVoice(
+    () => this.ensureContext(),
+    () => (this.game?.sound as Partial<Phaser.Sound.WebAudioSoundManager> | undefined)?.destination
+  )
   private musicVolumeScale = 1
   private sfxVolumeScale = 1
   private musicVolumeStep = VOLUME_STEPS
@@ -62,8 +61,8 @@ export class PlaceholderAudioService {
   }
 
   /**
-   * Shares Phaser's AudioContext for the synthesized fallback blips and the unlock state. Before this the
-   * service built its own context, so two audio render threads ran for the whole session.
+   * Shares Phaser's AudioContext and sound manager: every sound plays through the game, so no scene has to
+   * own the audio, and one audio render thread runs for the whole session.
    */
   attachGame(game: Phaser.Game): void {
     this.game = game
@@ -115,175 +114,26 @@ export class PlaceholderAudioService {
       return
     }
 
-    if (this.playLoadedSfx(normalized)) {
+    this.playLoadedSfx(normalized)
+  }
+
+  /**
+   * The charge hum: one seamless loop that rises an octave over the four levels. `VfxSfxRouter` calls it every
+   * frame with the held level (0 stops it); when those calls stop (pause, dialogue), it fades out by itself.
+   */
+  setChargeHold(level: 0 | 1 | 2 | 3 | 4): void {
+    const audio = this.game?.cache.audio
+    if (level === 0 || !this.enabled || !audio?.exists('charge_hold')) {
+      if (this.chargeVoice.playing) this.chargeVoice.stop()
       return
     }
-
-    const context = this.ensureContext()
-    if (!context || context.state !== 'running') {
-      return
-    }
-
-    switch (normalized) {
-      case 'ui_confirm':
-        this.playSequence([
-          { freq: 620, durationMs: 36, type: 'square', gain: 0.025 },
-          { freq: 820, durationMs: 58, type: 'square', gain: 0.03 }
-        ])
-        break
-      case 'ui_cancel':
-        this.playSequence([
-          { freq: 620, durationMs: 44, type: 'square', gain: 0.025 },
-          { freq: 420, durationMs: 62, type: 'square', gain: 0.03 }
-        ])
-        break
-      case 'ui_move':
-        this.playSequence([{ freq: 460, durationMs: 28, type: 'sine', gain: 0.015 }])
-        break
-      case 'pickup_health':
-        this.playSequence([
-          { freq: 520, durationMs: 34, type: 'triangle', gain: 0.02 },
-          { freq: 700, durationMs: 46, type: 'triangle', gain: 0.024 }
-        ])
-        break
-      case 'pickup_ammo':
-        this.playSequence([
-          { freq: 420, durationMs: 34, type: 'square', gain: 0.018 },
-          { freq: 620, durationMs: 52, type: 'square', gain: 0.022 }
-        ])
-        break
-      case 'pickup_bonus':
-        this.playSequence([
-          { freq: 560, durationMs: 28, type: 'triangle', gain: 0.02 },
-          { freq: 760, durationMs: 34, type: 'triangle', gain: 0.024 },
-          { freq: 920, durationMs: 42, type: 'triangle', gain: 0.028 }
-        ])
-        break
-      case 'pause_open':
-        this.playSequence([
-          { freq: 420, durationMs: 28, type: 'triangle', gain: 0.018 },
-          { freq: 320, durationMs: 42, type: 'triangle', gain: 0.02 }
-        ])
-        break
-      case 'pause_resume':
-        this.playSequence([
-          { freq: 360, durationMs: 28, type: 'triangle', gain: 0.018 },
-          { freq: 520, durationMs: 42, type: 'triangle', gain: 0.02 }
-        ])
-        break
-      case 'jump':
-        this.playSequence([
-          { freq: 360, durationMs: 28, type: 'square', gain: 0.018 },
-          { freq: 510, durationMs: 52, type: 'square', gain: 0.022 }
-        ])
-        break
-      case 'land':
-        this.playSequence([
-          { freq: 240, durationMs: 26, type: 'triangle', gain: 0.02 },
-          { freq: 180, durationMs: 40, type: 'triangle', gain: 0.018 }
-        ])
-        break
-      case 'dash':
-        this.playSequence([
-          { freq: 290, durationMs: 22, type: 'sawtooth', gain: 0.016 },
-          { freq: 430, durationMs: 30, type: 'sawtooth', gain: 0.018 }
-        ])
-        break
-      case 'sword_swing':
-        this.playSequence([
-          { freq: 620, durationMs: 18, type: 'triangle', gain: 0.014 },
-          { freq: 400, durationMs: 42, type: 'sawtooth', gain: 0.02 }
-        ])
-        break
-      case 'sword_hit':
-        this.playNoiseBurst(65, 0.03, 1500)
-        break
-      case 'charge_start':
-        this.playSequence([
-          { freq: 210, durationMs: 40, type: 'sine', gain: 0.014 },
-          { freq: 320, durationMs: 60, type: 'triangle', gain: 0.018 }
-        ])
-        break
-      case 'charge_loop':
-        this.playSequence([{ freq: 460, durationMs: 48, type: 'triangle', gain: 0.014 }])
-        break
-      case 'shot_basic':
-        this.playSequence([{ freq: 300, durationMs: 44, type: 'square', gain: 0.022 }])
-        break
-      case 'shot_charge_lv1':
-        this.playSequence([
-          { freq: 260, durationMs: 40, type: 'sawtooth', gain: 0.02 },
-          { freq: 380, durationMs: 70, type: 'sawtooth', gain: 0.025 }
-        ])
-        break
-      case 'shot_charge_lv2':
-        this.playSequence([
-          { freq: 240, durationMs: 44, type: 'sawtooth', gain: 0.024 },
-          { freq: 420, durationMs: 84, type: 'sawtooth', gain: 0.03 }
-        ])
-        break
-      case 'shot_charge_lv3':
-        this.playSequence([
-          { freq: 220, durationMs: 46, type: 'sawtooth', gain: 0.028 },
-          { freq: 470, durationMs: 92, type: 'sawtooth', gain: 0.035 }
-        ])
-        break
-      case 'shot_charge_lv4':
-        this.playSequence([
-          { freq: 200, durationMs: 50, type: 'sawtooth', gain: 0.03 },
-          { freq: 520, durationMs: 110, type: 'sawtooth', gain: 0.038 }
-        ])
-        break
-      case 'player_hit':
-      case 'boss_hit':
-      case 'enemy_hit':
-        this.playNoiseBurst(85, 0.028, 1800)
-        break
-      case 'boss_activate':
-        this.playSequence([
-          { freq: 220, durationMs: 60, type: 'triangle', gain: 0.02 },
-          { freq: 320, durationMs: 72, type: 'triangle', gain: 0.024 },
-          { freq: 420, durationMs: 86, type: 'triangle', gain: 0.028 }
-        ])
-        break
-      case 'stage_clear':
-        this.playSequence([
-          { freq: 440, durationMs: 56, type: 'triangle', gain: 0.024 },
-          { freq: 660, durationMs: 66, type: 'triangle', gain: 0.028 },
-          { freq: 880, durationMs: 96, type: 'triangle', gain: 0.032 }
-        ])
-        break
-      case 'game_over':
-        this.playSequence([
-          { freq: 420, durationMs: 66, type: 'triangle', gain: 0.024 },
-          { freq: 280, durationMs: 76, type: 'triangle', gain: 0.028 },
-          { freq: 180, durationMs: 120, type: 'triangle', gain: 0.032 }
-        ])
-        break
-      default:
-        this.playSequence([{ freq: 360, durationMs: 36, type: 'sine', gain: 0.018 }])
-        break
-    }
+    const asset = SFX_ASSETS.charge_hold
+    this.chargeVoice.hold(audio.get('charge_hold') as AudioBuffer, asset.loop ?? { start: 0, end: 0 }, asset.volume * this.sfxVolumeScale, CHARGE_HOLD_RATES[level])
   }
 
   stopAll(): void {
     this.stopMusic()
-    this.activeNodes.forEach((node) => {
-      try {
-        if ('stop' in node && typeof (node as AudioScheduledSourceNode).stop === 'function') {
-          ;(node as AudioScheduledSourceNode).stop()
-        }
-      } catch {
-        // Audio node may already be stopped or disconnected.
-      }
-
-      try {
-        node.disconnect()
-      } catch {
-        // ignore
-      }
-    })
-    this.activeNodes.clear()
+    this.chargeVoice.stop()
   }
 
   /**
@@ -471,23 +321,18 @@ export class PlaceholderAudioService {
     musicKeysToEvict(this.residentMusicKeys(), playingKey, requestedKey, alsoKeep).forEach((key) => this.musicLoader.evict(game, key))
   }
 
+  /**
+   * Plays through the game's sound manager, never a scene's: a scene without music of its own (the boss card,
+   * Profiles from Title) used to have no sound owner and fell back to an oscillator blip (v1.1 audit, bug 1).
+   */
   private playLoadedSfx(key: SfxAssetKey): boolean {
-    const scene = this.musicScene
-    if (!scene || !this.unlocked || !scene.cache.audio.exists(key)) {
+    const game = this.game ?? this.musicGame
+    if (!game || !this.unlocked || !game.cache.audio.exists(key)) {
       return false
     }
-
     const asset = SFX_ASSETS[key]
-    if (!asset) {
-      return false
-    }
-
     try {
-      scene.sound.play(asset.key, {
-        volume: asset.volume * this.sfxVolumeScale,
-        rate: asset.rate,
-        detune: asset.detune
-      })
+      game.sound.play(asset.key, { volume: asset.volume * this.sfxVolumeScale })
       return true
     } catch {
       return false
@@ -503,7 +348,6 @@ export class PlaceholderAudioService {
     if (shared) {
       if (this.context !== shared) {
         this.context = shared
-        this.noiseBuffer = undefined
         this.unlocked = shared.state === 'running'
       }
       return shared
@@ -562,103 +406,6 @@ export class PlaceholderAudioService {
       this.currentMusic = undefined
     }
     this.evictIdleMusic()
-  }
-
-  private playSequence(steps: SfxSequenceStep[]): void {
-    const context = this.ensureContext()
-    if (!context || context.state !== 'running') {
-      return
-    }
-
-    let cursor = context.currentTime
-    for (const step of steps) {
-      const oscillator = context.createOscillator()
-      const gainNode = context.createGain()
-      oscillator.type = step.type ?? 'square'
-      oscillator.frequency.setValueAtTime(step.freq, cursor)
-
-      const duration = Math.max(0.015, step.durationMs / 1000)
-      const attack = Math.min(0.01, duration * 0.35)
-      const releaseStart = cursor + Math.max(attack, duration * 0.6)
-      const gain = step.gain ?? 0.02
-
-      gainNode.gain.setValueAtTime(0.0001, cursor)
-      gainNode.gain.exponentialRampToValueAtTime(gain, cursor + attack)
-      gainNode.gain.exponentialRampToValueAtTime(0.0001, cursor + duration)
-
-      oscillator.connect(gainNode)
-      gainNode.connect(context.destination)
-      this.trackNode(oscillator)
-      this.trackNode(gainNode)
-      oscillator.start(cursor)
-      oscillator.stop(cursor + duration)
-      cursor = releaseStart + duration * 0.15
-    }
-  }
-
-  private playNoiseBurst(durationMs: number, gain: number, filterHz: number): void {
-    const context = this.ensureContext()
-    if (!context || context.state !== 'running') {
-      return
-    }
-
-    const source = context.createBufferSource()
-    source.buffer = this.getNoiseBuffer(context)
-
-    const filter = context.createBiquadFilter()
-    filter.type = 'highpass'
-    filter.frequency.setValueAtTime(filterHz, context.currentTime)
-
-    const gainNode = context.createGain()
-    const duration = Math.max(0.04, durationMs / 1000)
-    gainNode.gain.setValueAtTime(gain, context.currentTime)
-    gainNode.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + duration)
-
-    source.connect(filter)
-    filter.connect(gainNode)
-    gainNode.connect(context.destination)
-
-    this.trackNode(source)
-    this.trackNode(filter)
-    this.trackNode(gainNode)
-
-    source.start()
-    source.stop(context.currentTime + duration)
-  }
-
-  private getNoiseBuffer(context: AudioContext): AudioBuffer {
-    if (this.noiseBuffer) {
-      return this.noiseBuffer
-    }
-
-    const sampleRate = context.sampleRate
-    const frameCount = Math.max(1, Math.floor(sampleRate * 0.25))
-    const buffer = context.createBuffer(1, frameCount, sampleRate)
-    const channel = buffer.getChannelData(0)
-    for (let index = 0; index < frameCount; index += 1) {
-      channel[index] = Math.random() * 2 - 1
-    }
-    this.noiseBuffer = buffer
-    return buffer
-  }
-
-  private trackNode(node: AudioNode): void {
-    this.activeNodes.add(node)
-    const cleanup = () => {
-      this.activeNodes.delete(node)
-      try {
-        node.disconnect()
-      } catch {
-        // ignore
-      }
-    }
-
-    if ('onended' in node) {
-      ;(node as AudioScheduledSourceNode).onended = cleanup
-      return
-    }
-
-    window.setTimeout(cleanup, 250)
   }
 }
 

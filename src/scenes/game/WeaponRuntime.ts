@@ -1,5 +1,6 @@
 import type Phaser from 'phaser'
 import AudioService from '../../audio'
+import { playerShotGate, shotRefusalReason } from '../../audio/shotSfx'
 import { muzzleAnchor } from '../../combat/heroCombatVisuals'
 import { getWeaponConfig, getWeaponDisplayName, WEAPON_TUNING } from '../../content/weapons'
 import {
@@ -175,6 +176,11 @@ export class WeaponRuntime {
       forceCharge: options.forceCharge,
       spawn: (request) => host.projectileSystem?.spawn(request) ?? null
     })
+    // The shot's sound and muzzle flash were queued before this ran: tell the gate whether they are true (V11-13).
+    if (!config.weaponId) {
+      const chargeLevel = config.chargeLevel ?? 0
+      playerShotGate.note(fired ? { accepted: true, weaponId: currentWeapon.id, chargeLevel } : { accepted: false, weaponId: currentWeapon.id, chargeLevel, reason: shotRefusalReason(currentWeapon.id) })
+    }
     if (!fired) return false
     const { projectile: bullet, shot } = fired
     host.weaponEnergyById[currentWeapon.id] = fired.remainingEnergy

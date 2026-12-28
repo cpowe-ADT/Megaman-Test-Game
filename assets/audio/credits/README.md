@@ -154,10 +154,13 @@ Originals, never shipped (the build skips `source` folders), kept so the masters
 | `assets/audio/sfx/generated/boss_warning.ogg` | `boss_warning` | 12304 |
 | `assets/audio/sfx/generated/boss_intro_sting.ogg` | `boss_intro_sting` | 13077 |
 | `assets/audio/sfx/generated/weapon_get.ogg` | `weapon_get` | 12305 |
+| `assets/audio/sfx/generated/charge_hold.wav` | `charge_hold` | 13101 |
+| `assets/audio/sfx/generated/low_hp.ogg` | `low_hp` | 13102 |
+| `assets/audio/sfx/generated/weapon_empty.ogg` | `weapon_empty` | 13103 |
 
 The seven player `.wav` files (`jump` to `charge_loop`) keep their paths and format (22.05kHz 16-bit mono) but were re-rendered in 12h. The originals arrived in 34bde56 with no source, author or licence, and no generator survives; their pitch contours resemble the synthesized fallback tones in `src/audio/PlaceholderAudioService.ts` but do not match them. Because they could not be credited, the seeded renders replaced them.
 
 Notes:
 
 - SFX are loaded in `src/scenes/Preload.ts`. Music is fetched and decoded when its cue is first asked for and evicted when nothing plays it (`src/audio/MusicTrackLoader.ts`, `src/audio/musicResidency.ts`); a boss track decodes together with its phase-two track.
-- `AudioService` plays these files and falls back to synthesized Web Audio tones only if an SFX file is unavailable at runtime. An SFX key with no entry in `src/audio/sfxLibrary.ts` throws in development builds.
+- `AudioService` plays these files through the game's sound manager; there is no synthesized fallback, so a missing file is silent. An SFX key with no entry in `src/audio/sfxLibrary.ts` throws in development builds.

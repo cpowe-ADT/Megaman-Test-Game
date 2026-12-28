@@ -2,7 +2,7 @@
 // a 16-bit PCM WAV writer, and ffmpeg wrappers for loudness, decoding and Vorbis encoding.
 // One loudness target and one loop-seam rule live here so every script measures the same way.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 /** Integrated loudness every music track is normalized to (ffmpeg loudnorm / EBU R128), and the allowed error. */
@@ -104,13 +104,36 @@ export function decodeMono(path, sampleRate = 48000) {
   return new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
 }
 
-/** Channels, sample rate and duration of a file (ffprobe). */
+/**
+ * Channels, sample rate, duration and size of an Ogg Vorbis or PCM WAV file, read from its own bytes: ffprobe
+ * is missing or broken on some machines (this Mac's Homebrew build), and the headers hold all of it.
+ */
 export function probe(path) {
-  const out = JSON.parse(
-    execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=channels,sample_rate,codec_name:format=duration,size', '-of', 'json', path]).toString()
-  )
-  const stream = out.streams?.[0] ?? {}
-  return { channels: Number(stream.channels), sampleRate: Number(stream.sample_rate), codec: stream.codec_name, seconds: Number(out.format?.duration), bytes: Number(out.format?.size) }
+  const bytes = readFileSync(path)
+  return { ...probeBytes(bytes), bytes: bytes.length }
+}
+
+export function probeBytes(bytes) {
+  if (bytes.toString('latin1', 0, 4) === 'RIFF') {
+    let offset = 12
+    let format
+    while (offset + 8 <= bytes.length) {
+      const id = bytes.toString('latin1', offset, offset + 4)
+      const size = bytes.readUInt32LE(offset + 4)
+      if (id === 'fmt ') format = { channels: bytes.readUInt16LE(offset + 10), sampleRate: bytes.readUInt32LE(offset + 12), block: bytes.readUInt16LE(offset + 20) }
+      if (id === 'data' && format) return { codec: 'pcm', channels: format.channels, sampleRate: format.sampleRate, samples: size / format.block, seconds: size / format.block / format.sampleRate }
+      offset += 8 + size + (size % 2)
+    }
+    throw new Error('WAV without fmt and data chunks')
+  }
+  const head = bytes.indexOf(Buffer.from('\x01vorbis', 'latin1'))
+  const lastPage = bytes.lastIndexOf('OggS', undefined, 'latin1')
+  if (head < 0 || lastPage < 0) throw new Error('not an Ogg Vorbis or WAV file')
+  const channels = bytes[head + 11]
+  const sampleRate = bytes.readUInt32LE(head + 12)
+  // The last page's granule position is the number of samples in the stream.
+  const samples = Number(bytes.readBigInt64LE(lastPage + 6))
+  return { codec: 'vorbis', channels, sampleRate, samples, seconds: samples / sampleRate }
 }
 
 function rms(samples, from, to) {

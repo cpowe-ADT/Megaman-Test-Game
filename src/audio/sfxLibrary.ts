@@ -14,6 +14,9 @@ export type SfxAssetKey =
   | 'sword_hit'
   | 'charge_start'
   | 'charge_loop'
+  | 'charge_hold'
+  | 'low_hp'
+  | 'weapon_empty'
   | 'shot_basic'
   | 'shot_charge_lv1'
   | 'shot_charge_lv2'
@@ -55,8 +58,8 @@ export type SfxAssetDefinition = {
   key: SfxAssetKey
   path: string
   volume: number
-  rate?: number
-  detune?: number
+  /** A held loop's seamless region in seconds; the file has a little padding on both sides of it. */
+  loop?: { start: number; end: number }
 }
 
 /** Rendered by scripts/audio/sfx-synth.mjs from assets/audio/sfx/generated/sfx-params.json (part 12h). */
@@ -65,7 +68,7 @@ const GENERATED = 'assets/audio/sfx/generated'
 export const SFX_ASSETS: Record<SfxAssetKey, SfxAssetDefinition> = {
   ui_confirm: { key: 'ui_confirm', path: 'assets/audio/sfx/ui_confirm.ogg', volume: 0.3 },
   ui_cancel: { key: 'ui_cancel', path: 'assets/audio/sfx/ui_cancel.ogg', volume: 0.26 },
-  ui_move: { key: 'ui_move', path: 'assets/audio/sfx/ui_move.ogg', volume: 0.18 },
+  ui_move: { key: 'ui_move', path: 'assets/audio/sfx/ui_move.ogg', volume: 0.4 },
   pickup_health: { key: 'pickup_health', path: 'assets/audio/sfx/pickup_health.ogg', volume: 0.26 },
   pickup_ammo: { key: 'pickup_ammo', path: 'assets/audio/sfx/pickup_ammo.ogg', volume: 0.24 },
   pickup_bonus: { key: 'pickup_bonus', path: 'assets/audio/sfx/pickup_bonus.ogg', volume: 0.28 },
@@ -78,6 +81,10 @@ export const SFX_ASSETS: Record<SfxAssetKey, SfxAssetDefinition> = {
   sword_hit: { key: 'sword_hit', path: 'assets/audio/sfx/sword_hit.wav', volume: 0.24 },
   charge_start: { key: 'charge_start', path: 'assets/audio/sfx/charge_start.wav', volume: 0.22 },
   charge_loop: { key: 'charge_loop', path: 'assets/audio/sfx/charge_loop.wav', volume: 0.18 },
+  // v1.1 (V11-13): the held charge hums for as long as the button is down; before, a full charge was silent.
+  charge_hold: { key: 'charge_hold', path: `${GENERATED}/charge_hold.wav`, volume: 0.1, loop: { start: 0.05, end: 0.55 } },
+  low_hp: { key: 'low_hp', path: `${GENERATED}/low_hp.ogg`, volume: 0.2 },
+  weapon_empty: { key: 'weapon_empty', path: `${GENERATED}/weapon_empty.ogg`, volume: 0.2 },
   shot_basic: { key: 'shot_basic', path: 'assets/audio/sfx/shot_basic.ogg', volume: 0.18 },
   shot_charge_lv1: { key: 'shot_charge_lv1', path: 'assets/audio/sfx/shot_charge_lv1.ogg', volume: 0.18 },
   shot_charge_lv2: { key: 'shot_charge_lv2', path: 'assets/audio/sfx/shot_charge_lv2.ogg', volume: 0.2 },
