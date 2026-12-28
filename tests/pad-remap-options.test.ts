@@ -72,11 +72,11 @@ test('12i settings migration: a pre-12i settings.v1 gains pad bindings and pixel
   assert.equal(reloaded.pixelScaling, 'integer')
 })
 
-test('12i pixel scaling: integer floors and letterboxes at every size; smooth keeps the under-2x fallback', () => {
+test('12i pixel scaling: integer floors and letterboxes at every size; smooth fills the window', () => {
   assert.equal(resolveGameZoom(700, 400, 'integer'), 1)
   assert.equal(resolveGameZoom(700, 400, 'smooth'), 700 / 448)
   assert.equal(resolveGameZoom(1920, 1080, 'integer'), 4)
-  assert.equal(resolveGameZoom(1920, 1080, 'smooth'), 4)
+  assert.equal(resolveGameZoom(1920, 1080, 'smooth'), 1920 / 448)
   assert.equal(resolveGameZoom(300, 200, 'integer'), 1, 'never below 1x')
   const restore = currentPixelScaling()
   setPixelScalingSource(() => 'integer')
