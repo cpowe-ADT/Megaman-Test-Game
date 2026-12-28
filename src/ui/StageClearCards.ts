@@ -312,7 +312,7 @@ export class StageClearCards {
     if (sprites) {
       // The district's own backdrop behind the band, the hero on its floor and one of its enemies as the target.
       container.add(this.demoBackdrop(sprites.stageId, width / 2, laneY, width - 34, bandHeight - 2))
-      container.add(this.scene.add.rectangle(width / 2, floorY + 4, width - 34, 10, 0x0a1220, 0.9))
+      container.add(this.scene.add.rectangle(width / 2, floorY + 3, width - 34, 8, 0x0a1220, 0.9))
       const hero = this.scene.add.image(heroX, floorY, PLAYER_ATLAS_KEY, sprites.hero.idle).setOrigin(0.5, 1)
       const target = this.scene.add.image(dummyX, floorY, sprites.target.atlas, sprites.target.idle).setOrigin(0.5, 1).setFlipX(true)
       this.demoHero = { image: hero, frames: sprites.hero }

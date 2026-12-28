@@ -895,6 +895,7 @@ export class Game extends Phaser.Scene {
     }
 
     if (this.dialogueOverlay?.isActive()) {
+      this.toastLane?.hold()
       this.devUpdate()
       return
     }

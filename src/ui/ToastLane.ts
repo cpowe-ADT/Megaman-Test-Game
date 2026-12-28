@@ -91,6 +91,11 @@ export class ToastLane {
     if (!this.current || this.current.sticky || this.current.channel === channel) this.next()
   }
 
+  /** Out of sight while the dialogue panel, which it would show through, is up; the next `update` brings it back where it was. */
+  hold(): void {
+    this.container.setVisible(false)
+  }
+
   /** Call once per frame; paused scenes stop calling and the lane holds. */
   update(deltaMs: number): void {
     if (!this.current) return
@@ -160,7 +165,7 @@ export class ToastLane {
 
   private applyMotion(): void {
     const { alpha, offsetY } = toastMotion(this.elapsedMs, this.remainingMs)
-    this.container.setAlpha(alpha).setY(offsetY)
+    this.container.setVisible(true).setAlpha(alpha).setY(offsetY)
   }
 
   /** A one-pixel outline with its corners cut: two steps for a pill, one for a box. */
