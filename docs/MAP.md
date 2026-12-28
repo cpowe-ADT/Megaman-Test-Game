@@ -24,9 +24,9 @@ validateManifest.ts 209
 index.ts 1
 ### src/audio
 LoopVoice.ts 83: A held, seamless sound...
-MusicPlayer.ts 186
-MusicTrackLoader.ts 74
-PlaceholderAudioService.ts 326
+MusicPlayer.ts 195
+MusicTrackLoader.ts 79
+PlaceholderAudioService.ts 346
 combatSfx.ts 71
 index.ts 4: Audio entry point: re-exports...
 mechanicsSfx.ts 71
