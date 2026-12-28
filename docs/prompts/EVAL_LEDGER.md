@@ -94,13 +94,13 @@ Evidence paths are in the lane worktrees' `output/`; the exit run on the merged 
 
 | Id | Kind | What passes | Status | Evidence | Commit |
 | --- | --- | --- | --- | --- | --- |
-| EVAL-P14-001 | gate + review | V11-01 to V11-04: movement, charge, core bugs, last life, rumble | PENDING | | |
-| EVAL-P14-002 | gate + review | V11-05, V11-06: enemies that work, placements retuned, all routes green | PENDING | | |
-| EVAL-P14-003 | gate + review | V11-07 to V11-09: save backup, records, menus, fewer presses; two save reviews | PENDING | | |
-| EVAL-P14-004 | gate + review | V11-10, V11-11: HUD rails, checkpoint pill, weather, window fill, fades | PENDING | merged; test 928 pass, build pass; smokes in lane D's report; sweep and seat review to run | |
-| EVAL-P14-005 | gate + review | V11-12: hero lift, backdrops, wind and water, Omega re-cut | PENDING | merged; test, build and sprites:validate pass; smokes 8, 39, 40, 42, 55, 60, 61 pass; seat review to run | |
-| EVAL-P14-006 | gate + review | V11-13: composer v2, a song per screen, sound set v2; budgets raised with reasons | PENDING | | |
-| EVAL-P14-007 | gate + review | V11-14 to V11-16: levels, lift, hints and story | PENDING | | |
+| EVAL-P14-001 | gate + review | V11-01 to V11-04: movement, charge, core bugs, last life, rumble | PASS | smokes 13d, 13f, 59, 67 in P14-009; lane code reviews; Game Director `docs/prompts/reviews/2026-12-28-v1.1/MERGED.md` | 2e4e252 |
+| EVAL-P14-002 | gate + review | V11-05, V11-06: enemies that work, placements retuned, all routes green | PASS | `tests/enemy-beats.test.ts`, `tests/enemy-placement.test.ts`; stage routes in P14-009; lane code review | 131b6d6 |
+| EVAL-P14-003 | gate + review | V11-07 to V11-09: save backup, records, menus, fewer presses; two save reviews | PASS | three save reviews, fixes to f56c279; menu and save smokes -> pass (`output/smoke-runs/2026-12-28T12-45-46-122Z`) | f56c279 |
+| EVAL-P14-004 | gate + review | V11-10, V11-11: HUD rails, checkpoint pill, weather, window fill, fades | PASS | P14-009 smokes and sweep; Art Director `docs/prompts/reviews/2026-12-28-v1.1/MERGED.md` | fc13786 |
+| EVAL-P14-005 | gate + review | V11-12: hero lift, backdrops, wind and water, Omega re-cut | PASS | P14-009 smokes and sweep; Art Director `docs/prompts/reviews/2026-12-28-v1.1/MERGED.md` | fc13786 |
+| EVAL-P14-006 | gate + review | V11-13: composer v2, a song per screen, sound set v2; budgets raised with reasons | PASS | smoke 66 and footprint in P14-009; Audio Director `docs/prompts/reviews/2026-12-28-v1.1/MERGED.md` (measured, not heard: Craig listens) | c364d0f |
+| EVAL-P14-007 | gate + review | V11-14 to V11-16: levels, lift, hints and story | PASS | stage tests, content:lint, smokes 49 to 61; Level and Narrative Designers `docs/prompts/reviews/2026-12-28-v1.1/MERGED.md` | 21547773dd |
 | EVAL-P14-008 | gate | browser gates stop on a taken port; 13f covers the touch overlay again | PASS | `tests/port-guard.test.ts`; 13f, 50, 23, 40 pass (`output/smoke-runs/2026-12-28T08-23-56-715Z`) | 362895e |
-| EVAL-P14-009 | gate | exit: `verify`, sweep and `perf:footprint` on the merged branch | PENDING | | |
-| EVAL-P14-010 | audit | budgets raised for the score (D-025): dist 9.8 -> 17 MB (28 songs of 60 to 90 s, not 32 s loops), boot audio 16 -> 20, stage audio 16 -> 28; boss audio lowered 64 -> 40 | PENDING | lane F: dist 16.19, boot 19.34, stage 24.66 (Mire about 27.5 by calculation), boss 20.57; `jsGzipKB` 552 is over by about 2 KB and is settled once after all lanes merge | |
+| EVAL-P14-009 | gate | exit: `verify`, sweep and `perf:footprint` on the merged branch | PASS | exit 0, `# pass 1173`, `Smoke test complete: 76 ran, 1 skipped` (`output/smoke-runs/2026-12-28T13-05-56-044Z`); sweep exit 0 (`output/sweep-runs/2026-12-28T12-57-14-662Z`); `footprint: 22/22`; 47-full-campaign passes (`output/smoke-runs/2026-12-28T12-59-10-723Z`), last three on 17d675b | 4283bda |
+| EVAL-P14-010 | audit | budgets raised for the score (D-025): dist 9.8 -> 17 MB (28 songs of 60 to 90 s, not 32 s loops), boot audio 16 -> 20, stage audio 16 -> 28; boss audio lowered 64 -> 40 | PASS | lane F: dist 16.19, boot 19.34, stage 24.66 (Mire about 27.5 by calculation), boss 20.57; `jsGzipKB` settled 552 -> 570 (564.7 measured: enemies, menus, skies, levels); `footprint: 22/22` (`output/perf/footprint-latest.json`) | 21547773dd |
