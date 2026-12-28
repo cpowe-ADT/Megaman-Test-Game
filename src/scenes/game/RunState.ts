@@ -182,7 +182,8 @@ export class RunState {
       stageElapsedMs: host.sessionStats.stageElapsedMs,
       stageId,
       bossId: host.activeBossId,
-      playerHp: Math.max(Number.EPSILON, host.playerHp),
+      // A save during a death with lives left resumes as the respawn would: at full health.
+      playerHp: host.fallingToDeath ? Math.max(1, Math.round(host.playerMaxHp)) : Math.max(Number.EPSILON, host.playerHp),
       playerMaxHp: Math.max(1, Math.round(host.playerMaxHp)),
       playerLives: Math.max(0, Math.round(host.playerLives)),
       currentWeaponIndex: Math.max(0, Math.round(host.currentWeaponIndex)),

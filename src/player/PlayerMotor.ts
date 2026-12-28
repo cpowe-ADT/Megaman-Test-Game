@@ -191,7 +191,8 @@ export class PlayerMotor {
 
     const wallContact: WallSide = grounded ? 0 : touchingLeftWall ? -1 : touchingRightWall ? 1 : 0
     if (wallContact !== 0) {
-      this.wallKickSteering = false
+      // On a screen faster than 60 Hz the kicked wall still reads as touched on updates before the next physics step.
+      if (this.wallJumpRemainingMs === 0) this.wallKickSteering = false
       this.lastWallSide = wallContact
       this.wallKickGraceRemainingMs = this.movement.wallKickGraceMs
       this.dashJumpCarry = false

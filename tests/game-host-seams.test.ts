@@ -250,8 +250,8 @@ test('V11-04 the last blow clears the run, and neither autosave nor Save Game wr
   assert.equal(runState.captureActiveRunSnapshot(), null, 'Save Game and the Omega checkpoints read this')
   assert.equal(runState.autosaveActiveRun(), false)
   assert.equal(Save.loadActiveRun(), null)
-  Object.assign(host, { playerLives: 1 })
-  assert.ok(runState.captureActiveRunSnapshot(), 'a death with a life left still saves')
+  Object.assign(host, { playerLives: 1, playerHp: 0, playerMaxHp: 28 })
+  assert.equal(runState.captureActiveRunSnapshot()?.playerHp, 28, 'a death with a life left still saves, at the health the respawn gives')
 })
 
 test('V11-04 leaving during the last-life burst is not overtaken by Game Over, nor a death with lives left by the respawn', (t) => {

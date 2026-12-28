@@ -56,6 +56,30 @@ export function measureJump(dash: boolean): { rise: number; distance: number } {
   return { rise, distance: body.x - from }
 }
 
+/** How far one untouched kick carries the hero off a lone wall when the screen draws at its own pace: the motor runs every
+ * drawn frame, while Arcade steps at a fixed 60 Hz and leaves `blocked` as it was on frames with no step. */
+export function kickReach(frameMs: (frame: number) => number, startMs: number, movement = MOVE): number {
+  const { motor, body, step } = createHero(0, movement)
+  const { blocked, velocity } = body
+  blocked.down = false
+  blocked.left = true
+  body.y = -100
+  let bank = startMs
+  let reach = 0
+  for (let frame = 0; frame < 400 && body.y < 0; frame += 1) {
+    const dt = frameMs(frame)
+    motor.update(createIntent({ moveAxis: frame === 0 ? 0 : -1, jumpPressed: frame === 0, jumpHeld: true }), dt, false)
+    for (bank += dt; bank >= FEEL_FRAME_MS - 0.001; bank -= FEEL_FRAME_MS) {
+      step()
+      blocked.left = body.x <= 0
+      if (blocked.left) { body.x = 0; velocity.x = 0 }
+      reach = Math.max(reach, body.x)
+      if (blocked.left && frame > 0 && reach > 0) return reach
+    }
+  }
+  return reach
+}
+
 /** `gap` is the space between the wall faces, `awayFrames` how long 'hold-right' steers away after a kick; the climb is done when the feet pass `rise` px over the start. */
 export function climbShaft(options: { gap: number; rise: number; press: number; style: Style; every?: number; reaction?: number; awayFrames?: number; movement?: typeof MOVE; maxFrames?: number }): Climb {
   const { gap, rise, press, style, every, reaction = 2, awayFrames = 0, movement = MOVE, maxFrames = 900 } = options
@@ -112,6 +136,21 @@ test('V11-01 a lone wall is exactly as hard to climb as with the old air accel, 
     for (let awayFrames = 0; awayFrames <= 24; awayFrames += 2) {
       const clears = (movement: typeof MOVE) => climbShaft({ gap: 4000, rise: 260, press, style: 'hold-right', awayFrames, reaction: 1, movement }).cleared
       assert.equal(clears(MOVE), clears({ ...MOVE, airAccel: 1050, wallKickSteerAccel: 1050 }), `${press}-frame presses, ${awayFrames} frames away`)
+    }
+  }
+})
+
+test('V11-01 a wall kick carries as far on a fast or uneven screen as at 60 Hz', () => {
+  const steady = kickReach(() => FEEL_FRAME_MS, 0)
+  assert.ok(steady > 40, `a kick leaves the wall (${steady}px)`)
+  const screens: Array<[string, (frame: number) => number]> = [
+    ['90 Hz', () => 1000 / 90], ['120 Hz', () => 1000 / 120], ['144 Hz', () => 1000 / 144], ['240 Hz', () => 1000 / 240],
+    ['uneven', (frame) => (frame % 2 ? 8 : 25)], ['jitter', (frame) => FEEL_FRAME_MS + (frame % 3 - 1) * 2]
+  ]
+  for (const [name, frameMs] of screens) {
+    for (let start = 0; start < 16; start += 2) {
+      const reach = kickReach(frameMs, start)
+      assert.ok(Math.abs(reach - steady) <= 6, `${name}, starting ${start} ms into a step: ${reach.toFixed(1)}px against ${steady.toFixed(1)}px`)
     }
   }
 })
