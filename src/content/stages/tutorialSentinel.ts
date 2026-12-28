@@ -69,6 +69,10 @@ const TUTORIAL_MID_PLATFORMS: StagePlatformDefinition[] = [
   { id: 'tutorial_dash_ledge_b', x: 848, y: 216, width: 64, height: 40, type: 'solid', color: 0x2a3a52 },
   { id: 'tutorial_shaft_wall_left', x: 1040, y: -30, width: 16, height: 424, type: 'wall', color: 0x3b4f6e },
   { id: 'tutorial_shaft_wall_right', x: 1120, y: 50, width: 16, height: 372, type: 'wall', color: 0x3b4f6e },
+  // V11-14: two 32px one-way rests in the kick shaft (64px between its walls), on alternate walls, the upper one
+  // holding the stage's health pickup, so 370px of the same kick has somewhere to stop.
+  { id: 'tutorial_shaft_rest_1', x: 1064, y: 94, width: 32, height: 8, type: 'oneWay', color: 0x304a6d },
+  { id: 'tutorial_shaft_rest_2', x: 1096, y: -56, width: 32, height: 8, type: 'oneWay', color: 0x304a6d },
   // 13h.3a: a one-way shelf above open floor (no pit under it), jump-reachable from the ground; a
   // breakable wall on top of it seals the right half as the secret's vault (see `arena.breakableWalls`).
   { id: 'tutorial_secret_shelf', x: 1900, y: 200, width: 90, height: 8, type: 'oneWay', color: 0x2a3a52 },
@@ -96,7 +100,9 @@ const TUTORIAL_LOCATION_ANCHORS: LocationAnchors = {
   // The brief's secret: "1 (capsule, saber wall)". Off the capsule's default (the dash bay) and onto the
   // shelf's vault half, behind `tutorial_secret_wall`; the offset from the shelf's top (196) is the
   // default anchor's own offset from the main floor (236 - 227.5 = 8.5), so it rests the same way.
-  capsule: { x: 1925, y: 187.5, rest: 'ground' }
+  capsule: { x: 1925, y: 187.5, rest: 'ground' },
+  // V11-14: the health bonus waits on the shaft's upper rest (top -60; same 9px offset as every ground anchor).
+  pickup_bonus: { x: 1096, y: -69, rest: 'ground' }
 }
 
 export const TUTORIAL_SENTINEL_PATCH: StageExtensionPatch = {
