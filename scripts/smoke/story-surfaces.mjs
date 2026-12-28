@@ -338,6 +338,7 @@ export async function runStoryTriggersScenario(name, { outputDir, storyUrl, read
     const first = await waitForState(page, (state) => state.scene === 'GameOver' && Boolean(state.gameOver?.line), 8000)
     await capture('game-over-1')
     assert.ok(first.gameOver.remainingMs > 1000, `the countdown is running (${first.gameOver.remainingMs} ms left)`)
+    assert.ok(first.gameOver.readMs > 0 && first.gameOver.remainingMs === 5000, 'the countdown waits until the line has been read')
     assert.equal(first.gameOver.line.speakerId, 'omega_core')
     assert.equal(first.gameOver.line.index, 0)
     assert.equal(first.gameOver.line.text, authored('game_over', 0))

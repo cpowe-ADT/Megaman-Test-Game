@@ -1,20 +1,23 @@
-import { IDENTITY } from '../content/identity'
-import { openNewCampaign, profileScreensEnabled, startWithFirstRunControls } from './NewCampaignScene'
 import Phaser from 'phaser'
 import AudioService from '../audio'
-import InputActions from '../input/InputActions'
-import { countClearedRobotMasters, getCampaignStage, TUTORIAL_STAGE_ID } from '../content/campaign'
-import { STAGE_BACKGROUND_ASSETS } from '../content/stageBackgroundCatalog'
 import { AUTOMATION } from '../config/automation'
+import { GAME_SIZE } from '../config/renderPolicy'
+import { countClearedRobotMasters, getCampaignStage, TUTORIAL_STAGE_ID } from '../content/campaign'
+import { IDENTITY } from '../content/identity'
+import InputActions from '../input/InputActions'
 import bindMenuConfirmCancel from '../input/menuInputBinder'
+import { DEFAULT_PILOT_NAME } from '../progression/profiles'
 import { Profiles, Save } from '../systems/Save'
 import { Settings } from '../systems/Settings'
-import { MENU_COLORS, styleMenuHeading, PIXEL_FONT, pixelFontSize } from '../ui/menu/menuTheme'
 import { LOGO_PATH, LOGO_TEXTURE_KEY } from '../ui/loading/LoadingScreen'
-import { TitleBackdrop, type TitleBackdropState } from '../ui/title/TitleBackdrop'
-import { districtLayerKeys, pressStartAlpha } from '../ui/title/titleAttract'
-import { GAME_SIZE } from '../config/renderPolicy'
+import { menuRowAt } from '../ui/menu/menuTap'
+import { PIXEL_FONT, pixelFontSize, styleMenuHeading } from '../ui/menu/menuTheme'
 import { showSaveNotice } from '../ui/menu/saveNotice'
+import { cursorAlpha, TITLE_KEYART } from '../ui/title/titleAttract'
+import { TitleBackdrop, type TitleBackdropState } from '../ui/title/TitleBackdrop'
+import { ABANDON_QUESTION, titleCancel, titleRows, type TitleMode, type TitleRow, type TitleRowId } from '../ui/title/titleMenu'
+import { selectMenuIndex } from './menu/systemMenuSelector'
+import { openNewCampaign, profileScreensEnabled } from './NewCampaignScene'
 
 /** Automation's `?startScene=StageSelect` skips the Title before it draws anything. */
 function redirectsToStageSelect(): boolean {
@@ -22,21 +25,33 @@ function redirectsToStageSelect(): boolean {
   return new URLSearchParams(window.location.search).get('startScene') === 'StageSelect'
 }
 
-export type TitleSnapshot = { logo: boolean; pressStartAlpha: number; attract: TitleBackdropState | null }
+export type TitleSnapshot = {
+  logo: boolean
+  mode: TitleMode
+  index: number
+  rows: Array<TitleRow & { bounds: { x: number; y: number; width: number; height: number } }>
+  cursorAlpha: number
+  attract: TitleBackdropState | null
+}
+
+/** The list, in game pixels: left of the key art's hero, under the logo. */
+const LIST = { x: 34, top: 112, pitch: 22, width: 214, plateX: 14 }
 
 /**
- * Part 12i (EVAL-P8-003): the drawn logo over the hero on a relay rooftop, the relay district's parallax behind, a
- * 20 s attract cycle through three districts (`src/ui/title/`), and PRESS START blinking. Enter still deploys at once.
- * Loading: the relay layers load here and the attract districts load one beat ahead; the backdrop drops them all at
- * shutdown. The logo is resident from `Preload`. The old key art (`title_keyart.png`) is retired: its sources stay
- * under `assets/ui/source/`.
+ * The Title (part 12i, EVAL-P8-003; V11-08): the drawn logo and key art, and one list the keyboard, a pad, the mouse
+ * and a finger all drive: CONTINUE (with wardens freed and play time), NEW GAME, OPTIONS, CONTROLS. Left alone, the
+ * attract cycle passes three districts behind it (`src/ui/title/`); any press brings the key art back.
+ * Loading: the key art loads here and the districts one beat ahead; the backdrop drops them all at shutdown.
  */
 export class Title extends Phaser.Scene {
-  /** Set by the ESC restart so the backdrop's layers survive it (a reload raced the next Enter: smoke 33 lost the old key art). */
-  private keepArt = false
   private backdrop?: TitleBackdrop
-  private pressStart?: Phaser.GameObjects.Text
   private elapsedMs = 0
+  private mode: TitleMode = 'menu'
+  private index = 0
+  private rows: TitleRow[] = []
+  private list?: Phaser.GameObjects.Container
+  private labels: Phaser.GameObjects.Text[] = []
+  private cursor?: Phaser.GameObjects.Triangle
 
   constructor() {
     super('Title')
@@ -45,27 +60,22 @@ export class Title extends Phaser.Scene {
   preload(): void {
     if (redirectsToStageSelect()) return
     if (!this.textures.exists(LOGO_TEXTURE_KEY)) this.load.image(LOGO_TEXTURE_KEY, LOGO_PATH)
-    districtLayerKeys(TUTORIAL_STAGE_ID).forEach((key) => {
-      const asset = STAGE_BACKGROUND_ASSETS.find((entry) => entry.key === key)
-      if (asset && !this.textures.exists(key)) this.load.image(key, asset.path)
-    })
+    if (!this.textures.exists(TITLE_KEYART.key)) this.load.image(TITLE_KEYART.key, TITLE_KEYART.path)
   }
 
   create(): void {
-    const { width } = GAME_SIZE
-    const saveData = Save.load()
+    const { width, height } = GAME_SIZE
     if (redirectsToStageSelect()) {
       this.scene.start('StageSelect')
       return
     }
     AudioService.playMusic(this, 'title')
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => AudioService.onSceneShutdown(this))
-    this.keepArt = false
     this.elapsedMs = 0
-    this.cameras.main.setBackgroundColor('#0E1622')
+    this.cameras.main.setBackgroundColor('#030711')
     this.backdrop = new TitleBackdrop(this)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.backdrop?.destroy(this.keepArt)
+      this.backdrop?.destroy()
       this.backdrop = undefined
     })
 
@@ -77,133 +87,180 @@ export class Title extends Phaser.Scene {
         fontFamily: PIXEL_FONT, fontSize: pixelFontSize(4), color: '#f5f8ff', stroke: '#06132a', strokeThickness: 3
       }).setOrigin(0.5).setName('identity-title'))
     }
-    this.add.rectangle(width / 2, 88, 360, 15, 0x06142a, 0.86).setStrokeStyle(1, MENU_COLORS.cyan, 0.5)
-    this.add.text(width / 2, 88, IDENTITY.GAME_SUBTITLE, {
-      fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#ccecff', letterSpacing: 0.5
+    this.add.text(width / 2, height - 12, IDENTITY.GAME_SUBTITLE, {
+      fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#a9c9f2', letterSpacing: 0.5
     }).setOrigin(0.5).setName('identity-subtitle')
 
-    this.pressStart = this.add.text(width / 2, 122, 'PRESS START', {
-      fontFamily: PIXEL_FONT, fontSize: pixelFontSize(2), color: '#f2a93b', stroke: '#141a26', strokeThickness: 3, letterSpacing: 2
-    }).setOrigin(0.5).setName('title-press-start')
-
-    const minutes = Math.floor((saveData.stats?.playTimeMs ?? 0) / 60000)
-    const playTime = `${Math.floor(minutes / 60)}H ${String(minutes % 60).padStart(2, '0')}M`
-    // New-versus-continue reads the profile's `campaignStarted`, not `Save.exists()`: an Options visit writes a save.
-    const pilot = Profiles.active()
-    const started = Boolean(pilot?.campaignStarted)
-    const primaryLabel = !started
-      ? 'Begin a new campaign'
-      : `Continue  ${IDENTITY.WARDEN_TERM_PLURAL} ${countClearedRobotMasters(saveData)}/8  ${playTime}`
-
-    this.add.rectangle(width / 2, 158, 268, 40, MENU_COLORS.navy, 0.8).setStrokeStyle(1, MENU_COLORS.blue, 0.7)
-    const startButton = this.add.text(width / 2, 151, primaryLabel.toUpperCase(), {
-      fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#f5f8ff', align: 'center', wordWrap: { width: 256 }
-    }).setOrigin(0.5).setName('title-primary')
-    startButton.setShadow(0, 1, '#000000', 2)
-    startButton.setInteractive({ useHandCursor: true })
-    startButton.on('pointerdown', () => {
-      AudioService.unlock()
-      AudioService.playSfx('ui_confirm')
-      this.handlePrimaryAction()
-    })
-    this.add.text(width / 2, 166, started && pilot ? `MISSION CONTROL  ·  PILOT ${pilot.pilotName}  ·  SLOT ${pilot.slot}` : 'MISSION CONTROL', {
-      fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#5de1ff', letterSpacing: 1
-    }).setOrigin(0.5)
-
-    const controlsButton = this.add.text(width / 2 - 75, 194, 'VIEW CONTROL MAP', {
-      fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#f5f8ff', backgroundColor: '#164b7c', padding: { x: 12, y: 4 }
-    }).setOrigin(0.5)
-    controlsButton.setInteractive({ useHandCursor: true })
-    controlsButton.on('pointerdown', () => this.openControls())
-
-    // v2 (Craig's playtest note): a Title row that toggles touch controls on/off, beside the corner toggle.
-    const touchRowLabel = () => `TOUCH CONTROLS: ${Settings.get().touchControls === 'off' ? 'OFF' : 'ON'}`
-    const touchRowButton = this.add.text(width / 2 + 95, 194, touchRowLabel(), {
-      fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#f5f8ff', backgroundColor: '#164b7c', padding: { x: 12, y: 4 }
-    }).setOrigin(0.5).setName('title-touch-row')
-    touchRowButton.setInteractive({ useHandCursor: true })
-    touchRowButton.on('pointerdown', () => {
-      AudioService.unlock()
-      AudioService.playSfx('ui_confirm')
-      Settings.update({ touchControls: Settings.get().touchControls === 'off' ? 'on' : 'off' })
-    })
-    const offTouchRowSync = Settings.onChange(() => touchRowButton.setText(touchRowLabel()))
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, offTouchRowSync)
-
-    this.add.rectangle(width / 2, 233, width, 38, MENU_COLORS.ink, 0.8)
-    this.add.text(width / 2, 225, 'ENTER  DEPLOY     C  CONTROLS     O  OPTIONS     N  NEW CAMPAIGN     ESC  CLEAR RUN', {
-      fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#a9c9f2', align: 'center'
-    }).setOrigin(0.5)
-    this.add.text(
-      width / 2,
-      240,
-      `TUTORIAL  ${saveData.tutorialCleared ? 'CLEARED' : 'PENDING'}    ${IDENTITY.WARDEN_TERM_PLURAL}  ${countClearedRobotMasters(saveData)}/8    FINAL  ${
-        saveData.gameCompleted ? 'COMPLETED' : Save.isFinalRouteUnlocked() ? 'READY' : 'LOCKED'
-      }`,
-      { fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#d9edff', align: 'center' }
-    ).setOrigin(0.5)
-
+    this.cursor = this.add.triangle(0, 0, 0, 0, 7, 5, 0, 10, 0xf2a93b, 1).setOrigin(0, 0.5)
+    this.openMenu('menu')
+    this.events.on(Phaser.Scenes.Events.RESUME, this.refresh, this)
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.RESUME, this.refresh, this))
     showSaveNotice(this)
-    bindMenuConfirmCancel(this, {
-      onConfirm: () => this.handlePrimaryAction(),
-      onCancel: () => {
-        Save.clearActiveRun()
-        this.keepArt = true
-        this.scene.restart()
-      }
-    })
-
-    const newCampaignHandler = () => {
-      AudioService.unlock()
-      AudioService.playSfx('ui_confirm')
-      this.startNewGame()
-    }
-    const controlsHandler = () => this.openControls()
-    InputActions.forScene(this).onPressed('newCampaign', newCampaignHandler)
-    InputActions.forScene(this).onPressed('controls', controlsHandler)
-    InputActions.forScene(this).onPressed('options', () => {
-      AudioService.unlock()
-      AudioService.playSfx('ui_confirm')
-      this.scene.launch('Options', { returnSceneKey: 'Title' })
-      this.scene.pause()
-    })
+    this.bindInput()
   }
 
   update(_time: number, delta: number): void {
     this.elapsedMs += delta
     this.backdrop?.update(delta)
-    this.pressStart?.setAlpha(pressStartAlpha(this.elapsedMs, Settings.get().reducedFlashing))
+    this.cursor?.setAlpha(cursorAlpha(this.elapsedMs, Settings.get().reducedFlashing))
   }
 
-  /** Automation and captures: the attract beat on screen and the blink. `seekAttract` jumps the cycle. */
+  /** Automation and captures: the list with its hit boxes, the cursor, and the attract beat. `seekAttract` jumps the cycle. */
   getDebugState(): TitleSnapshot {
-    return { logo: this.textures.exists(LOGO_TEXTURE_KEY), pressStartAlpha: this.pressStart?.alpha ?? 0, attract: this.backdrop?.getDebugState() ?? null }
+    return {
+      logo: this.textures.exists(LOGO_TEXTURE_KEY),
+      mode: this.mode,
+      index: this.index,
+      rows: this.rows.map((row, index) => ({ ...row, bounds: this.plate(index) })),
+      cursorAlpha: this.cursor?.alpha ?? 0,
+      attract: this.backdrop?.getDebugState() ?? null
+    }
   }
 
   seekAttract(elapsedMs: number): void {
     this.backdrop?.seek(elapsedMs)
   }
 
-  private openControls(): void {
+  private bindInput(): void {
+    const actions = InputActions.forScene(this)
+    actions.onPressed('aimUp', () => this.move(-1))
+    actions.onPressed('aimDown', () => this.move(1))
+    bindMenuConfirmCancel(this, { onConfirm: () => this.activate(), onCancel: () => this.cancel() })
+    // A pad's Start is what a hand reaches for on a title screen; the keyboard's pause key is Esc, so this is pad only.
+    actions.onPadPressed((input) => { if (input === 'Start') this.activate() })
+    // Kept as quiet shortcuts; the list is how the screen reads.
+    actions.onPressed('newCampaign', () => this.run('new_game'))
+    actions.onPressed('controls', () => this.run('controls'))
+    actions.onPressed('options', () => this.run('options'))
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      const hit = this.rowAt(pointer)
+      if (hit >= 0 && hit !== this.index) this.select(hit)
+    })
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      AudioService.unlock()
+      this.backdrop?.seek(0)
+      const hit = this.rowAt(pointer)
+      if (hit < 0) return
+      this.select(hit)
+      AudioService.playSfx('ui_confirm')
+      this.activate()
+    })
+  }
+
+  private plate(index: number): { x: number; y: number; width: number; height: number } {
+    return { x: LIST.plateX, y: LIST.top + index * LIST.pitch - LIST.pitch / 2, width: LIST.width, height: LIST.pitch }
+  }
+
+  private rowAt(pointer: Phaser.Input.Pointer): number {
+    return menuRowAt(this.rows.map((_, index) => this.plate(index)), pointer.worldX, pointer.worldY)
+  }
+
+  private openMenu(mode: TitleMode): void {
+    this.mode = mode
+    this.index = 0
+    this.refresh()
+  }
+
+  /** Redraws the rows from the save; also on the way back from Options, which may have changed them. */
+  private refresh(): void {
+    const save = Save.load()
+    this.rows = titleRows(this.mode, {
+      started: Boolean(Profiles.active()?.campaignStarted),
+      wardensCleared: countClearedRobotMasters(save),
+      wardenTerm: IDENTITY.WARDEN_TERM_PLURAL,
+      playTimeMs: save.stats?.playTimeMs ?? 0
+    })
+    this.list?.destroy(true)
+    const list = this.add.container(0, 0)
+    this.list = list
+    const text = (x: number, y: number, value: string, scale: 1 | 2, color: string) => {
+      const label = this.add.text(x, y, value, { fontFamily: PIXEL_FONT, fontSize: pixelFontSize(scale), color, stroke: '#030711', strokeThickness: 2 * scale }).setOrigin(0, 0.5)
+      list.add(label)
+      return label
+    }
+    if (this.mode === 'abandon') text(LIST.x, LIST.top - LIST.pitch, ABANDON_QUESTION, 1, '#ffc857').setName('title-question')
+    this.labels = this.rows.map((row, index) => {
+      const y = LIST.top + index * LIST.pitch
+      const label = text(LIST.x, y, row.label, 2, '#a9c9f2').setName(index === 0 ? 'title-primary' : `title-${row.id}`)
+      if (row.detail) text(Math.ceil(label.x + label.width) + 8, y + 2, row.detail, 1, '#7de8ff').setName('title-detail')
+      return label
+    })
+    this.select(Math.min(this.index, this.rows.length - 1))
+  }
+
+  private select(index: number): void {
+    this.index = index
+    this.elapsedMs = 0
+    this.labels.forEach((label, at) => label.setColor(at === index ? '#ffffff' : '#a9c9f2'))
+    this.cursor?.setPosition(LIST.x - 14, LIST.top + index * LIST.pitch)
+  }
+
+  private move(delta: number): void {
+    AudioService.playSfx('ui_move')
+    this.backdrop?.seek(0)
+    this.select(selectMenuIndex(this.index, delta, this.rows.length))
+  }
+
+  private cancel(): void {
+    this.backdrop?.seek(0)
+    const next = titleCancel(this.mode, Save.hasActiveRun())
+    if (next !== this.mode) this.openMenu(next)
+  }
+
+  private activate(): void {
+    const row = this.rows[this.index]
+    if (row) this.run(row.id)
+  }
+
+  private run(id: TitleRowId): void {
     AudioService.unlock()
-    AudioService.playSfx('ui_confirm')
-    this.scene.launch('Controls', { returnSceneKey: 'Title' })
+    switch (id) {
+      case 'continue':
+        resumeActiveSlot(this)
+        return
+      case 'new_game':
+        this.startNewGame()
+        return
+      case 'options':
+        this.openChild('Options')
+        return
+      case 'controls':
+        this.openChild('Controls')
+        return
+      case 'abandon_run':
+        Save.clearActiveRun()
+        this.openMenu('menu')
+        return
+      case 'keep_run':
+        this.openMenu('menu')
+    }
+  }
+
+  private openChild(key: 'Options' | 'Controls'): void {
+    this.scene.launch(key, { returnSceneKey: 'Title' })
     this.scene.pause()
   }
 
-  private handlePrimaryAction(): void {
-    if (!Profiles.active()?.campaignStarted) { this.startNewGame(); return }
-    resumeActiveSlot(this)
-  }
-
-  /** NEW GAME: the slot picker and name entry (always in play; `?profiles=on` under automation), then NEW CAMPAIGN. */
+  /**
+   * NEW GAME. Until a slot holds a campaign there is nothing to choose between, so the first one goes to slot 1 under
+   * the default name and straight on to the difficulty; after that the slot picker opens first (`?profiles=on` under
+   * automation, which otherwise skips it).
+   */
   private startNewGame(): void {
-    if (profileScreensEnabled()) this.scene.start('Profiles')
-    else openNewCampaign(this)
+    if (!profileScreensEnabled()) {
+      openNewCampaign(this)
+      return
+    }
+    if (Profiles.anyStarted()) {
+      this.scene.start('Profiles')
+      return
+    }
+    Profiles.beginNew(1, DEFAULT_PILOT_NAME)
+    openNewCampaign(this, () => Profiles.cancelPending())
   }
 }
 
-/** CONTINUE for the active slot: the saved mission, else the tutorial (first-run page once), else Stage Select. */
+/** CONTINUE for the active slot: the saved mission, else the tutorial, else Stage Select. */
 export function resumeActiveSlot(scene: Phaser.Scene): void {
   Profiles.touch()
   const run = Save.hasActiveRun() ? Save.loadActiveRun() : null
@@ -213,7 +270,7 @@ export function resumeActiveSlot(scene: Phaser.Scene): void {
   }
   if (!Save.load().tutorialCleared) {
     const stage = getCampaignStage(TUTORIAL_STAGE_ID)
-    startWithFirstRunControls(scene, 'Game', { stageId: stage.id, bossId: stage.bossId, runtimeBossConfigId: stage.runtimeBossConfigId })
+    scene.scene.start('Game', { stageId: stage.id, bossId: stage.bossId, runtimeBossConfigId: stage.runtimeBossConfigId })
     return
   }
   scene.scene.start('StageSelect')
