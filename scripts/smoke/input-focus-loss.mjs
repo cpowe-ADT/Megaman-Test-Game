@@ -29,26 +29,27 @@ export async function runInputFocusLossScenario(name, { outputDir, titleUrl, rea
     assert.equal(evidence.activeAfter.newPlayer.combat.charging,false)
     assert.equal(evidence.activeAfter.combatDebug.player.shotsFiredTotal,1,'the press fired its pellet; blur then release must not add a charge shot')
     assert.equal(evidence.activeAfter.playerState.hp,evidence.activeBefore.playerState.hp)
-    // Use real touch shape handlers, including a reused pointer id after focus loss.
-    const touch=await page.evaluate(()=>{
-      const scene=window.__phaserGame.scene.getScene('Game'),controls=scene.touchControls
-      const node=controls.root.list.find(child=>child.getData('layout')?.key==='shoot')
-      node.list[0].emit('pointerdown',{id:71,isDown:true})
-      window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'))
-      const reset={held:scene.virtualButtons.isHeld('shoot'),bindings:controls.pointerBindings.size,glow:node.list[1].visible}
-      node.list[0].emit('pointerdown',{id:71,isDown:true})
-      return {reset,freshHeld:scene.virtualButtons.isHeld('shoot')}
-    })
-    evidence.touch=touch;assert.deepEqual(touch.reset,{held:false,bindings:0,glow:false});assert.equal(touch.freshHeld,true)
+    // The DOM touch overlay: a finger down when focus goes (a call, a notification) never gets its pointerup.
+    // The button must let go, and the next press must reach the game: it used to count as a second finger and do nothing.
+    const finger=type=>page.evaluate(type=>{
+      const button=document.querySelector('.touch-overlay-root [data-action="shoot"]')
+      button.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:71,pointerType:'touch',isPrimary:true}))
+      return button.classList.contains('pressed')
+    },type)
+    const lit=()=>page.evaluate(()=>document.querySelector('.touch-overlay-root [data-action="shoot"]').classList.contains('pressed'))
+    const shots=evidence.activeAfter.combatDebug.player.shotsFiredTotal
+    assert.equal(await finger('pointerdown'),true)
+    await waitForState(page,s=>s.newPlayer?.combat?.charging);await blur();await advanceFrames(page,3)
+    evidence.touchBlur={lit:await lit(),state:await readState(page)}
+    assert.equal(evidence.touchBlur.lit,false,'the touch button lets go when focus is lost')
+    assert.equal(evidence.touchBlur.state.newPlayer.combat.charging,false,'focus loss drops the touch charge')
+    assert.equal(evidence.touchBlur.state.combatDebug.player.shotsFiredTotal,shots+1,'the press fired its pellet; losing focus fires nothing')
+    assert.equal(await finger('pointerdown'),true)
     await waitForState(page,s=>s.newPlayer?.combat?.charging)
-    await page.evaluate(()=>{
-      const controls=window.__phaserGame.scene.getScene('Game').touchControls
-      const node=controls.root.list.find(child=>child.getData('layout')?.key==='shoot')
-      node.list[0].emit('pointerup',{id:71,isDown:false})
-    })
-    await waitForState(page,s=>s.combatDebug?.player?.shotsFiredTotal===2)
-    await advanceFrames(page,10);await tapKey(page,'x',2)
-    await waitForState(page,s=>s.combatDebug?.player?.shotsFiredTotal===3)
+    assert.equal(await finger('pointerup'),false,'one release lets go of a fresh press')
+    await waitForState(page,s=>s.combatDebug?.player?.shotsFiredTotal===shots+2)
+    await advanceFrames(page,30);evidence.beforeTap=await readState(page);await tapKey(page,'x',4);evidence.afterTap=await readState(page)
+    await waitForState(page,s=>s.combatDebug?.player?.shotsFiredTotal===shots+3)
     await capture('fresh-input');evidence.final=await readState(page)
     assert.deepEqual(errors,[])
     fs.writeFileSync(path.join(dir,'evidence.json'),JSON.stringify(evidence,null,2));return evidence.final
