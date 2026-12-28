@@ -48,7 +48,8 @@ export async function runInputFocusLossScenario(name, { outputDir, titleUrl, rea
     await waitForState(page,s=>s.newPlayer?.combat?.charging)
     assert.equal(await finger('pointerup'),false,'one release lets go of a fresh press')
     await waitForState(page,s=>s.combatDebug?.player?.shotsFiredTotal===shots+2)
-    await advanceFrames(page,30);evidence.beforeTap=await readState(page);await tapKey(page,'x',4);evidence.afterTap=await readState(page)
+    // Three pellets on screen refuse a fourth: wait for them to cross it (404px at 370px/s), not for a frame count.
+    await waitForState(page,s=>s.timeMs>s.newPlayer.combat.lastProjectileSpawnMs+1300);evidence.beforeTap=await readState(page);await tapKey(page,'x',4);evidence.afterTap=await readState(page)
     await waitForState(page,s=>s.combatDebug?.player?.shotsFiredTotal===shots+3)
     await capture('fresh-input');evidence.final=await readState(page)
     assert.deepEqual(errors,[])

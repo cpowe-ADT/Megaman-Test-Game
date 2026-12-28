@@ -197,12 +197,13 @@ export async function runTutorialVerbsScenario(name, { outputDir, storyUrl, read
       assert.ok(climb.minHeroY < -136, `${file}: the hero clears the right wall top (peak y ${climb.minHeroY})`)
       assert.ok(climb.minScrollY < -100, `${file}: the camera scrolls up with the climb (min scrollY ${climb.minScrollY})`)
       assert.ok(climbed.player.x > 1344, `${file}: the hero walks out past the shaft gate (x ${climbed.player.x})`)
+      // Rook's charge line starts on the first way out; it must play while the charge lock is closed.
+      if (file === 'wall-kick-taps') await coachWhileArmed(3)
     }
 
     // 4 charge: the climb ends inside the charge room; a pellet does not count, a charged shot does.
     await shield()
     assert.equal((await lock(3)).phase, 'locked')
-    await coachWhileArmed(3)
     await capture('armed-charge')
     await replay('pellet')
     assert.equal((await lock(3)).phase, 'locked', 'an uncharged pellet does not open the charge lock')
