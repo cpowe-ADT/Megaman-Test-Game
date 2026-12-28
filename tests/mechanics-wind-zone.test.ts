@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveHeroEnvironment } from '../src/mechanics/heroEnvironment.ts'
-import { MAGNET_PLATE_HEIGHT, MAGNET_PLATE_TOP_ROW, liftTileOffsetY, magnetFrameIndex, windArtAlpha, windLiftFrameIndex } from '../src/mechanics/mechanicsV2Visuals.ts'
+import { MAGNET_PLATE_HEIGHT, MAGNET_PLATE_TOP_ROW, magnetFrameIndex, windArtAlpha } from '../src/mechanics/mechanicsV2Visuals.ts'
 import { WIND_BUILD_MS, WIND_GUST_DEFAULTS, resolveWindZone, windCycleAt, windPushOn } from '../src/mechanics/windZone.ts'
 
 const gust = resolveWindZone({ id: 'g', x: 0, y: 0, width: 200, height: 100, direction: -1, timing: { onMs: 1000, offMs: 1500 } })
@@ -34,8 +34,6 @@ test('wind: the hero environment folds a gust in only while it blows', () => {
 
 test('wind art: hidden while calm, faint while building, full while blowing; lifts climb; magnet plates stay in frame', () => {
   assert.deepEqual([windArtAlpha('calm'), windArtAlpha('building'), windArtAlpha('blowing')], [0, 0.45, 0.9])
-  assert.equal(liftTileOffsetY(1000, 90, 46), 44)
-  assert.deepEqual([windLiftFrameIndex(0), windLiftFrameIndex(120), windLiftFrameIndex(240), windLiftFrameIndex(360)], [1, 2, 3, 1])
   assert.deepEqual([magnetFrameIndex(false, 500), magnetFrameIndex(true, 140), magnetFrameIndex(true, 560)], [0, 1, 0])
   for (const row of Object.values(MAGNET_PLATE_TOP_ROW)) assert.ok(row + MAGNET_PLATE_HEIGHT <= 38)
 })

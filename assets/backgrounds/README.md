@@ -45,3 +45,9 @@ This folder contains stage background layers extracted from permissively license
 - Runtime loading is defined in `src/content/stageBackgroundCatalog.ts`.
 - Stage-to-background mapping lives in `src/content/stageBackgroundCatalog.ts` and `src/content/campaign.ts`.
 - Keep any new background imports documented here with source URL, author, and license.
+
+## v1.1 pass (V11-11, 2026-12-28)
+
+- `scripts/sprites/cut_backdrops_v11.sh` recuts all 20 district layers from the same sources: the longest repeat that joins (250 to 390 px, was 110 to 340) with an ordered-dither dissolve across the join, so nothing jumps at the seam.
+- `scripts/sprites/grade_v11.py` then darkens, desaturates and hazes them per district so the hero and enemies read first. It marks each file with a `v11-grade` PNG text chunk and refuses to grade twice; recut first to change a grade.
+- The runtime tint in `src/content/stageBackgroundCatalog.ts` is only a light trim: the grade lives in the files.

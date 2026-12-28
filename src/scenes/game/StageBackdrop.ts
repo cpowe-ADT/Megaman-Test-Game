@@ -76,7 +76,8 @@ export class StageBackdrop {
     const top = stageVerticalTop(stage.arena, height)
     const layers = stage.arena.background?.layers ?? []
     const baseColor = Phaser.Display.Color.HexStringToColor(stage.arena.background.baseColor).color
-    const accentColor = layers.find((layer) => typeof layer.tint === 'number')?.tint ?? 0x4a8cff
+    const accentColor =
+      stage.arena.background.accentColor ?? layers.find((layer) => typeof layer.tint === 'number')?.tint ?? 0x4a8cff
     const backdrop = scene.add.graphics().setDepth(-50)
     backdrop.fillStyle(baseColor, 1).fillRect(0, top, worldWidth, height - top)
     // The first screen keeps its look exactly (under the HUD band it is the opaque base colour only, so

@@ -46,3 +46,7 @@ Sheets: 4:3, 1k, medium. Turnarounds and single cells: 1:1, 1k, medium.
 Negative words, always appended: "no gradients, no blur, no soft shading, no photorealism, no glow effects, no background scenery, no watermark". For the hero add: "original design, not Mega Man, no round helmet gem, no large round shoulder pads".
 
 Provenance: prompt and job id go into a `.prompts.md` beside the source PNG; the `free-source-attribution.v1.json` entry (`original-generated`) is written when the art becomes a runtime atlas, before first runtime use.
+
+## v1.1 value order (V11-11, V11-12)
+
+Hero brightest, then enemies and hazards, then platforms, then backdrop. The hero sheet is lifted by `scripts/sprites/grade_v11.py`; backdrops are graded down by the same script. Omega Core is cut at 88 px in 128 px frames by `scripts/sprites/cut_omega_v11.py` (sources and job ids: `hf_v2` prompts); its portrait shell is recoloured to match by `scripts/sprites/recolor_omega_portrait_v11.py`. Wind, water and lifts are drawn as streaks by `src/mechanics/flowStreaks.ts`, not from the atlas.
