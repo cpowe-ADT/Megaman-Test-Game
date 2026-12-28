@@ -316,8 +316,14 @@ export async function runOmegaActsScenario(name, { outputDir, storyUrl, readStat
         await advanceFrames(page, 20)
         assert.equal((await readState(page)).dialogue?.active ?? false, false, 'skipping ends the beat')
         assert.equal(await probe(), false, 'the frames just after the beat are covered too')
-        await advanceFrames(page, 90)
-        evidence.finaleBeatShieldEnds = await probe()
+        // The Core may land its own hit first, and the i-frames after it refuse the probe: either one shows the shield is gone.
+        const hpNow = async () => Number((await readState(page)).playerState?.hp ?? 0)
+        const hpAtEnd = await hpNow()
+        evidence.finaleBeatShieldEnds = false
+        for (let step = 0; step < 40 && !evidence.finaleBeatShieldEnds; step += 1) {
+          await advanceFrames(page, 5)
+          evidence.finaleBeatShieldEnds = (await probe()) || (await hpNow()) < hpAtEnd
+        }
         assert.equal(evidence.finaleBeatShieldEnds, true, 'the shield is a short tail, not a permanent state')
         await shield()
       }

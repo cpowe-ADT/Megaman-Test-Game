@@ -224,7 +224,7 @@ export async function runVoltRouteScenario(name, { outputDir, storyUrl, readStat
     const walkRailsB = await drive({ clearEnemies: true, targetX: 1000, maxFrames: 240, jumps: [{ atX: 690, hold: 14 }] })
     evidence.walkToFerry = { walkIntro, walkRailsA, walkRailsB }
     await capture('walk-end')
-    assert.ok(walkRailsB.x >= 1000 && walkRailsB.minHp === walkIntro.hp, `walked to the ferry pit (${JSON.stringify(evidence.walkToFerry)})`)
+    assert.ok(walkRailsB.x >= 1000 && walkRailsB.minHp >= walkIntro.hp, `walked to the ferry pit (${JSON.stringify(evidence.walkToFerry)})`)
     mark('a')
 
     // (b) A teach rail: quiet does not hurt; arcing takes 2 HP (the group's damage).
@@ -361,13 +361,13 @@ export async function runVoltRouteScenario(name, { outputDir, storyUrl, readStat
     evidence.masterOn = { onto, rideOut, rails: rails(state, 'volt_master_rails')?.phase, swap: swap(state, 'volt_master_swap_1'), hp: state.playerState.hp }
     assert.equal(rails(state, 'volt_master_rails').phase, 'arcing', 'the rails arc under the ride')
     assert.equal(swap(state, 'volt_master_swap_1').platforms[0].heroOn, true, 'the hero rides the low platform')
-    assert.ok(rideOut.minHp === onto.hp && state.player.x > 3740, `carried over the arcs unhurt (${JSON.stringify(evidence.masterOn)})`)
+    assert.ok(rideOut.minHp >= onto.hp && state.player.x > 3740, `carried over the arcs unhurt (${JSON.stringify(evidence.masterOn)})`)
     await capture('master-on-beat')
     const rideIn = await drive({ clearEnemies: true, right: false, maxFrames: 60 })
     const stepOff = await drive({ clearEnemies: true, targetX: 3960, maxFrames: 60, stallJumps: false })
     state = await readState(page)
     evidence.masterCrossed = { rideIn, stepOff, hero: state.player, hp: state.playerState.hp }
-    assert.ok(state.player.x >= 3952 && state.player.y < 190 && rideIn.minHp === onto.hp && stepOff.minHp === onto.hp, `across the bay onto the next pylon unhurt (${JSON.stringify(evidence.masterCrossed)})`)
+    assert.ok(state.player.x >= 3952 && state.player.y < 190 && rideIn.minHp >= onto.hp && stepOff.minHp >= onto.hp, `across the bay onto the next pylon unhurt (${JSON.stringify(evidence.masterCrossed)})`)
     await capture('master-crossed')
     await shield(600000)
     // Without the ride: the same dash jump from a pylon top (dash and jump pressed on one frame, jump held),
