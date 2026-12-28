@@ -8,8 +8,10 @@
  */
 import { EnemyCatalog } from '../../src/enemy/EnemyCatalog.ts'
 import { resolveEnemyBehaviorProfile } from '../../src/enemy/EnemyBehaviorProfiles.ts'
-import { resolveChaseRange, resolvePatrolRange } from '../../src/enemy/enemyMotion.ts'
+import { chaseCoastPx, PATROL_SPEED_SHARE, resolveChaseRange, resolvePatrolRange } from '../../src/enemy/enemyMotion.ts'
+import { walkableSpan } from '../../src/enemy/floorProbe.ts'
 import { beamLaneCovers, resolveBeamLane } from '../../src/enemy/enemyBeam.ts'
+import { conveyorSpeed } from '../../src/mechanics/conveyor.ts'
 import { mainGroundPlatforms } from '../../src/stage/stageGeometry.ts'
 import { collectStandableSurfaces } from './stageChecks.mjs'
 
@@ -17,29 +19,37 @@ import { collectStandableSurfaces } from './stageChecks.mjs'
 const HERO_OVER_FLOOR = 22
 const SHOOTER_ATTACKS = new Set(['projectile', 'burst', 'lobbed', 'beam'])
 
-const surfacesOf = (stage) => collectStandableSurfaces(stage.id, stage.arena, stage.arena.bossRoom.x)
+/** Platforms with the height `StageBuilder` gives one that names none. */
+const platformsOf = (stage) => stage.arena.midPlatforms.map((platform) => ({ ...platform, height: platform.height ?? 8 }))
+const surfacesOf = (stage) => collectStandableSurfaces(stage.id, { ...stage.arena, midPlatforms: platformsOf(stage) }, stage.arena.bossRoom.x)
 
 function solidRects(stage) {
-  return stage.arena.midPlatforms
-    .filter((platform) => platform.type !== 'oneWay' && platform.type !== 'passThrough')
-    .map(({ x, y, width, height = 16 }) => ({ left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 }))
+  return platformsOf(stage).filter((platform) => platform.type !== 'oneWay' && platform.type !== 'passThrough').map(rectOf)
 }
 
 const rectOf = ({ x, y, width, height = 16 }) => ({ left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 })
 
-/** `range` cut to the unbroken solid floor under `x`, as the ledge and wall stop does (`EnemyMotor.atLedge`). */
-function onItsFloor(floors, range, x, floorTop, halfWidth) {
-  const level = floors.filter((rect) => Math.abs(rect.top - floorTop) <= 2).sort((a, b) => a.left - b.left)
-  const start = level.find((rect) => x >= rect.left && x <= rect.right)
-  if (!start) return { minX: x, maxX: x }
-  let { left, right } = start
-  for (const rect of level) if (rect.left <= right + 1 && rect.right > right) right = rect.right
-  for (const rect of [...level].reverse()) if (rect.right >= left - 1 && rect.left < left) left = rect.left
-  for (const wall of floors.filter((rect) => rect.top < floorTop - 2 && rect.bottom > floorTop - 16)) {
-    if (wall.left >= x) right = Math.min(right, wall.left)
-    if (wall.right <= x) left = Math.max(left, wall.right)
+/**
+ * Where a chase can take it: `range` and the few px it still rolls once the limit stops it, cut to the
+ * unbroken floor under `x`, as the ledge and wall stop does (`EnemyMotor.atLedge`). A belt it can step on
+ * takes it on to the belt's end; a walker keeps off one faster than its walk (`EnemyMotor.atOutrunningBelt`).
+ */
+function onItsFloor(floors, belts, walkSpeed, range, coast, x, floorTop, halfWidth) {
+  const span = walkableSpan(floors, x, floorTop, 16)
+  if (!span) return { minX: x, maxX: x }
+  let minX = range.minX - coast
+  let maxX = range.maxX + coast
+  const onLevel = belts.filter((belt) => Math.abs(belt.top - floorTop) <= 2)
+  for (const belt of onLevel) {
+    if (belt.speed >= walkSpeed && x < belt.left) maxX = Math.min(maxX, belt.left - halfWidth)
+    if (-belt.speed >= walkSpeed && x > belt.right) minX = Math.max(minX, belt.right + halfWidth)
   }
-  return { minX: Math.min(x, Math.max(range.minX, left + halfWidth)), maxX: Math.max(x, Math.min(range.maxX, right - halfWidth)) }
+  for (const belt of onLevel) if (belt.speed > 0 && maxX + halfWidth > belt.left && minX - halfWidth < belt.right) maxX = Math.max(maxX, belt.right + halfWidth + 1)
+  for (const belt of onLevel) if (belt.speed < 0 && maxX + halfWidth > belt.left && minX - halfWidth < belt.right) minX = Math.min(minX, belt.left - halfWidth - 1)
+  return {
+    minX: Math.min(x, Math.max(minX, span.minX + halfWidth)),
+    maxX: Math.max(x, Math.min(maxX, span.maxX - halfWidth))
+  }
 }
 
 /** The stage's open-route placements with their profile, patrol and resting height. */
@@ -47,7 +57,13 @@ export function routeThreats(stage) {
   const locked = new Set((stage.arena.roomLocks ?? []).flatMap((lock) => lock.defeatMarkers ?? []))
   const surfaces = surfacesOf(stage)
   const solids = solidRects(stage)
-  const floors = [...mainGroundPlatforms(stage.id, stage.arena.bossRoom.x, 252, stage.arena.floorGaps ?? []).map(rectOf), ...solids]
+  const ledges = platformsOf(stage).filter((platform) => (platform.type ?? 'oneWay') === 'oneWay' && !platform.motion)
+  const floors = [
+    ...mainGroundPlatforms(stage.id, stage.arena.bossRoom.x, 252, stage.arena.floorGaps ?? []).map(rectOf),
+    ...solids,
+    ...ledges.map((ledge) => ({ ...rectOf(ledge), oneWay: true }))
+  ]
+  const belts = (stage.arena.conveyors ?? []).map((belt) => ({ ...rectOf({ ...belt, height: belt.height ?? 12 }), speed: conveyorSpeed(belt) }))
   return stage.enemyMarkers
     .filter((marker) => !locked.has(marker.id))
     .map((marker) => {
@@ -69,7 +85,7 @@ export function routeThreats(stage) {
         shooter: SHOOTER_ATTACKS.has(definition.attack.type),
         profile: resolveEnemyBehaviorProfile(definition),
         range,
-        reach: settles && Number.isFinite(floorTop) ? onItsFloor(floors, chase, marker.x, floorTop, definition.collider.width / 2) : range
+        reach: settles && Number.isFinite(floorTop) ? onItsFloor(floors, belts, definition.movementType === 'hopper' ? Infinity : definition.stats.speed * PATROL_SPEED_SHARE, chase, chaseCoastPx(definition), marker.x, floorTop, definition.collider.width / 2) : range
       }
     })
 }

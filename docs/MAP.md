@@ -164,18 +164,18 @@ navigation.ts 112
 ### src/enemy
 CustodianWalkerBrain.ts 304
 DrillSerpentBrain.ts 202
-EnemyAI.ts 330
+EnemyAI.ts 382
 EnemyAnimationManifest.ts 151
 EnemyAnimator.ts 170
 EnemyBeamView.ts 36
 EnemyBehaviorProfiles.ts 276
 EnemyCatalog.ts 470
-EnemyCombat.ts 284
+EnemyCombat.ts 285
 EnemyDebugOverlay.ts 73
 EnemyDefinitionAdapters.ts 49
 EnemyEntity.ts 224
 EnemyLevelData.ts 43
-EnemyMotor.ts 191
+EnemyMotor.ts 244
 EnemyProjectiles.ts 53
 EnemySpawner.ts 385
 RelayTurretNestBrain.ts 315
@@ -190,9 +190,9 @@ enemyBeam.ts 41
 enemyBrains.ts 22
 enemyClock.ts 61: The enemies' own clock...
 enemyDamage.ts 16
-enemyMotion.ts 155
+enemyMotion.ts 188
 featureFlags.ts 51
-floorProbe.ts 52: Floor and wall probes over the...
+floorProbe.ts 99: Floor and wall probes over the...
 groundShockwave.ts 120
 iceSlide.ts 18: The Glacier custodian walker's...
 index.ts 16
@@ -203,7 +203,7 @@ mortarShell.ts 99
 relayTurretNest.ts 217
 sentryTwins.ts 250: The sentry twins...
 shieldArc.ts 29: A shield arc...
-types.ts 219: Enemy types: the config shapes...
+types.ts 224: Enemy types: the config shapes...
 ### src/entities
 index.ts 6
 ### src/input
@@ -346,7 +346,7 @@ BossTelegraphs.ts 162
 CameraDirector.ts 245
 DeathSequence.ts 360
 DevUx.ts 435
-EnemyRuntime.ts 106
+EnemyRuntime.ts 110
 GameDebugHooks.ts 398
 HitWires.ts 318
 JumpController.ts 30
@@ -494,7 +494,7 @@ theory.mjs 108: Pitch and phrase helpers for...
 voices.mjs 361: The instruments (V11-13)
 ### scripts/content
 audit-levels.mjs 70: Content audit...
-enemyThreat.mjs 152: Which enemies can fire at a...
+enemyThreat.mjs 168: Which enemies can fire at a...
 heatmap.mjs 99: Part 13c (EVAL-P6-012)...
 lint-levels.mjs 42: Content lint...
 stageChecks.mjs 253: Pure content-lint rules over...
@@ -549,13 +549,13 @@ build-script.mjs 105: Generates docs/story/script.m...
 Data only: scripts/smoke/ (1 json), scripts/smoke/inputs/ (12 json), scripts/sprites/ (11 json), scripts/sprites/derive_specs/ (3 json).
 
 ## tests/
-176 `tests/*.test.ts` files; names drop `.test.ts` and the area prefix. Run one: `node --import ./tools/register-ts-loader.mjs --test tests/<name>.test.ts`. Also here: agent-budget.json, fixtures/, helpers/, perf-baseline.json, perf-budget.json.
+177 `tests/*.test.ts` files; names drop `.test.ts` and the area prefix. Run one: `node --import ./tools/register-ts-loader.mjs --test tests/<name>.test.ts`. Also here: agent-budget.json, fixtures/, helpers/, perf-baseline.json, perf-budget.json.
 audio (3): cue-map, fixes, sfx-keys
 boss (15): bodies, body-alignment, break, bullet-spawn, combat-profiles, hazard-spawners, hit-feel, intro-logic, phase-kits, projectile-controller, room-layout, roster, runtime-config, scene-event-bindings, telegraphs
 camera (2): director, follow
 campaign (2): flow, session
 dialogue (4): content, playback, portraits, typewriter
-enemy (12): animation-manifest, attack-hitbox, beam, behavior-profiles, charge-attack, chase, ice-slide, ledge-probe, motion, placement, shield-arc, spawner-respawn
+enemy (13): animation-manifest, attack-hitbox, beam, beats, behavior-profiles, charge-attack, chase, ice-slide, ledge-probe, motion, placement, shield-arc, spawner-respawn
 hit (5): contract, feel, resolver, wires-boss-damage, hitFeel
 input (3): actions, automation-held, blur
 mechanics (14): breakable-wall, conveyor, crumble-group, current-zone, ice-floor, icicle, lab, lab-12b, rising-liquid, rockfall, timed-rail-group, vent, visuals, wind-zone

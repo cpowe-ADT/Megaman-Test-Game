@@ -1,4 +1,5 @@
 /** Enemy types: the config shapes for movement, stats, AI, attacks and death that enemy definitions and the runtime share. */
+import type { ConveyorDefinition } from '../mechanics/conveyor'
 import Phaser from 'phaser'
 import type { ProjectileSystem } from '../projectiles'
 import type { PlayerDamageRequest, PlayerDamageResult } from '../player/types'
@@ -154,6 +155,10 @@ export interface EnemyRuntimeContext {
   projectileGroup: Phaser.Physics.Arcade.Group
   projectileSystem: ProjectileSystem
   worldPlatforms?: Phaser.Physics.Arcade.StaticGroup
+  /** One-way ledges: floor for whoever stands on one, never a wall. */
+  oneWayPlatforms?: Phaser.Physics.Arcade.StaticGroup
+  /** The stage's conveyors: a walker keeps off one it could not walk back over. */
+  belts?: readonly ConveyorDefinition[]
   applyDamageToPlayer: (request: PlayerDamageRequest) => PlayerDamageResult
   onEnemyDefeated: (sprite: Phaser.Physics.Arcade.Sprite) => void
   playAnimationSafe: (

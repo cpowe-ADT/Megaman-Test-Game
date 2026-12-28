@@ -254,7 +254,7 @@ export const OMEGA_ENEMIES: EnemyLevelMarker[] = [
   enemy('omega_gust_eye', 'enemy_laser_eye', 2150, laneOver(FLOOR)),
   enemy('omega_climb_drone', 'enemy_drone', 2512, -40),
   enemy('omega_climb_mine', 'enemy_mine_bot', 2616, standingOn(-68)),
-  enemy('omega_shaft_drone', 'enemy_drone', 2976, -100, [2936, 3026]),
+  enemy('omega_shaft_drone', 'enemy_drone', 2984, -100, [2944, 3034]),
   enemy('omega_shaft_mine', 'enemy_mine_bot', 2832, standingOn(20)),
   enemy('omega_shaft_tender', 'enemy_shock_hopper', 3080, standingOn(FLOOR)),
   enemy('omega_master_scraper', 'enemy_armored_bot', 3156, standingOn(FLOOR), [3140, 3170]),

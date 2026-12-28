@@ -5,7 +5,7 @@ import { EnemyCatalog } from '../src/enemy/EnemyCatalog.ts'
 import { resolveEnemyBehaviorProfile } from '../src/enemy/EnemyBehaviorProfiles.ts'
 import { AttackTimer } from '../src/enemy/attackTimer.ts'
 import { EnemyClock } from '../src/enemy/enemyClock.ts'
-import { easeShare, nextPatrolDirection, planHopVelocityX, resolvePatrolRange, type HopPlan } from '../src/enemy/enemyMotion.ts'
+import { easeShare, nextPatrolDirection, planHopVelocityX, resolvePatrolRange, HOP_CHASE_DROP, type HopPlan } from '../src/enemy/enemyMotion.ts'
 
 const lerp = (from: number, to: number, share: number) => from + (to - from) * share
 
@@ -43,6 +43,7 @@ const hop = (overrides: Partial<HopPlan>): HopPlan => ({
   speed: hopper.stats.speed,
   airMs: AIR_MS,
   rise: 250 ** 2 / (2 * 1600),
+  maxDrop: HOP_CHASE_DROP,
   range: { minX: 0, maxX: 1000 },
   ...overrides
 })
