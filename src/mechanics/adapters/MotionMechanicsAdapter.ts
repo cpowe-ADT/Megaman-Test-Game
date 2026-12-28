@@ -26,12 +26,13 @@ import { mechanicsFrameName, mechanicsV2ArtReady, playMechanicSfx, setMechanicsV
 import { windPhaseSfx } from '../../audio/mechanicsSfx'
 import { WaterLevelGateAdapter } from './WaterLevelGateAdapter'
 import { LaneSwapAdapter } from './LaneSwapAdapter'
+import { CarryLiftAdapter, carryLiftDefinitions } from './CarryLiftAdapter'
 
 export type MotionMechanicsDeps = {
   scene: Phaser.Scene
   player: () => Phaser.Physics.Arcade.Sprite | undefined
   runtime: () => { setEnvironment?(environment: Partial<PlayerEnvironment> | null): void } | undefined
-  platforms: () => { findPlatformVisual(id: string): Phaser.GameObjects.GameObject | undefined } | undefined
+  platforms: () => { findPlatformVisual(id: string): Phaser.GameObjects.GameObject | undefined; getSolidGroup?(): Phaser.Physics.Arcade.StaticGroup | undefined } | undefined
   /** Forwarded to `WaterLevelGateAdapter`'s `flagged` (the Water District pilot, prompt 07 7.6 item 14). */
   waterFlagged?: () => boolean
 }
@@ -82,10 +83,12 @@ export class MotionMechanicsAdapter {
   private readonly water: WaterLevelGateAdapter
   /** 12d lane-swapping carry platforms (`laneSwap.ts`): moved on the clock, ridden as belts. */
   private readonly swaps: LaneSwapAdapter
+  /** V11-15 vertical carry lifts (`carryLift.ts`): moved on the clock, the hero standing on one is carried. */
+  private readonly lifts: CarryLiftAdapter
 
   constructor(
     private readonly deps: MotionMechanicsDeps,
-    arena: Pick<StageArenaDefinition, 'conveyors' | 'iceFloors' | 'currentZones' | 'windZones' | 'waterLevelGates' | 'laneSwaps'>
+    arena: Pick<StageArenaDefinition, 'conveyors' | 'iceFloors' | 'currentZones' | 'windZones' | 'waterLevelGates' | 'laneSwaps' | 'midPlatforms'>
   ) {
     this.art = mechanicsV2ArtReady(deps.scene)
     this.zoneDepth = (deps.player()?.depth ?? 0) - ZONE_DEPTH_UNDER_HERO
@@ -108,11 +111,12 @@ export class MotionMechanicsAdapter {
     for (const def of arena.windZones ?? []) this.winds.push(this.createWind(resolveWindZone(def)))
     this.water = new WaterLevelGateAdapter({ scene: deps.scene, player: deps.player, art: this.art, depth: this.zoneDepth, flagged: deps.waterFlagged }, arena.waterLevelGates ?? [])
     this.swaps = new LaneSwapAdapter({ platforms: deps.platforms }, arena.laneSwaps ?? [])
+    this.lifts = new CarryLiftAdapter({ player: deps.player, platforms: deps.platforms }, carryLiftDefinitions(arena.midPlatforms))
   }
 
   /** Any movement mechanic on this stage (a stage without one never touches the hero's environment). */
   get active(): boolean {
-    return this.belts.length + this.ice.length + this.currents.length + this.winds.length + this.water.count + this.swaps.count > 0
+    return this.belts.length + this.ice.length + this.currents.length + this.winds.length + this.water.count + this.swaps.count + this.lifts.count > 0
   }
 
   /** The belts' and ice floors' own drawing is hidden; the art stands on the body's top edge. */
@@ -182,6 +186,7 @@ export class MotionMechanicsAdapter {
     }
     this.water.update(clockMs)
     this.swaps.update(clockMs)
+    this.lifts.update(clockMs, frame === null)
     this.draw(clockMs)
     if (!frame || !this.active) return
     this.carryBodies(frame.stepMs)
@@ -324,7 +329,8 @@ export class MotionMechanicsAdapter {
       })),
       heroEnvironment: { ...this.environment, beltId: this.beltId, iceId: this.iceId, zoneIds: [...this.zoneIds] },
       ...this.water.getDebugState(),
-      ...this.swaps.getDebugState(this.beltId)
+      ...this.swaps.getDebugState(this.beltId),
+      ...this.lifts.getDebugState()
     }
   }
 

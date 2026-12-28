@@ -49,17 +49,19 @@ export function buildStageSurfaces(stageId: string): SurfaceRect[] {
     ...mainGroundPlatforms(stage.id, width, GAME_HEIGHT, arena.floorGaps),
     ...arena.midPlatforms.map((p) => ({ ...p, height: p.height ?? 8, type: p.type ?? 'oneWay' })),
     ...stageMechanicPlatforms(arena)
-  ] as Array<{ id: string; x: number; y: number; width: number; height?: number; type?: string; motion?: { toX: number } }>
+  ] as Array<{ id: string; x: number; y: number; width: number; height?: number; type?: string; motion?: { toX?: number; toY?: number } }>
   return defs.map((p) => {
     const h = p.height ?? 8
     const x0 = Math.min(p.x, p.motion?.toX ?? p.x)
     const x1 = Math.max(p.x, p.motion?.toX ?? p.x)
+    const y0 = Math.min(p.y, p.motion?.toY ?? p.y)
+    const y1 = Math.max(p.y, p.motion?.toY ?? p.y)
     return {
       id: p.id,
       left: x0 - p.width / 2,
       right: x1 + p.width / 2,
-      top: p.y - h / 2,
-      bottom: p.y + h / 2,
+      top: y0 - h / 2,
+      bottom: y1 + h / 2,
       type: p.type ?? 'oneWay',
       moving: Boolean(p.motion)
     }

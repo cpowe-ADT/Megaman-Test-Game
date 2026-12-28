@@ -44,7 +44,12 @@ export type StagePlatformDefinition = {
   type?: 'solid' | 'oneWay' | 'passThrough' | 'wall'
   color?: number
   motion?: {
-    toX: number
+    /** Horizontal travel (tween). With `toY` the platform is a carry lift driven on the stage clock (`mechanics/carryLift.ts`). */
+    toX?: number
+    /** Vertical travel, centre y. A hero standing on the platform rides it; see `dwellMs`. */
+    toY?: number
+    /** Lift pause at each end, ms (default 400). */
+    dwellMs?: number
     duration: number
     yoyo?: boolean
     repeat?: number
