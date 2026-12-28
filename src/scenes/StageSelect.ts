@@ -3,6 +3,7 @@ import { pixelFont, RANK_COLORS } from '../ui/menu/menuTheme'
 import { stageSecretLocationIds } from '../ui/beats/stageResults'
 import { showSaveNotice } from '../ui/menu/saveNotice'
 import { openNewCampaign } from './NewCampaignScene'
+import { fadeToScene, isLeaving } from './sceneFades'
 import { installProgressionDebugHooks } from './game/ProgressionDebugHooks'
 import { countClearedRobotMasters } from '../content/campaign'
 import Phaser from 'phaser'
@@ -497,6 +498,7 @@ export class StageSelect extends Phaser.Scene {
     actions.onPressed('finalRoute', () => { if (!this.openPendingTalk()) this.launchFinalRoute() })
     actions.onPressed('confirm', () => this.handleKeyboardConfirm())
     actions.onPressed('cancel', () => {
+      if (isLeaving(this)) return
       if (this.dialogueOverlay?.isActive()) {
         this.dialogueOverlay.skip()
         return
@@ -525,7 +527,7 @@ export class StageSelect extends Phaser.Scene {
         this.toastHandle = showToast(this, 'No valid saved game found.', 1200)
         return
       }
-      this.scene.start('Game', {
+      fadeToScene(this, 'Game', {
         bossId: run.bossId,
         stageId: run.stageId,
         loadFromSave: true
@@ -834,6 +836,7 @@ export class StageSelect extends Phaser.Scene {
   }
 
   private handleKeyboardConfirm(): void {
+    if (isLeaving(this)) return
     if (this.closeDebrief()) return
     // During the flip a press brings the talk forward; it never deploys past a debrief that would not play again.
     if (this.confirmArmed && this.openPendingTalk()) return
@@ -844,6 +847,7 @@ export class StageSelect extends Phaser.Scene {
   }
 
   private launchCampaignStage(stageId: string): void {
+    if (isLeaving(this)) return
     const stage = getCampaignStage(stageId)
     if (!isStageAccessible(this.saveData, stage.id)) {
       this.toastHandle?.destroy(true)
@@ -878,14 +882,15 @@ export class StageSelect extends Phaser.Scene {
   }
 
   private startSceneTransition(scene: string, data: Record<string, unknown>): void {
+    if (isLeaving(this)) return
     this.requestedTransition = { scene, data }
     this.transitionRequestedAt = performance.now()
     if (scene === 'Game') this.district?.keep(typeof data.stageId === 'string' ? data.stageId : null)
     if (scene === 'Game' && this.shouldShowBossIntro(data)) {
-      this.scene.start('BossIntro', data)
+      fadeToScene(this, 'BossIntro', data)
       return
     }
-    this.scene.start(scene, data)
+    fadeToScene(this, scene, data)
   }
 
   /**

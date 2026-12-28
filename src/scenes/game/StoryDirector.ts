@@ -156,7 +156,7 @@ export class StoryDirector {
   /** Checkpoint reached: the toast always shows; the radio pair fires once at the mid checkpoint. */
   onCheckpoint(index: number, checkpoint: { id: string; radioSequenceId?: string }): void {
     const lane = this.deps.lane()
-    lane?.enqueue({ kind: 'toast', text: `Checkpoint ${index + 1}`, durationMs: CHECKPOINT_TOAST_MS })
+    lane?.enqueue({ kind: 'toast', text: 'CHECKPOINT', durationMs: CHECKPOINT_TOAST_MS })
     const radioId = checkpoint.radioSequenceId ?? resolveCheckpointRadioId(this.deps.stageId, index, getCampaignStage(this.deps.stageId).arena.checkpoints)
     if (!radioId || !lane) return
     const policy = currentStoryPolicy()

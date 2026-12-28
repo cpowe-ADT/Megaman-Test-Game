@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { PIXEL_FONT, pixelFontSize } from '../ui/pixelFont'
 import { GAME_WIDTH } from '../config/renderPolicy'
 import InputActions from '../input/InputActions'
+import { fadeOutThen } from '../scenes/sceneFades'
 
 type ReturnToStageSelectOptions = {
   reason?: string
@@ -88,6 +89,10 @@ export function showToast(scene: Phaser.Scene, message: string, durationMs = 180
 }
 
 export function returnToStageSelect(scene: Phaser.Scene, options: ReturnToStageSelectOptions = {}): void {
+  fadeOutThen(scene, () => startStageSelect(scene, options))
+}
+
+function startStageSelect(scene: Phaser.Scene, options: ReturnToStageSelectOptions): void {
   const { reason = 'manual', toastMessage, focusBossId = null, requireConfirmRelease = false } = options
 
   if (toastMessage) {

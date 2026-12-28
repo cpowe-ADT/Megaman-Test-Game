@@ -1278,7 +1278,7 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
       },
       {
         name: 'Core Ram',
-        hitbox: { width: 48, height: 40, offsetX: 8 },
+        hitbox: { width: 60, height: 52, offsetX: 10, offsetY: 6 },
         state: 'dash',
         description: 'Seals its armor and rams through the player lane while shedding static orbs.',
         telegraph: { telegraphMs: 280, warningFx: 'glow', anchor: 'self' },
@@ -1288,7 +1288,7 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
       },
       {
         name: 'Override Cascade',
-        hitbox: { width: 44, height: 40, damage: 2 },
+        hitbox: { width: 60, height: 54, offsetY: 4, damage: 2 },
         shortName: 'CASCADE',
         state: 'summon',
         description: 'Combines falling command shards with persistent denial zones.',
@@ -1346,9 +1346,10 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         spawns: ['arc_shards', 'static_orb', 'icicle_fall']
       }
     },
-    bodies: { hurtbox: { width: 48, height: 54 }, hitbox: { width: 34, height: 42 } },
+    // V11-12: the art is 88 px tall in 128 px frames. The hurtbox takes the shells; only the sphere hurts to touch.
+    bodies: { hurtbox: { width: 66, height: 80, offsetY: 4 }, hitbox: { width: 44, height: 50, offsetY: 14 } },
     spritePlan: {
-      frame: PX(64, 64),
+      frame: PX(72, 88),
       origin: { x: 0.5, y: 0.78 },
       animations: [
         {

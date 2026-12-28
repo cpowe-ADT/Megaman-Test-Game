@@ -17,6 +17,7 @@ import {
 import { addMenuBackdrop, addMenuPanel, MENU_COLORS, styleMenuHeading, PIXEL_FONT, pixelFontSize, pixelScaleFor } from '../ui/menu/menuTheme'
 import { menuRowAt } from '../ui/menu/menuTap'
 import { openNewCampaign } from './NewCampaignScene'
+import { isLeaving } from './sceneFades'
 import { resumeActiveSlot } from './Title'
 
 type Mode = 'slots' | 'used' | 'name'
@@ -64,6 +65,7 @@ export class ProfileScene extends Phaser.Scene {
     actions.onPressed('confirm', () => { if (!this.keyboardOwned()) this.confirm() })
     actions.onPressed('cancel', () => { if (!this.keyboardOwned()) this.back() })
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (isLeaving(this)) return
       AudioService.unlock()
       this.targets[menuRowAt(this.targets, pointer.worldX, pointer.worldY)]?.run()
     })
@@ -90,6 +92,8 @@ export class ProfileScene extends Phaser.Scene {
   }
 
   private keyboardOwned(): boolean {
+    // LOAD is on its way out: nothing pressed now counts.
+    if (isLeaving(this)) return true
     return this.mode === 'name' && performance.now() - this.keyboardAt < KEYBOARD_GUARD_MS
   }
 
@@ -102,7 +106,7 @@ export class ProfileScene extends Phaser.Scene {
   }
 
   private onKey(event: KeyboardEvent): void {
-    if (!this.scene.isActive()) return
+    if (!this.scene.isActive() || isLeaving(this)) return
     if (this.mode === 'name') {
       if (event.key === 'Escape') { this.keyboardAt = performance.now(); this.back(); return }
       const result = nameEntryKey(this.entry, event.key)

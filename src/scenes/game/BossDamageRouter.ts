@@ -3,7 +3,6 @@ import AudioService from '../../audio'
 import type { BossController } from '../../bosses/BossController'
 import { BOSS_ROSTER } from '../../bosses/roster'
 import { bossPhaseIndex, ELEMENT_DAMAGE_TYPE, resolveBossElementHit, type BossBlueprint, type BossElementHit, type BossId } from '../../bosses/types'
-import { getCampaignStage } from '../../content/campaign'
 import { getWeaponConfig } from '../../content/weapons'
 import {
   getBossWeaknessProfile,
@@ -14,7 +13,8 @@ import {
 } from '../../progression'
 import { resolveUpgradeModifiers } from '../../progression/upgrades'
 import type { Save } from '../../systems/Save'
-import { formatDistrictLabel, type HUD } from '../../ui/HUD'
+import type { HUD } from '../../ui/HUD'
+import type { HudStatusLabel } from '../../ui/HudStatusLabel'
 import type { CameraDirector } from './CameraDirector'
 import { blinkBossHit, type BlinkTarget, type BlinkTweens } from '../../boss/hitFlash'
 import {
@@ -52,7 +52,7 @@ export interface BossDamageRouterHost {
   bossArt?: Phaser.GameObjects.Sprite
   bossHp?: { current: number; max: number }
   hud?: Pick<HUD, 'updateBossHp'>
-  phaseLabel?: Phaser.GameObjects.Text
+  phaseLabel?: Pick<HudStatusLabel, 'setText'>
   bossDeathHandled: boolean
   victoryTriggered: boolean
   bossEncounterActive: boolean
@@ -209,7 +209,7 @@ export class BossDamageRouter {
       if (host.bossEncounterActive && host.currentPhaseName) {
         host.updatePhaseHud()
       } else {
-        host.phaseLabel?.setText(formatDistrictLabel(getCampaignStage(host.activeStageId).district))
+        host.phaseLabel?.setText('')
       }
     })
   }

@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { chromium } from 'playwright'
 import { provenance } from './lib/provenance.mjs'
+import { assertPortFree, serverExit } from './lib/portGuard.mjs'
 
 const host = '127.0.0.1'
 const port = Number(process.env.SWEEP_PORT ?? 4173)
@@ -656,36 +657,32 @@ async function captureMission(browser, slot, summary) {
 }
 
 async function main() {
+  await assertPortFree(host, port, 'SWEEP_PORT')
   fs.rmSync(outputRoot, { recursive: true, force: true })
   fs.mkdirSync(outputRoot, { recursive: true })
   linkStableRunDir(outputRoot, sweepStableDir)
   const summary = createVisualSweepSummary()
   writeVisualSweepSummary(summary)
 
-  let vite = null
-  try {
-    await waitForServerReady(url, 1200)
-  } catch {
-    vite = spawn('npm', ['run', 'dev', '--', '--host', host, '--port', String(port), '--strictPort'], {
-      stdio: 'pipe',
-      cwd: process.cwd(),
-      env: {
-        ...process.env,
-        VITE_AUTOMATION: '1',
-        VITE_SMOKE: '1'
-      },
-      shell: false,
-      detached: process.platform !== 'win32'
-    })
-    // A detached group no longer gets the terminal's Ctrl-C, so pass it on instead of orphaning the server.
-    process.once('SIGINT', () => {
-      signalChildGroup(vite, 'SIGTERM')
-      process.exit(130)
-    })
-    vite.stdout.on('data', (chunk) => process.stdout.write(`[vite] ${chunk}`))
-    vite.stderr.on('data', (chunk) => process.stderr.write(`[vite] ${chunk}`))
-    await waitForServerReady(url)
-  }
+  const vite = spawn('npm', ['run', 'dev', '--', '--host', host, '--port', String(port), '--strictPort'], {
+    stdio: 'pipe',
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      VITE_AUTOMATION: '1',
+      VITE_SMOKE: '1'
+    },
+    shell: false,
+    detached: process.platform !== 'win32'
+  })
+  // A detached group no longer gets the terminal's Ctrl-C, so pass it on instead of orphaning the server.
+  process.once('SIGINT', () => {
+    signalChildGroup(vite, 'SIGTERM')
+    process.exit(130)
+  })
+  vite.stdout.on('data', (chunk) => process.stdout.write(`[vite] ${chunk}`))
+  vite.stderr.on('data', (chunk) => process.stderr.write(`[vite] ${chunk}`))
+  await Promise.race([waitForServerReady(url), serverExit(vite, 'vite')])
 
   const browser = await chromium.launch({
     headless: true,

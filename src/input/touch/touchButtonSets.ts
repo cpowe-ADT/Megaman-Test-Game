@@ -1,7 +1,7 @@
 /**
  * The two touch button sets and which one shows (v2, Craig's playtest note). An emulator-style pad:
  * a d-pad cross (arrow glyphs) at the left, a diamond of round face buttons at the right (bottom is
- * the largest, the "A" position), shoulder pills (L/R) under the HUD band, and SELECT/START pills at
+ * the largest, the "A" position), shoulder pills (L/R) between the HUD rails, and SELECT/START pills at
  * bottom-centre. Pure: `TouchOverlay` draws these specs over the canvas as DOM buttons, and
  * `tests/touch-overlay.test.ts` checks them (no overlaps, minimum sizes) at three phone viewports.
  */
@@ -71,10 +71,11 @@ function diamond(height: number) {
   }
 }
 
+/** Clear of the HUD's rails (x 8 to 32 and 428 to 440), under its name rows and above SABER (V11-10). */
 function shoulderButtons(): TouchButtonSpec[] {
   return [
-    btn('shoulderL', 'weaponPrev', 'L', 50, 84, 56, 34, false, 0.3, 1),
-    btn('shoulderR', 'weaponNext', 'R', 420, 84, 48, 34, false, 0.3, 1)
+    btn('shoulderL', 'weaponPrev', 'L', 64, 74, 52, 34, false, 0.3, 1),
+    btn('shoulderR', 'weaponNext', 'R', 398, 74, 44, 34, false, 0.3, 1)
   ]
 }
 

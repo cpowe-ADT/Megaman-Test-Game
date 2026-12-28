@@ -12,6 +12,8 @@ export type StageBackgroundLayerDefinition = {
 
 export type StageBackgroundDefinition = {
   baseColor: string
+  /** Faint rules and diagonals behind the layers; defaults to the first layer's tint. */
+  accentColor?: number
   layers: StageBackgroundLayerDefinition[]
 }
 

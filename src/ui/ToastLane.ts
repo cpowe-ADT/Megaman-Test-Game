@@ -1,7 +1,7 @@
 import type Phaser from 'phaser'
 import { PIXEL_FONT, pixelFontSize } from './pixelFont'
-import { PLAY_OVERLAY_MAX_BOTTOM, toastLaneTop } from './overlayLayout'
-import { GAME_SIZE } from '../config/renderPolicy'
+import { PLAY_OVERLAY_MAX_BOTTOM } from './overlayLayout'
+import { toastBox, toastMotion, toastWrapWidth, type ToastBox } from './toastLayout'
 
 export type ToastLaneItem = {
   /** `hint`: a UI key hint (never dialogue), e.g. the tutorial's `DASH: Z`. */
@@ -22,53 +22,42 @@ export type ToastLaneSnapshot = {
   bounds: ReturnType<ToastLane['getBounds']> | null
 }
 
+const FILL = { toast: 0x0a1626, radio: 0x07142a, hint: 0x2a2208 } as const
+const LINE = { toast: 0x8fb6d8, radio: 0x62b6ff, hint: 0xffc24a } as const
+
 /**
- * One presentation lane under the HUD band (the top of the playfield) for stage toasts and radio lines.
- * Items play one at a time in order, so the boss-gate toast and a radio call can never overlap.
- * Gameplay keeps running; the lane is non-blocking.
+ * One presentation lane at the top of the playfield, between the HUD's rails, for stage toasts and radio lines.
+ * Items play one at a time in order, so the boss-gate toast and a radio call can never overlap; each is boxed to
+ * its own text (`toastLayout.ts`) and slides in and out. Gameplay keeps running; the lane is non-blocking.
  */
 export class ToastLane {
   private readonly queue: ToastLaneItem[] = []
   private current: ToastLaneItem | null = null
   private remainingMs = 0
+  private elapsedMs = 0
+  private box: ToastBox = toastBox({ kind: 'toast', textWidth: 0, textHeight: 0, speakerWidth: 0 })
+  /** Children sit at their resting screen positions; the container only carries the slide and the fade. */
   private readonly container: Phaser.GameObjects.Container
-  private readonly background: Phaser.GameObjects.Rectangle
+  private readonly background: Phaser.GameObjects.Graphics
   private readonly speakerText: Phaser.GameObjects.Text
   private readonly bodyText: Phaser.GameObjects.Text
-  private readonly laneWidth: number
 
-  constructor(private readonly scene: Phaser.Scene) {
-    const { width, height } = GAME_SIZE
-    // Full width: the RETRY readout moved into the HUD band. Lines wrap inside the lane and the lane grows
-    // upward to fit them; one unwrapped line used to run past the panel and under RETRY (29 of 32 radio lines).
-    this.laneWidth = width - 24
-    this.background = scene.add.rectangle(0, 0, this.laneWidth, 22, 0x07142a, 0.94).setStrokeStyle(1, 0x62b6ff, 0.8)
-    this.speakerText = scene.add.text(-this.laneWidth / 2 + 8, 0, '', {
-      fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#7de8ff'
-    }).setOrigin(0, 0)
-    this.bodyText = scene.add.text(-this.laneWidth / 2 + 8, 0, '', {
+  constructor(private readonly scene: Phaser.Scene, private readonly touchShown: () => boolean = () => false) {
+    this.background = scene.add.graphics()
+    this.speakerText = scene.add.text(0, 0, '', { fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#7de8ff' }).setOrigin(0, 0)
+    this.bodyText = scene.add.text(0, 0, '', {
       fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#f4f8ff', lineSpacing: 1,
-      wordWrap: { width: this.laneWidth - 16, useAdvancedWrap: true }
+      wordWrap: { width: toastWrapWidth(false), useAdvancedWrap: true }
     }).setOrigin(0, 0)
-    // Hangs from the HUD band and grows downward (05c playtest fix): at the frame bottom it covered the floor
-    // row, the hero's and the boss's feet included (`overlayLayout.ts`).
-    this.container = scene.add.container(12 + this.laneWidth / 2, toastLaneTop() + 11, [this.background, this.speakerText, this.bodyText])
+    this.container = scene.add.container(0, 0, [this.background, this.speakerText, this.bodyText])
     this.container.setScrollFactor(0).setDepth(3000).setVisible(false)
     scene.events.once('shutdown', () => this.destroy()) // Phaser.Scenes.Events.SHUTDOWN; a type-only import keeps the lane testable without Phaser
   }
 
-  /** Lane rectangle in game pixels, for automation: the text must stay inside it and inside the frame. */
+  /** Lane rectangle at rest in game pixels, for automation: the text must stay inside it and inside the frame. */
   getBounds(): { x: number; y: number; width: number; height: number; textBottom: number; textRight: number } {
-    const height = this.background.height
-    const top = this.container.y - height / 2
-    return {
-      x: this.container.x - this.laneWidth / 2,
-      y: top,
-      width: this.laneWidth,
-      height,
-      textBottom: this.container.y + this.bodyText.y + this.bodyText.height,
-      textRight: this.container.x + this.bodyText.x + this.bodyText.width
-    }
+    const { x, y, width, height, textX, bodyY } = this.box
+    return { x, y, width, height, textBottom: bodyY + this.bodyText.height, textRight: textX + this.bodyText.width }
   }
 
   enqueue(item: ToastLaneItem): void {
@@ -93,7 +82,9 @@ export class ToastLane {
   update(deltaMs: number): void {
     if (!this.current) return
     this.remainingMs -= deltaMs
+    this.elapsedMs += deltaMs
     if (this.remainingMs <= 0) this.next()
+    else this.applyMotion()
   }
 
   isActive(): boolean {
@@ -124,19 +115,37 @@ export class ToastLane {
       return
     }
     this.remainingMs = this.current.durationMs
-    const hasSpeaker = Boolean(this.current.speaker)
-    this.speakerText.setText(hasSpeaker ? String(this.current.speaker).toUpperCase() : '').setVisible(hasSpeaker)
-    this.bodyText.setText(this.current.text)
-    const padding = 4
-    const speakerHeight = hasSpeaker ? 10 : 0
-    const laneHeight = Math.max(22, padding * 2 + speakerHeight + Math.ceil(this.bodyText.height))
-    this.background.setSize(this.laneWidth, laneHeight)
-    this.container.setY(toastLaneTop() + laneHeight / 2)
-    this.speakerText.setY(-laneHeight / 2 + padding)
-    this.bodyText.setY(-laneHeight / 2 + padding + speakerHeight)
-    this.background.setFillStyle(this.current.kind === 'radio' ? 0x07142a : this.current.kind === 'hint' ? 0x2a2208 : 0x101827, 0.94)
+    this.elapsedMs = 0
+    const { kind, speaker, text } = this.current
+    this.speakerText.setText(speaker ? speaker.toUpperCase() : '').setVisible(Boolean(speaker))
+    this.bodyText.setWordWrapWidth(toastWrapWidth(this.touchShown()), true).setText(text)
+    this.box = toastBox({ kind, textWidth: this.bodyText.width, textHeight: this.bodyText.height, speakerWidth: speaker ? this.speakerText.width : 0 })
+    this.speakerText.setPosition(this.box.textX, this.box.speakerY)
+    this.bodyText.setPosition(this.box.textX, this.box.bodyY)
+    this.drawBox(kind)
     this.container.setVisible(true)
+    this.applyMotion()
     // Same floor line as the dialogue panel (game-director review of 5.8): the floor row stays visible.
-    if (toastLaneTop() + laneHeight > PLAY_OVERLAY_MAX_BOTTOM) throw new Error('ToastLane text is too long for the playfield')
+    if (this.box.y + this.box.height > PLAY_OVERLAY_MAX_BOTTOM) throw new Error('ToastLane text is too long for the playfield')
+  }
+
+  private applyMotion(): void {
+    const { alpha, offsetY } = toastMotion(this.elapsedMs, this.remainingMs)
+    this.container.setAlpha(alpha).setY(offsetY)
+  }
+
+  /** A one-pixel outline with its corners cut: two steps for a pill, one for a box. */
+  private drawBox(kind: ToastLaneItem['kind']): void {
+    const { x, y, width, height, pill } = this.box
+    const cut = pill ? 3 : 1
+    const g = this.background.clear().fillStyle(FILL[kind], 0.92)
+    g.fillRect(x + cut, y, width - cut * 2, height).fillRect(x, y + cut, cut, height - cut * 2).fillRect(x + width - cut, y + cut, cut, height - cut * 2)
+    g.fillStyle(LINE[kind], 0.9)
+    g.fillRect(x + cut, y, width - cut * 2, 1).fillRect(x + cut, y + height - 1, width - cut * 2, 1)
+    g.fillRect(x, y + cut, 1, height - cut * 2).fillRect(x + width - 1, y + cut, 1, height - cut * 2)
+    for (let step = 1; step < cut; step += 1) {
+      const inset = cut - step
+      for (const left of [x + step, x + width - 1 - step]) g.fillRect(left, y + inset, 1, 1).fillRect(left, y + height - 1 - inset, 1, 1)
+    }
   }
 }

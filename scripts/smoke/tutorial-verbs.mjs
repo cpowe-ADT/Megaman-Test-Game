@@ -23,8 +23,9 @@ function assertLaneInBounds(state, label) {
   const bounds = state.ticker?.bounds
   assert.ok(bounds, `${label}: lane bounds reported`)
   assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 448, `${label}: lane inside the frame horizontally`)
-  assert.ok(bounds.y >= 58 && bounds.y + bounds.height <= 252, `${label}: lane below the HUD band`)
-  // 05c playtest: the lane hangs from the HUD band; at the frame bottom it covered the hero's feet.
+  // V11-10: the lane sits between the HUD's rails (hudLayout: x 8..32 and 428..440), not under a 58 px band.
+  assert.ok(bounds.y >= 8 && bounds.x >= 32 && bounds.x + bounds.width <= 428, `${label}: lane clear of the HUD rails`)
+  // 05c playtest: the lane hangs from the top; at the frame bottom it covered the hero's feet.
   assert.ok(bounds.y + bounds.height <= 160, `${label}: lane ends at ${bounds.y + bounds.height}, over the floor row`)
 }
 
@@ -250,14 +251,14 @@ export async function runTutorialVerbsScenario(name, { outputDir, storyUrl, read
     assert.ok(scrap.player.x < 2240, `the scrap gate blocks the walk (x ${scrap.player.x})`)
     await replay('pellet')
     assert.equal((await lock(4)).phase, 'locked', 'a pellet does not break the scrap gate')
-    // The scrap gate art (mechanics_v1) and its sign: the key and verb from the bindings, on screen below the HUD band.
+    // The scrap gate art (mechanics_v1) and its sign: the key and verb from the bindings, on screen below the HUD's name rows (V11-10: 38 px, was a 58 px band).
     const signed = await capture('scrap-gate-sign')
     const scrapLock = locksOf(signed)[4]
     assert.equal(scrapLock.gateFrame, 'mechanics_v1/scrap_gate/000', 'an intact scrap gate')
     assert.deepEqual([scrapLock.sign?.visible, scrapLock.sign?.text], [true, 'C  SLASH'], 'the gate sign reads C  SLASH')
     const { x: signX, y: signY, width: signW, height: signH } = scrapLock.sign
-    const inView = signX - signW / 2 >= signed.camera.scrollX && signX + signW / 2 <= signed.camera.scrollX + 448 && signY - signH / 2 >= signed.camera.scrollY + 58 && signY + signH / 2 <= signed.camera.scrollY + 252
-    assert.ok(inView, `sign inside the view below the HUD band (${JSON.stringify(scrapLock.sign)}, camera ${signed.camera.scrollX}, ${signed.camera.scrollY})`)
+    const inView = signX - signW / 2 >= signed.camera.scrollX && signX + signW / 2 <= signed.camera.scrollX + 448 && signY - signH / 2 >= signed.camera.scrollY + 38 && signY + signH / 2 <= signed.camera.scrollY + 252
+    assert.ok(inView, `sign inside the view below the HUD's name rows (${JSON.stringify(scrapLock.sign)}, camera ${signed.camera.scrollX}, ${signed.camera.scrollY})`)
     await replay('saber')
     const cut = await capture('saber')
     assert.deepEqual([locksOf(cut)[4].phase, locksOf(cut)[4].progress], ['open', 3], 'three saber cuts break the scrap gate')
@@ -327,7 +328,7 @@ export async function runTutorialVerbsScenario(name, { outputDir, storyUrl, read
     const stageRadio = enqueued.filter((item) => item.kind === 'radio')
     assert.ok(stageRadio.length >= 1, 'the stage radio queued')
     assert.ok(stageRadio.every((item) => item.heroX >= 1380), `the radio queues at the shaft exit checkpoint, never before (x ${stageRadio.map((item) => Math.round(item.heroX))})`)
-    const dashExit = enqueued.find((item) => item.kind === 'toast' && item.text === 'Checkpoint 2')
+    const dashExit = enqueued.find((item) => item.kind === 'toast' && item.text === 'CHECKPOINT')
     assert.ok(dashExit && dashExit.heroX >= 896 && dashExit.heroX < 1000, 'checkpoint 2 at the dash exit shows its toast and queues no radio')
     fs.writeFileSync(path.join(dir, 'lane-log.json'), JSON.stringify(laneLog, null, 2))
     for (const entry of laneLog.filter((item) => item.kind === 'hint' || /rook/i.test(item.speaker ?? ''))) {

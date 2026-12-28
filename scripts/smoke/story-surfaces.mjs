@@ -109,12 +109,14 @@ export async function runPrologueFlowScenario(name, { outputDir, storyUrl, readS
   } finally { await browser.close() }
 }
 
-// The ticker's wrapped text must stay inside its lane, the lane inside the 448x252 frame and below the HUD band.
+// The ticker's wrapped text must stay inside its lane, the lane inside the 448x252 frame and clear of the HUD rails.
 function assertTickerInBounds(state, label) {
   const bounds = state.ticker?.bounds
   assert.ok(bounds, `${label}: ticker bounds reported`)
   assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 448, `${label}: lane inside the frame horizontally`)
-  assert.ok(bounds.y >= 58 && bounds.y + bounds.height <= 252, `${label}: lane below the HUD band and above the frame bottom`)
+  // V11-10: the lane sits between the HUD's rails (hudLayout: x 8..32 and 428..440), not under a 58 px band.
+  assert.ok(bounds.y >= 8 && bounds.x >= 32 && bounds.x + bounds.width <= 428, `${label}: lane clear of the HUD rails`)
+  assert.ok(bounds.y + bounds.height <= 252, `${label}: lane above the frame bottom`)
   assert.ok(bounds.textRight <= bounds.x + bounds.width - 4, `${label}: text ends inside the lane (right ${bounds.textRight})`)
   assert.ok(bounds.textBottom <= bounds.y + bounds.height, `${label}: text ends inside the lane (bottom ${bounds.textBottom})`)
 }
@@ -140,7 +142,7 @@ export async function runRadioTickerScenario(name, { outputDir, storyUrl, readSt
     const afterCross = JSON.parse(fs.readFileSync(path.join(dir, 'state-after-cross.json'), 'utf8'))
     assert.equal(afterCross.stageRuntime.checkpointIndex, 1)
     assert.equal(afterCross.ticker.kind, 'toast')
-    assert.equal(afterCross.ticker.text, 'Checkpoint 2')
+    assert.equal(afterCross.ticker.text, 'CHECKPOINT')
     assert.ok(afterCross.ticker.queued >= 2, 'radio lines queue behind the checkpoint toast')
     assert.ok(afterCross.save.storyFlags.includes('pyro_maw_radio'))
     const iona = await waitForState(page, (state) => state.ticker?.kind === 'radio' && /iona/i.test(state.ticker.speaker ?? ''), 9000)

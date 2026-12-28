@@ -1,5 +1,6 @@
 import { runInputFocusLossScenario } from './smoke/input-focus-loss.mjs'
 import { provenance } from './lib/provenance.mjs'
+import { assertPortFree, serverExit } from './lib/portGuard.mjs'
 import { runEndingFlowScenario, runPrologueFlowScenario, runRadioTickerScenario, runStoryReplaySkipScenario } from './smoke/story-surfaces.mjs'
 import { runOptionsPersistScenario, runPauseWeaponSelectScenario, runTitleContinueScenario } from './smoke/pause-options.mjs'
 import { runBossGroundingScenario } from './smoke/boss-grounding.mjs'
@@ -3659,6 +3660,7 @@ async function main() {
   if (!fs.existsSync(webGameClient)) {
     throw new Error(`Missing Playwright client script at ${webGameClient}`)
   }
+  await assertPortFree(host, port, 'SMOKE_PORT')
 
   fs.rmSync(outputDir, { recursive: true, force: true })
   fs.mkdirSync(outputDir, { recursive: true })
@@ -3704,7 +3706,7 @@ async function main() {
   vite.stderr.on('data', relayErr)
 
   try {
-    await Promise.race([waitForServerReady(serverUrl), readyFromOutput])
+    await Promise.race([waitForServerReady(serverUrl), readyFromOutput, serverExit(vite, smokeServer.label)])
 
     await executeSmokeScenario(summary, '1-click-select', async () => {
       const clickOnlyLast = await runClickOnlyStageSelectScenario('1-click-select')

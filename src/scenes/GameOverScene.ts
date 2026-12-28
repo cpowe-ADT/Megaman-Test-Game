@@ -16,6 +16,7 @@ import type { SegmentTelemetry } from '../telemetry/segmentTelemetry'
 import { menuRowAt } from '../ui/menu/menuTap'
 import { selectMenuIndex } from './menu/systemMenuSelector'
 import { GAME_SIZE } from '../config/renderPolicy'
+import { fadeToScene } from './sceneFades'
 
 export type GameOverSceneData = { stageId: string; checkpointId?: string | null }
 export type GameOverLineSnapshot = Pick<DialoguePlaybackLine, 'sequenceId' | 'speakerId' | 'text'> & { index: number; bottom: number }
@@ -151,7 +152,7 @@ export default class GameOverScene extends Phaser.Scene {
     }
     const stage = getCampaignStage(this.entry.stageId)
     const checkpointId = resolveContinueCheckpoint(Save.load().difficulty, this.entry.checkpointId)
-    this.scene.start('Game', {
+    fadeToScene(this, 'Game', {
       stageId: stage.id,
       bossId: stage.bossId,
       runtimeBossConfigId: stage.runtimeBossConfigId,

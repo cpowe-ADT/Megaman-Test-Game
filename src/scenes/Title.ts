@@ -20,6 +20,7 @@ import { ABANDON_QUESTION, titleCancel, titleRows, type TitleMode, type TitleRow
 import { stageVisits } from './game/stageVisits'
 import { selectMenuIndex } from './menu/systemMenuSelector'
 import { openNewCampaign, profileScreensEnabled } from './NewCampaignScene'
+import { fadeToScene, isLeaving } from './sceneFades'
 
 /** Automation's `?startScene=StageSelect` skips the Title before it draws anything. */
 function redirectsToStageSelect(): boolean {
@@ -229,6 +230,7 @@ export class Title extends Phaser.Scene {
   }
 
   private run(id: TitleRowId): void {
+    if (isLeaving(this)) return
     AudioService.unlock()
     switch (id) {
       case 'continue':
@@ -268,7 +270,7 @@ export class Title extends Phaser.Scene {
       return
     }
     if (Profiles.anyStarted()) {
-      this.scene.start('Profiles')
+      fadeToScene(this, 'Profiles')
       return
     }
     Profiles.beginNew(1, DEFAULT_PILOT_NAME)
@@ -281,15 +283,15 @@ export function resumeActiveSlot(scene: Phaser.Scene): void {
   Profiles.touch()
   const run = Save.hasActiveRun() ? Save.loadActiveRun() : null
   if (run) {
-    scene.scene.start('Game', { stageId: run.stageId, bossId: run.bossId, loadFromSave: true })
+    fadeToScene(scene, 'Game', { stageId: run.stageId, bossId: run.bossId, loadFromSave: true })
     return
   }
   if (!Save.load().tutorialCleared) {
     const stage = getCampaignStage(TUTORIAL_STAGE_ID)
-    scene.scene.start('Game', { stageId: stage.id, bossId: stage.bossId, runtimeBossConfigId: stage.runtimeBossConfigId })
+    fadeToScene(scene, 'Game', { stageId: stage.id, bossId: stage.bossId, runtimeBossConfigId: stage.runtimeBossConfigId })
     return
   }
-  scene.scene.start('StageSelect')
+  fadeToScene(scene, 'StageSelect')
 }
 
 export default Title
