@@ -56,7 +56,7 @@ export interface BossBeatsState {
   hitstopRemainingFrames: number
   readonly cameraDirector: Pick<CameraDirector, 'onHitstop'>
   bossUiBinder?: Pick<BossUIBinder, 'onFightStart' | 'onBossDeath'>
-  storyDirector?: Pick<StoryDirector, 'playBossIntro' | 'playBossDefeat' | 'onBossPhaseTwo' | 'onFinalePhase' | 'buildWeaponGetCard'>
+  storyDirector?: Pick<StoryDirector, 'playBossIntro' | 'playBossDefeat' | 'onBossPhaseTwo' | 'onFinalePhase' | 'playFinaleOffer' | 'buildWeaponGetCard'>
   /** The weapon-get card and stage results (part 12i); `Game` builds it at stage entry with the entry save. */
   victoryModal?: StageClearCards
   sessionStats?: Pick<CampaignSessionStatistics, 'stageElapsedMs'>
@@ -118,7 +118,12 @@ export class BossBeats {
       if (event?.phaseData?.desperation) this.presentation.beginDesperation()
       if (event?.phaseIndex === 1) host.storyDirector?.onBossPhaseTwo()
       // The Core's three transitions carry the three `finale_phase` lines; a rematch in the archive carries none.
-      if (host.stageId === FINAL_STAGE_ID && !omegaActsOf(host)?.isRematch()) host.storyDirector?.onFinalePhase(Number(event?.phaseIndex ?? 0))
+      // Phase three is the blocking offer and refusal; the field is cleared first so the hero is not hit on the way back.
+      if (host.stageId === FINAL_STAGE_ID && !omegaActsOf(host)?.isRematch()) {
+        const phase = Number(event?.phaseIndex ?? 0)
+        if (phase === 3) host.storyDirector?.playFinaleOffer(() => this.clearFieldForBeat())
+        else host.storyDirector?.onFinalePhase(phase)
+      }
     }
     host.events.on('boss-attack-interrupted', onInterrupted)
     host.events.on('boss-phase-change', onPhase)
@@ -129,6 +134,13 @@ export class BossBeats {
       this.bodies.forget()
       this.listening = false
     })
+  }
+
+  /** Every boss shot, hazard and pending attack goes while a story beat holds the fight (`StoryDirector.playFinaleOffer`). */
+  private clearFieldForBeat(): void {
+    this.host.bossProjectileController?.cancelPendingAttack('')
+    this.hazards.clear()
+    this.host.disableProjectileGroups()
   }
 
   initializeProjectileController(): void {

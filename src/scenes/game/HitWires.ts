@@ -37,6 +37,8 @@ export interface HitWiresHost {
   readonly combatDebugBus: Pick<CombatDebugBus, 'record'>
   enemySpawner?: Pick<EnemySpawner, 'getEntityBySprite'>
   newPlayerRuntime?: Pick<NewPlayerRuntime, 'receiveDamage'>
+  /** A fight beat (WREN's refusal) shields the hero while it plays and just after (`beatShield.ts`). */
+  storyDirector?: { isBeatShielded(): boolean }
   hud?: Pick<HUD, 'updatePlayerHp'>
   bossEncounterActive: boolean
   activeBossId?: string
@@ -266,6 +268,10 @@ export class HitWires {
     if (!player || !player.active || host.playerLives < 0 || !host.newPlayerRuntime) {
       this.recordCombatHit(debugSource, 'player', request.amount, request.sourceType, false, `${request.sourceId}:inactive`)
       return { accepted: false, reason: 'inactive', amount: 0, request }
+    }
+    if (host.storyDirector?.isBeatShielded() && request.sourceType !== 'fall' && request.sourceType !== 'system') {
+      this.recordCombatHit(debugSource, 'player', request.amount, request.sourceType, false, `${request.sourceId}:story_beat`)
+      return { accepted: false, reason: 'iframes', amount: 0, request }
     }
     host.lastDamageSourceId = request.sourceId
     const result = host.newPlayerRuntime.receiveDamage(request)
