@@ -182,6 +182,8 @@ Blocking dialogue is also part of the automation contract. `render_game_to_text(
 
 The HUD (V11-10) is two rails over a full-height playfield, not a band: `src/ui/hudLayout.ts` has the geometry (hero rail x 8 to 20 from y 22, one cell per hit point; energy rail beside it for a weapon that spends energy; boss rail x 428 to 440) and `stageDebug.playerViewport().viewportTop` is 0. Smokes read `scene.hud` (`bossSnapshot`, `bossBarFill`, `bossBarVisible`, `getWeaponIconState()`, `getLowHpState()`); `40-hd-render` samples the health cells at 1x and 2x.
 
+Toasts, key hints and radio lines share one lane (`src/ui/toastLayout.ts`): each is boxed to its own text, a short toast (`CHECKPOINT`) is a pill at the top centre, and everything else hangs from y 40 between the rails. `render_game_to_text().ticker.bounds` is the box at rest, without the slide in and out; scenarios `35-radio-ticker` and `49-tutorial-verbs` assert it clears the rails.
+
 ### Automation-only gameplay hooks
 
 | Hook | Effect or returned state |

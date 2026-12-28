@@ -19,6 +19,7 @@ import { installGameDebugHooks, uninstallGameDebugHooks } from './game/GameDebug
 import { RunState } from './game/RunState'
 import { StoryDirector, pendingMilestoneId } from './game/StoryDirector'
 import { ToastLane } from '../ui/ToastLane'
+import { TouchOverlay } from '../input/touch/TouchOverlay'
 import { styleExplosion } from '../ui/effects/flashSafety'
 import { fillSubTankFromPickup } from '../systems/subTanks'
 import type { PauseInventory } from './menu/systemMenuSelector'
@@ -574,7 +575,7 @@ export class Game extends Phaser.Scene {
     this.input.once('pointerdown', unlockAudio)
     this.createPauseOverlay(width, height)
     this.dialogueOverlay = new DialogueOverlayController(this)
-    this.toastLane = new ToastLane(this)
+    this.toastLane = new ToastLane(this, () => TouchOverlay.isShown())
 
     InputActions.bindPause(this, { pause: () => this.openSystemMenu(), blocked: () => this.paused || Boolean(this.dialogueOverlay?.isActive() || this.victoryModal?.isOpen()) })
     const resumeHandler = () => {
