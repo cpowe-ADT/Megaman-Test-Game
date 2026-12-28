@@ -1,5 +1,6 @@
 import { IDENTITY } from '../content/identity'
 import { pixelFont } from '../ui/menu/menuTheme'
+import { showSaveNotice } from '../ui/menu/saveNotice'
 import { openNewCampaign } from './NewCampaignScene'
 import { installProgressionDebugHooks } from './game/ProgressionDebugHooks'
 import { countClearedRobotMasters } from '../content/campaign'
@@ -674,7 +675,7 @@ export class StageSelect extends Phaser.Scene {
       }
     }
 
-    if (toastMessage && toastMessage.trim().length > 0) {
+    if (!showSaveNotice(this) && toastMessage && toastMessage.trim().length > 0) {
       this.toastHandle?.destroy(true)
       this.toastHandle = showToast(this, toastMessage.trim(), 1800)
     }

@@ -14,6 +14,7 @@ import { LOGO_PATH, LOGO_TEXTURE_KEY } from '../ui/loading/LoadingScreen'
 import { TitleBackdrop, type TitleBackdropState } from '../ui/title/TitleBackdrop'
 import { districtLayerKeys, pressStartAlpha } from '../ui/title/titleAttract'
 import { GAME_SIZE } from '../config/renderPolicy'
+import { showSaveNotice } from '../ui/menu/saveNotice'
 
 /** Automation's `?startScene=StageSelect` skips the Title before it draws anything. */
 function redirectsToStageSelect(): boolean {
@@ -142,6 +143,7 @@ export class Title extends Phaser.Scene {
       { fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#d9edff', align: 'center' }
     ).setOrigin(0.5)
 
+    showSaveNotice(this)
     bindMenuConfirmCancel(this, {
       onConfirm: () => this.handlePrimaryAction(),
       onCancel: () => {

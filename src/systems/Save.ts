@@ -20,6 +20,7 @@ import { buildWeaponOrder } from '../content/weapons'
 import { DIALOGUE_REGISTRY } from '../content/dialogue/index'
 import { markStorySeen, sanitizeStoryFlags } from '../narrative/storyFlags'
 import { normalizeSubTankFill } from './subTanks'
+import { readStored, removeCopies, removeStored, SAVE_NOTICE_TEXT, SaveNotices, writeStored } from './saveStorage'
 import { IDENTITY, setHeroCallsignResolver } from '../content/identity'
 import { normalizeOmegaRunFields } from '../content/omegaArchive'
 import type { BossId } from '../bosses/types'
@@ -139,6 +140,18 @@ const getStorage = (): Storage | null => {
 
 /** Per slot key, so switching profiles never serves another slot's campaign (the 5.6 memo's risk). */
 const memoryCaches = new Map<string, SaveData>()
+
+/** What the player should be told about the save files, once (V11-07; `saveStorage.ts` keeps the copies). */
+const notices = new SaveNotices()
+
+/** A stored text by key, recovered from its `.bak` when the main one will not read. */
+function recoveredText(storage: Storage, key: string): string | null {
+  const read = readStored(storage, key)
+  if ((read.source === 'backup' || read.source === 'lost') && notices.damage(read.source === 'backup' ? 'restored' : 'unreadable')) {
+    console.warn(`Save text at ${key} would not read; kept at ${key}.corrupt (${read.source})`)
+  }
+  return read.text
+}
 
 /**
  * The save shape version (EVAL-P12-002). Saves written before the field existed are dated by their
@@ -411,18 +424,14 @@ const readKey = (key: string): SaveData => {
   }
 
   try {
-    const raw = storage.getItem(key)
+    const raw = recoveredText(storage, key)
     if (!raw) {
       return normalize({ ...FALLBACK })
     }
     const parsed = migrateSave(JSON.parse(raw)).save as unknown as SaveData
     const normalized = normalize(parsed)
     if (parsed.activeRun && !normalized.activeRun) {
-      try {
-        storage.setItem(key, JSON.stringify({ ...normalized, saveVersion: SAVE_VERSION }))
-      } catch (error) {
-        console.warn('Failed to clear invalid active run', error)
-      }
+      if (!writeStored(storage, key, JSON.stringify({ ...normalized, saveVersion: SAVE_VERSION }))) console.warn('Failed to clear invalid active run')
     }
     return normalized
   } catch (error) {
@@ -439,11 +448,9 @@ const persistKey = (key: string, data: SaveData): void => {
   if (!storage) {
     return
   }
-  try {
-    storage.setItem(key, JSON.stringify({ ...normalized, saveVersion: SAVE_VERSION }))
-  } catch (error) {
-    console.warn('Failed to write save data', error)
-  }
+  const written = writeStored(storage, key, JSON.stringify({ ...normalized, saveVersion: SAVE_VERSION }))
+  notices.writeResult(written)
+  if (!written) console.warn('Failed to write save data')
 }
 const persist = (data: SaveData): void => persistKey(activeKey(), data)
 
@@ -487,11 +494,21 @@ export const Save = {
   clearAll(): void {
     persist({ ...FALLBACK, ...createFreshProgressionState('classic', 'classic') })
   },
+  /** The next line to show about the save files (a failed write, a restored copy), or null. Each shows once. */
+  takeNotice(): string | null {
+    const notice = notices.take()
+    return notice ? SAVE_NOTICE_TEXT[notice] : null
+  },
   /** Removes the active slot's campaign and pilot, so the slot is EMPTY and its next launch is a first launch. */
   deleteAll(): void {
     const slot = profilesState().activeSlot
     removeSlotSave(slot)
-    if (profilesState().slots[slot]) writeProfiles(withoutSlot(profilesState(), slot))
+    if (profilesState().slots[slot]) {
+      writeProfiles(withoutSlot(profilesState(), slot))
+      // The profile list's backup still names the deleted pilot.
+      const storage = getStorage()
+      if (storage) removeCopies(storage, PROFILES_KEY)
+    }
   },
   startNewCampaign(options: { mode?: ProgressionMode; seed?: string; difficulty?: Difficulty } = {}): void {
     persist({ ...FALLBACK, stats: freshStatistics(), difficulty: options.difficulty ?? 'normal', ...createFreshProgressionState(options.seed ?? 'classic', options.mode ?? 'classic') })
@@ -577,7 +594,7 @@ let pendingProfile: { slot: ProfileSlot; pilotName: string } | null = null
 
 function readStorageText(key: string): string | null {
   const storage = getStorage()
-  try { return storage ? storage.getItem(key) : null } catch { return null }
+  try { return storage ? recoveredText(storage, key) : null } catch { return null }
 }
 
 type SlotSaveHint = LegacySaveHint & { difficulty?: string; stats?: { playTimeMs?: number } }
@@ -601,14 +618,20 @@ function profilesState(): ProfilesState {
 
 function writeProfiles(next: ProfilesState): ProfilesState {
   profilesCache = next
-  try { getStorage()?.setItem(PROFILES_KEY, serializeProfiles(next)) } catch (error) { console.warn('Failed to write profiles', error) }
+  const storage = getStorage()
+  if (storage) {
+    const written = writeStored(storage, PROFILES_KEY, serializeProfiles(next))
+    notices.writeResult(written)
+    if (!written) console.warn('Failed to write profiles')
+  }
   return next
 }
 
 function removeSlotSave(slot: ProfileSlot): void {
   const key = slotSaveKey(slot)
   memoryCaches.delete(key)
-  try { getStorage()?.removeItem(key) } catch (error) { console.warn('Failed to delete save data', error) }
+  const storage = getStorage()
+  if (storage) removeStored(storage, key)
 }
 
 function activeMeta(): ProfileMeta | undefined {
