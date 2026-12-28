@@ -151,3 +151,22 @@ test('a walker goes back to its beat a few seconds after the hero is gone', () =
   enemy.run(5000)
   assert.equal(enemy.entity.state, 'patrol')
 })
+
+test('a hopper does not keep noticing and losing a hero on the ledge above it', () => {
+  for (const hz of [30, 60, 120]) {
+    const { enemy } = place(CAMPAIGN_STAGES.basalt_titan, 'basalt_shaft_hopper', hz)
+    enemy.run(1000)
+    const above = enemy.entity.sprite.y - 68
+    let alerts = 0
+    let last = ''
+    enemy.run(20000, () => {
+      enemy.player.x = enemy.x + 30
+      enemy.player.y = above
+      if (enemy.entity.state === 'alert' && last !== 'alert') alerts += 1
+      last = enemy.entity.state
+    })
+    assert.equal(alerts, 0, `${hz} Hz: out of its sight on the floor, out of its sight in the air`)
+    enemy.run(3000, () => { enemy.player.x = enemy.x + 60; enemy.player.y = enemy.entity.sprite.y })
+    assert.notEqual(enemy.entity.state, 'patrol', 'on its own floor it still notices the hero')
+  }
+})
