@@ -14,6 +14,8 @@ const STRICT_SFX_KEYS = Boolean(import.meta.env?.DEV)
 /** A failed stage-music fetch/decode (13a: a build served mid-rebuild) retries once after this long,
  * instead of waiting for the next keypress to unlock() and try again. */
 export const MUSIC_LOAD_RETRY_MS = 2000
+/** Tries after the first failed load; asking for the song again tries once more. */
+export const MUSIC_LOAD_RETRIES = 3
 
 /** Playback rate of the charge hum per level: one octave from level 1 to a full charge. */
 export const CHARGE_HOLD_RATES = { 1: 1, 2: 1.26, 3: 1.587, 4: 2 } as const
@@ -22,7 +24,7 @@ export const CHARGE_HOLD_RATES = { 1: 1, 2: 1.26, 3: 1.587, 4: 2 } as const
 export type SfxOptions = { x?: number; rate?: number }
 
 /** What the game asked for: a cue, its track, and the context time its first note waits for. */
-type MusicRequest = { cue: MusicCueId; track: MusicAssetDefinition; at: number }
+type MusicRequest = { cue: MusicCueId; track: MusicAssetDefinition; at: number; /** A phase change that came while the song was loading. */ phase?: 1 | 2 }
 
 /** Exported for tests (tests/music-service.test.ts); the game uses the `AudioService` singleton. */
 export class PlaceholderAudioService {
@@ -30,6 +32,8 @@ export class PlaceholderAudioService {
   private enabled = true
   private unlocked = false
   private requested?: MusicRequest
+  /** Failed loads per track since its last good one. */
+  private readonly failedLoads = new Map<string, number>()
   private current?: MusicRequest
   private musicScene?: Phaser.Scene
   private game?: Phaser.Game
@@ -70,7 +74,8 @@ export class PlaceholderAudioService {
     const context = this.ensureContext()
     if (!context) {
       this.unlocked = true
-    } else if (context.state === 'suspended') {
+    } else if (context.state !== 'running' && context.state !== 'closed') {
+      // `suspended`, and iOS's `interrupted` after a call or an alarm.
       void context.resume().then(() => {
         this.unlocked = context.state === 'running'
         if (this.unlocked) {
@@ -148,6 +153,11 @@ export class PlaceholderAudioService {
    * Returns the wait in seconds, or null when the playing song has no second phase or is already in it.
    */
   setMusicPhase(phase: 1 | 2): number | null {
+    if (this.requested && this.player.key !== this.requested.track.key) {
+      // The boss song is still loading: it starts, then changes at its first bar line.
+      this.requested.phase = phase
+      return null
+    }
     return this.player.switchPhase(phase)
   }
 
@@ -209,19 +219,23 @@ export class PlaceholderAudioService {
     this.evictIdleMusic()
     void this.musicLoader.load(game, track).then((loaded) => {
       const wanted = this.requested?.track.key === track.key
+      if (loaded) this.failedLoads.delete(track.key)
       if (loaded && wanted && this.unlocked) {
         this.startRequestedMusic()
         return
       }
       // The cue moved on while this track decoded (a boss dies mid-load): do not keep it resident.
       this.evictIdleMusic()
-      // A load failed (13a: a build served mid-rebuild) and the cue is still wanted: one retry after
-      // MUSIC_LOAD_RETRY_MS, so the track can still start without the player needing to press a key.
+      // A load failed (13a: a build served mid-rebuild) and the cue is still wanted: try again after
+      // MUSIC_LOAD_RETRY_MS, a few times, so the track can still start without the player needing to press a key.
       if (!loaded && wanted) this.scheduleMusicRetry(track)
     })
   }
 
   private scheduleMusicRetry(track: MusicAssetDefinition): void {
+    const failures = (this.failedLoads.get(track.key) ?? 0) + 1
+    this.failedLoads.set(track.key, failures)
+    if (failures > MUSIC_LOAD_RETRIES) return
     this.musicScene?.time?.delayedCall(MUSIC_LOAD_RETRY_MS, () => {
       if (this.requested?.track.key === track.key) this.ensureMusicLoaded(track)
     })
@@ -307,8 +321,14 @@ export class PlaceholderAudioService {
       return
     }
     const buffer = game.cache.audio.get(track.key) as AudioBuffer
-    if (!this.player.play(track.key, buffer, track.loop, track.volume * this.musicVolumeScale, request.at)) return
+    try {
+      if (!this.player.play(track.key, buffer, track.loop, track.volume * this.musicVolumeScale, request.at)) return
+    } catch (error) {
+      console.error(`[audio] music '${track.key}' could not start`, error)
+      return
+    }
     this.current = request
+    if (request.phase === 2) this.player.switchPhase(2)
     this.evictIdleMusic()
   }
 

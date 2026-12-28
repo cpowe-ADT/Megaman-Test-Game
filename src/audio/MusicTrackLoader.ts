@@ -12,7 +12,12 @@ export const MUSIC_SAMPLE_RATE = 32000
  */
 async function decodeMusic(context: BaseAudioContext, bytes: ArrayBuffer): Promise<AudioBuffer> {
   if (typeof OfflineAudioContext !== 'function') return context.decodeAudioData(bytes)
-  return new OfflineAudioContext(2, 1, MUSIC_SAMPLE_RATE).decodeAudioData(bytes)
+  try {
+    return await new OfflineAudioContext(2, 1, MUSIC_SAMPLE_RATE).decodeAudioData(bytes.slice(0))
+  } catch {
+    // A browser that refuses the rate: the device's own costs memory, not the music.
+    return context.decodeAudioData(bytes)
+  }
 }
 
 /**
