@@ -131,6 +131,9 @@ export const FERRO_BLADE_CHECKPOINTS = [
 export const FERRO_BLADE_FLOOR_GAPS: FloorGap[] = [
   { x: 720, width: 80 },
   { x: 1648, width: 112 },
+  // V11-14: hall bay 2 has no floor under its upper belt (the belt is the route; the floor is only the lift's
+  // drop gap at its end).
+  { x: 4064, width: 304 },
   { x: 5120, width: 96 },
   { x: 5600, width: 64 }
 ]
@@ -152,17 +155,23 @@ export const FERRO_HALL_UPPER_SPEED = 70
 export const FERRO_HALL_FLOOR_SPEED = -60
 /** The wrong-way belt: the heart sits past its far end, 292px out. */
 export const FERRO_HEART_BELT_SPEED = -20
+/** Hall bay 1 (index 0) is the lesson. Bay 2 (index 1) has a pit under its upper belt; bay 3 (index 2) runs its upper belt against the hero and its torches sweep right to left. */
+export const FERRO_HALL_PIT_BAY = 1
+export const FERRO_HALL_REVERSED_BAY = 2
+export const FERRO_HALL_REVERSED_UPPER_SPEED = -70
 
 export const FERRO_BLADE_HAZARDS: StageHazardDefinition[] = [
   blades('ferro_blades_teach', 978),
   blades('ferro_blades_escalate_1', 1470),
   blades('ferro_blades_escalate_2', 2030),
-  ...FERRO_HALL_BAYS.map((bay) => blades(`ferro_blades_hall_${bay.index + 1}`, bay.left + 14)),
+  // Bay 2's floor belt ends 32px from its pit, with no blades (a hero landing from the upper belt would drop on them).
+  ...FERRO_HALL_BAYS.filter((bay) => bay.index !== FERRO_HALL_PIT_BAY).map((bay) => blades(`ferro_blades_hall_${bay.index + 1}`, bay.left + 14)),
   blades('ferro_blades_lane', 5426),
   // The cutter lane: torches along each upper belt, firing left to right (a sweep every 2.4s).
   ...FERRO_HALL_BAYS.flatMap((bay) => {
     const count = Math.floor((bay.shelfRight - bay.left - 48) / 64)
-    return Array.from({ length: count }, (_, index) => torch(`ferro_torch_hall_${bay.index + 1}_${index + 1}`, bay.left + 56 + index * 64, HOUSING_TOP, sweepTiming(index)))
+    const reversed = bay.index === FERRO_HALL_REVERSED_BAY
+    return Array.from({ length: count }, (_, index) => torch(`ferro_torch_hall_${bay.index + 1}_${index + 1}`, bay.left + 56 + index * 64, HOUSING_TOP, sweepTiming(reversed ? count - 1 - index : index)))
   }),
   torch('ferro_torch_lane', 5504, FLOOR, FULL_SPEED, 48)
 ]
@@ -200,8 +209,8 @@ export const FERRO_BLADE_CONVEYORS: ConveyorDefinition[] = [
   belt('ferro_heart_belt', 2288, 2368, FERRO_HEART_BELT_SPEED, 96),
   belt('ferro_mid_belt', 2720, 3008, 45),
   ...FERRO_HALL_BAYS.flatMap((bay) => [
-    belt(`ferro_hall_upper_${bay.index + 1}`, bay.left, bay.shelfRight, FERRO_HALL_UPPER_SPEED, HOUSING_TOP),
-    belt(`ferro_hall_floor_${bay.index + 1}`, bay.left, bay.right, FERRO_HALL_FLOOR_SPEED)
+    belt(`ferro_hall_upper_${bay.index + 1}`, bay.left, bay.shelfRight, bay.index === FERRO_HALL_REVERSED_BAY ? FERRO_HALL_REVERSED_UPPER_SPEED : FERRO_HALL_UPPER_SPEED, HOUSING_TOP),
+    belt(`ferro_hall_floor_${bay.index + 1}`, bay.index === FERRO_HALL_PIT_BAY ? bay.shelfRight + 32 : bay.left, bay.right, FERRO_HALL_FLOOR_SPEED)
   ]),
   belt('ferro_lane_belt', 5248, 5440, 90)
 ]

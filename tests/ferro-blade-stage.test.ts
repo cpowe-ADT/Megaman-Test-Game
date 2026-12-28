@@ -22,6 +22,9 @@ import {
   FERRO_HALL_FLOOR_SPEED,
   FERRO_HALL_HOUSINGS,
   FERRO_HALL_UPPER_SPEED,
+  FERRO_HALL_PIT_BAY,
+  FERRO_HALL_REVERSED_BAY,
+  FERRO_HALL_REVERSED_UPPER_SPEED,
   FERRO_HEART_BELT_SPEED,
   FERRO_SWEEP_CYCLE_MS,
   FERRO_SWEEP_STEP_MS
@@ -93,7 +96,9 @@ test('Transit Security route: thirteen screens, four checkpoints clear of every 
   assert.equal(arena.checkpoints[1].radioSequenceId, 'ferro_blade_radio')
   const gaps = arena.floorGaps ?? []
   assert.ok(gaps.length >= 3)
-  for (const gap of gaps) assert.ok(gap.width + BODY_PX <= PLAIN_JUMP_PX - 48, `pit at ${gap.x} is ${gap.width}px`)
+  // V11-14: hall bay 2's pit lies under its upper belt (nobody crosses it on foot: the belt is the route).
+  const hallPit = FERRO_HALL_BAYS[FERRO_HALL_PIT_BAY].left
+  for (const gap of gaps.filter((entry) => entry.x !== hallPit)) assert.ok(gap.width + BODY_PX <= PLAIN_JUMP_PX - 48, `pit at ${gap.x} is ${gap.width}px`)
   const rails = (arena.timedRailGroups ?? []).map(resolveRailGroup)
   assert.ok(rails.every((group) => !group.live), 'the only rails are the sealed lines in the pits')
   for (const gap of gaps) {
@@ -131,6 +136,8 @@ test('Transit Security route: thirteen screens, four checkpoints clear of every 
   for (const entry of beltDefs) {
     const box = conveyorBox(entry)
     const end = (entry.speed ?? 0) > 0 ? box.right : box.left
+    // The upper belt of hall bay 2 runs over its pit and ends at the far rim: a drop onto floor, not a feed into the pit.
+    if (entry.id === `ferro_hall_upper_${FERRO_HALL_PIT_BAY + 1}`) { assert.ok(gaps.some((gap) => end === gap.x + gap.width), 'it ends at the pit rim'); continue }
     assert.ok(!gaps.some((gap) => end > gap.x - 32 && end < gap.x + gap.width + 32), `${entry.id} does not feed a pit`)
   }
   // Outside a tall room the world ceiling is y 90: every surface a hero stands on above it sits in the heart room.
@@ -155,23 +162,26 @@ test('Transit Security master: a walled trimming hall; upper belts with the hero
   const lifts = new Map((arena.windZones ?? []).map((zone) => [zone.id, resolveWindZone(zone)]))
   const hazards = arena.hazards.map(resolveHazard)
   assert.equal(FERRO_HALL_BAYS.length, housings.length - 1)
+  const pit = (arena.floorGaps ?? []).find((gap) => gap.x === FERRO_HALL_BAYS[FERRO_HALL_PIT_BAY].left)
+  assert.ok(pit && pit.width === FERRO_HALL_BAYS[FERRO_HALL_PIT_BAY].shelfRight - FERRO_HALL_BAYS[FERRO_HALL_PIT_BAY].left, 'bay 2: a pit exactly under its upper belt')
   for (const bay of FERRO_HALL_BAYS) {
     const left = surface(housings[bay.index])
     const right = surface(housings[bay.index + 1])
     const upper = beltSurface(belts.get(`ferro_hall_upper_${bay.index + 1}`)!)
     const lower = beltSurface(belts.get(`ferro_hall_floor_${bay.index + 1}`)!)
-    assert.deepEqual([belts.get(`ferro_hall_upper_${bay.index + 1}`)!.speed, belts.get(`ferro_hall_floor_${bay.index + 1}`)!.speed], [FERRO_HALL_UPPER_SPEED, FERRO_HALL_FLOOR_SPEED], 'stacked in opposite directions')
+    assert.deepEqual([belts.get(`ferro_hall_upper_${bay.index + 1}`)!.speed, belts.get(`ferro_hall_floor_${bay.index + 1}`)!.speed], [bay.index === FERRO_HALL_REVERSED_BAY ? FERRO_HALL_REVERSED_UPPER_SPEED : FERRO_HALL_UPPER_SPEED, FERRO_HALL_FLOOR_SPEED], 'stacked in opposite directions (bay 3 runs its upper belt against the hero)')
     assert.ok(FERRO_HALL_UPPER_SPEED > 0 && FERRO_HALL_FLOOR_SPEED < 0)
-    assert.deepEqual([upper.left, upper.top, lower.left, lower.right, lower.top], [left.right, left.top, left.right, right.left, FLOOR], 'the upper belt leaves the housing top level; the floor belt runs wall to wall')
+    assert.deepEqual([upper.left, upper.top, lower.left, lower.right, lower.top], [left.right, left.top, bay.index === FERRO_HALL_PIT_BAY ? upper.right + 32 : left.right, right.left, FLOOR], 'the upper belt leaves the housing top level; the floor belt runs wall to wall (bay 2: from 32px past the upper belt, since a pit is under the belt)')
     assert.ok(lower.top - (upper.top + 12) >= 2 * HALF_BODY_HEIGHT + 20, 'a hero walks the floor belt under the upper one')
     // The floor belt carries a hero who stands still into the blades at its downstream (left) end.
-    assert.ok(hazards.some((hazard) => hazard.kind === 'spikes' && hazard.x - hazard.width / 2 === lower.left), `blades where floor belt ${bay.index + 1} ends`)
+    if (bay.index === FERRO_HALL_PIT_BAY) assert.ok(lower.left - (arena.floorGaps ?? []).find((gap) => gap.x === left.right)!.width - left.right >= 32, 'bay 2: the floor belt ends 32px from the pit, no blades')
+    else assert.ok(hazards.some((hazard) => hazard.kind === 'spikes' && hazard.x - hazard.width / 2 === lower.left), `blades where floor belt ${bay.index + 1} ends`)
     // The magnet lift stands against the next housing's face (a hero walking into it is held in the column), past
     // a drop gap at the upper belt's end, and lifts the hero's feet over the housing top.
     const lift = lifts.get(`ferro_lift_hall_${bay.index + 1}`)!
     assert.ok(lift.rect.x - upper.right >= 2 * BODY_PX + 16 && lift.rect.x + lift.rect.width === right.left, 'a drop gap, then the lift against the housing face')
     assert.ok(lift.rect.y + HALF_BODY_HEIGHT < right.top - 16, 'the lift raises the feet over the next housing top')
-    // The cutter lane: torches on the upper belt only, each firing FERRO_SWEEP_STEP_MS after the one to its left.
+    // The cutter lane: torches on the upper belt only, each firing FERRO_SWEEP_STEP_MS after its neighbour (to its left; in bay 3 to its right).
     const lane = hazards.filter((hazard) => hazard.kind === 'vent' && hazard.x > left.right && hazard.x < right.left).sort((a, b) => a.x - b.x)
     assert.ok(lane.length >= 3, `bay ${bay.index + 1} has a cutter lane`)
     const firing = (hazard: (typeof lane)[number], ms: number) => ventCycleAt(hazard.timing!, ms).phase === 'firing'
@@ -181,11 +191,12 @@ test('Transit Security master: a walled trimming hall; upper belts with the hero
       while (!(firing(hazard, ms) && !firing(hazard, ms - 10))) ms += 10
       return ms
     }
-    let previous = onset(lane[0], 0)
-    for (const hazard of lane) {
+    const sweep = bay.index === FERRO_HALL_REVERSED_BAY ? [...lane].reverse() : lane
+    let previous = onset(sweep[0], 0)
+    for (const hazard of sweep) {
       assert.ok(hazard.x - hazard.width / 2 > upper.left && hazard.x + hazard.width / 2 < upper.right && hazard.y + hazard.height / 2 === upper.top, `${hazard.id} fires from the upper belt`)
       assert.equal(hazard.timing!.onMs + hazard.timing!.offMs, FERRO_SWEEP_CYCLE_MS)
-      if (hazard === lane[0]) continue
+      if (hazard === sweep[0]) continue
       const next = onset(hazard, previous)
       assert.equal(next - previous, FERRO_SWEEP_STEP_MS, `${hazard.id} fires ${FERRO_SWEEP_STEP_MS}ms after the torch to its left`)
       previous = next
