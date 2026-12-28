@@ -14,6 +14,7 @@ An audit of v1.0, eighteen tickets (`docs/prompts/14-v1.1-overnight.md`) and the
 - WREN's refusal: a short story beat at the Core's last phase break, set up by a line in the prologue (V11-16).
 - Hints name the control on the device in use (key, pad button or touch button) and stay until it has been used (V11-16).
 - Weather in each district and a vignette, both behind the play layer; wind and water drawn as moving streaks (V11-11).
+- A sky over each district: moons, stars and slow drifting cloud or smoke where the frame was flat colour (V11-11).
 - Gamepad rumble for the pad in use (V11-04); not yet felt on a real pad.
 
 ### Changed

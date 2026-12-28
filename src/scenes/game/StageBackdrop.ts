@@ -5,6 +5,7 @@ import { backdropClimbShift, backdropHorizonY, CLIMB_SHIFT_MAX_PX, skyBands, tin
 import { hazardStripPattern } from '../../mechanics/mechanicsVisuals'
 import { killPitGaps } from '../../boss/bossRoomLayout'
 import { StageAtmosphere } from './StageAtmosphere'
+import { StageSky } from './StageSky'
 
 const PIT_SLAG_COLOR = 0xff5a1f
 const PIT_SLAG_SURFACE_COLOR = 0xffe08a
@@ -43,6 +44,7 @@ export class StageBackdrop {
   private graphics?: Phaser.GameObjects.Graphics
   private slag?: Phaser.GameObjects.Graphics
   private atmosphere?: StageAtmosphere
+  private sky?: StageSky
 
   constructor(private readonly scene: Phaser.Scene) {}
 
@@ -66,6 +68,8 @@ export class StageBackdrop {
     this.slag = undefined
     this.atmosphere?.destroy()
     this.atmosphere = undefined
+    this.sky?.destroy()
+    this.sky = undefined
   }
 
   render(stageId: string, worldWidth: number): void {
@@ -99,6 +103,7 @@ export class StageBackdrop {
       this.layers.push(tileSprite)
       this.strips.push({ sprite: tileSprite, factor: layer.scrollFactorX, y: layer.y })
     })
+    this.sky = new StageSky(scene, stageId, skyColor)
     if (this.strips.length > 0) {
       this.followCamera()
       scene.events.on(Phaser.Scenes.Events.PRE_RENDER, this.followCamera, this)
@@ -122,6 +127,7 @@ export class StageBackdrop {
     const { scrollX, scrollY } = this.scene.cameras.main
     const shift = backdropClimbShift(scrollY)
     this.graphics?.setY(shift)
+    this.sky?.follow(scrollX, shift, this.scene.time.now)
     for (const { sprite, factor, y } of this.strips) {
       sprite.y = y + shift
       const x = parallaxStripX(scrollX, factor)

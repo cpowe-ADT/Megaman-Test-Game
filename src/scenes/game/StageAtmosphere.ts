@@ -21,7 +21,7 @@ const VIGNETTE_MARGIN = 8
 const VIGNETTE_EDGE_ALPHA = 0.42
 
 /** The game's Reduced Flashing option, or the system's reduced-motion setting. */
-function reducedMotion(): boolean {
+export function reducedMotion(): boolean {
   return Settings.get().reducedFlashing || Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
 }
 
