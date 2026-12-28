@@ -266,7 +266,7 @@ export const TIDE_REAVER_LOCATION_ANCHORS: LocationAnchors = {
  * fights from the intake housing, inside the locked room.
  */
 export const TIDE_REAVER_ENEMIES: EnemyLevelMarker[] = [
-  enemy('tide_teach_gunner', 'enemy_gunner_bot', 908, standingOn(196), [896, 920]),
+  enemy('tide_teach_gunner', 'enemy_gunner_bot', 904, standingOn(196), [892, 916]),
   enemy('tide_lock_mine', 'enemy_mine_bot', 1228, standingOn(FLOOR), [1216, 1240]),
   enemy('tide_lock_drone', 'enemy_drone', 1152, 124, [1116, 1188]),
   enemy('tide_valve_gunner', 'enemy_gunner_bot', 1712, standingOn(196)),
@@ -276,7 +276,7 @@ export const TIDE_REAVER_ENEMIES: EnemyLevelMarker[] = [
   // 12c: "a rotating shield with one gap per beat" (the brief's mini-boss line) — the Tide skin's shield variant.
   { ...enemy('tide_mid_nest', 'relay_turret_nest', 2608, standingOn(196)), variant: 'tide_shield' },
   enemy('tide_shallows_mine', 'enemy_mine_bot', 2912, standingOn(FLOOR)),
-  enemy('tide_secret_drone', 'enemy_drone', 3080, 128),
+  enemy('tide_secret_drone', 'enemy_drone', 3056, 128),
   enemy('tide_shaft_trap', 'enemy_fly_trap', 3232, 8),
   enemy('tide_shaft_mine', 'enemy_mine_bot', 3448, standingOn(108)),
   enemy('tide_shaft_drone', 'enemy_drone', 3440, -48),

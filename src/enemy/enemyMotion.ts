@@ -64,6 +64,34 @@ export function resolveChaseRange(
   return { minX: beat.minX - reach, maxX: beat.maxX + reach }
 }
 
+/** Share of its speed a walker patrols at. */
+export const PATROL_SPEED_SHARE = 0.8
+
+/** How far it can still roll once its limit cuts the intent, px: 0.08 s of its top speed, measured down to 30 Hz. */
+export function chaseCoastPx(definition: EnemyDefinition): number {
+  return Math.max(definition.stats.speed, definition.attack.chargeSpeed ?? 0) * 0.08
+}
+
+/** A leftover of its beat narrower than this is not worth pacing: the enemy takes a new one where it stands. */
+const MIN_BEAT = 32
+
+/** A beat as wide as `beat` round `x`, inside the floor `room` (limits for the body's centre). */
+export function beatRound(x: number, beat: EnemyPatrolBounds, room: EnemyPatrolBounds): EnemyPatrolBounds {
+  const width = Math.min(beat.maxX - beat.minX, Math.max(0, room.maxX - room.minX))
+  const minX = Math.max(room.minX, Math.min(room.maxX - width, x - width / 2))
+  return { minX, maxX: minX + width }
+}
+
+/**
+ * The beat for an enemy that starts to patrol at `x` with the floor `room` round it: its own when enough of
+ * it is on that floor, else a new one here (it followed the hero off a block and cannot climb back).
+ */
+export function fitBeat(x: number, beat: EnemyPatrolBounds, room: EnemyPatrolBounds): EnemyPatrolBounds {
+  const shared = Math.min(beat.maxX, room.maxX) - Math.max(beat.minX, room.minX)
+  const enough = Math.min(MIN_BEAT, beat.maxX - beat.minX, room.maxX - room.minX)
+  return shared >= enough ? beat : beatRound(x, beat, room)
+}
+
 /** `intentX`, or 0 once it would carry an enemy at `x` further out of `range`. */
 export function intentInsideRange(x: number, intentX: number, range: EnemyPatrolBounds): number {
   return (intentX > 0 && x >= range.maxX) || (intentX < 0 && x <= range.minX) ? 0 : intentX
@@ -100,22 +128,27 @@ export interface HopPlan {
   airMs: number
   /** How high the hop carries its feet: a top above that is a wall, not a landing. */
   rise: number
+  /** How far below its take-off it may land: off a block in a chase, no further than it can hop back up on patrol. */
+  maxDrop: number
   range: EnemyPatrolBounds
 }
 
-/** A hop may come down this far below its take-off (off a block), never into a pit. */
-const HOP_MAX_DROP = 48
+/** A chase hop may come down this far below its take-off (off a block), never into a pit. */
+export const HOP_CHASE_DROP = 48
 /** Extra ground wanted past the landing when it is lower: the fall lasts longer than the planned arc. */
 const HOP_DROP_SLACK = 16
 const HOP_MIN_TRAVEL = 6
-const HOP_RISE_MARGIN = 2
+export const HOP_RISE_MARGIN = 2
 const HOP_STEP = 4
 
 /** The highest top under `x` from a hop off `floorTop`, or `null` over a pit and at a wall it cannot rise over. */
-function landingTopAt(solids: readonly SolidRect[], x: number, floorTop: number, rise: number): number | null {
+function landingTopAt(solids: readonly SolidRect[], x: number, floorTop: number, rise: number, maxDrop: number): number | null {
   let best: number | null = null
   for (const rect of solids) {
-    if (x < rect.left || x > rect.right || rect.bottom <= floorTop - 2 || rect.top > floorTop + HOP_MAX_DROP) {
+    if (x < rect.left || x > rect.right || rect.bottom <= floorTop - 2 || rect.top > floorTop + maxDrop) {
+      continue
+    }
+    if (rect.oneWay && rect.top < floorTop - rise + HOP_RISE_MARGIN) {
       continue
     }
     best = best === null ? rect.top : Math.min(best, rect.top)
@@ -129,7 +162,7 @@ function landingTopAt(solids: readonly SolidRect[], x: number, floorTop: number,
  * is no room at all. Signed by direction.
  */
 export function planHopVelocityX(plan: HopPlan): number {
-  const { solids, x, halfWidth, floorTop, direction, speed, airMs, rise, range } = plan
+  const { solids, x, halfWidth, floorTop, direction, speed, airMs, rise, maxDrop, range } = plan
   const airSeconds = airMs / 1000
   if (airSeconds <= 0) {
     return 0
@@ -141,11 +174,11 @@ export function planHopVelocityX(plan: HopPlan): number {
     travel = 0
     for (let step = Math.min(HOP_STEP, wanted); step > 0; step = step >= wanted ? 0 : Math.min(wanted, step + HOP_STEP)) {
       const lead = x + direction * (step + halfWidth)
-      const top = landingTopAt(solids, lead, floorTop, rise)
+      const top = landingTopAt(solids, lead, floorTop, rise, maxDrop)
       if (top === null) {
         break
       }
-      if (top > floorTop + 2 && landingTopAt(solids, lead + direction * HOP_DROP_SLACK, floorTop, rise) === null) {
+      if (top > floorTop + 2 && landingTopAt(solids, lead + direction * HOP_DROP_SLACK, floorTop, rise, maxDrop) === null) {
         break
       }
       travel = step

@@ -49,7 +49,13 @@ export function conveyorCarryAt(
   grounded: boolean
 ): { id: string | null; speed: number } {
   if (!grounded) return { id: null, speed: 0 }
-  const belt = definitions.find((definition) => isStandingOn(actor, conveyorBox(definition), true))
+  const belt = definitions.find((definition) => {
+    const box = conveyorBox(definition)
+    // `isStandingOn` ignores the last pixel at each end; a belt pushes through the end it runs to, or an idle hero
+    // would stop there, balanced on the lip.
+    const speed = conveyorSpeed(definition)
+    return isStandingOn(actor, { ...box, left: box.left - (speed < 0 ? 1 : 0), right: box.right + (speed > 0 ? 1 : 0) }, true)
+  })
   return belt ? { id: belt.id, speed: conveyorSpeed(belt) } : { id: null, speed: 0 }
 }
 

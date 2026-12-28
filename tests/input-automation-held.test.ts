@@ -34,7 +34,8 @@ function fixture() {
     '../systems/Settings': settings,
     './ActionState': action,
     './rumble': { Rumble: { noteDevice: () => {} } },
-    './visibilityPause': load('src/input/visibilityPause.ts')
+    './visibilityPause': load('src/input/visibilityPause.ts'),
+    './inputDevice': load('src/input/inputDevice.ts')
   })
   const scene: any = { events: new EventEmitter() }
   const game = { events: new EventEmitter(), loop: { frame: 0 }, scene: { getScenes: () => [scene] } }

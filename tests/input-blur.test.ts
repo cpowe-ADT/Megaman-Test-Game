@@ -20,7 +20,7 @@ function fixture() {
   }
   const action=load('src/input/ActionState.ts')
   const settings=load('src/systems/Settings.ts',{'../input/ActionState':action,'../config/automation':{AUTOMATION:{enabled:true}},'../config/renderPolicy':load('src/config/renderPolicy.ts')})
-  const input=load('src/input/InputActions.ts',{'../audio':{default:{unlock:()=>{}}},'../systems/Settings':settings,'./ActionState':action,'./rumble':{Rumble:{noteDevice:()=>{}}},'./visibilityPause':load('src/input/visibilityPause.ts')})
+  const input=load('src/input/InputActions.ts',{'../audio':{default:{unlock:()=>{}}},'../systems/Settings':settings,'./ActionState':action,'./rumble':{Rumble:{noteDevice:()=>{}}},'./visibilityPause':load('src/input/visibilityPause.ts'),'./inputDevice':load('src/input/inputDevice.ts')})
   const config=load('src/player/config.ts')
   const combatModule=load('src/player/PlayerCombat.ts',{'../progression/upgrades':load('src/progression/upgrades.ts'),'./config':config})
   const controllerModule=load('src/player/PlayerController.ts')

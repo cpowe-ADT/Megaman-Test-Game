@@ -94,3 +94,20 @@ test('a toast slides in, rests and slides out in whole pixels', () => {
   const leaving = toastMotion(800, TOAST_OUT_MS / 2)
   assert.ok(leaving.alpha > 0 && leaving.alpha < 1 && Number.isInteger(leaving.offsetY))
 })
+
+test('toast lane: held under a dialogue panel it is out of sight, and it comes back where it was', () => {
+  const seen: boolean[] = []
+  const scene: any = new Proxy(function () {}, {
+    get: (_target, key) => (key === Symbol.toPrimitive ? () => 0 : ['x', 'y', 'width', 'height'].includes(String(key)) ? 0 : key === 'setVisible' ? (value: boolean) => { seen.push(value); return scene } : scene),
+    apply: () => scene
+  })
+  const lane = new ToastLane(scene)
+  lane.enqueue(radio('Iona line'))
+  lane.update(500)
+  assert.equal(seen.at(-1), true)
+  lane.hold()
+  assert.equal(seen.at(-1), false)
+  assert.equal(lane.getDebugState().text, 'Iona line', 'the line is kept')
+  lane.update(16)
+  assert.equal(seen.at(-1), true)
+})

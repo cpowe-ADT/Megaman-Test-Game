@@ -165,6 +165,12 @@ export class BossProjectileController {
     return before - this.pendingAttacks.length - this.scheduledShots.length
   }
 
+  /** Every pending spawn and scheduled shot goes, whatever its attack. */
+  cancelAllPending(): void {
+    this.pendingAttacks = []
+    this.scheduledShots = []
+  }
+
   onBossAttack(attack: AttackPattern, attackData?: any): void {
     this.options.playAttackSfx?.(String(attackData?.sfxName ?? attack?.name ?? 'ui_move'))
     if (!attack || !this.options.isEncounterActive()) {

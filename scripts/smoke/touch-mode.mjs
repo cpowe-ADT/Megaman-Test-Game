@@ -250,6 +250,9 @@ export async function runTouchModeScenario(name, deps) {
     // carrying dash speed (a plain jump has vx 0; a plain dash stays grounded). Found by id, not action.
     // Shielded: on a slow machine the first gunner wears the hero down here, and a flinch drops the press.
     await page.evaluate(() => window.__phaserGame.scene.getScene('Game').newPlayerRuntime.resetForRespawn(30000))
+    // From open floor: the walk above is timed, so at a high frame rate it ends against the shut jump gate, where no dash moves.
+    const beforeStep = await readState(page)
+    await page.evaluate(() => window.stageDebug.setPlayerX(60))
     await advanceFrames(page, 20) // The shield also holds jumps back for 120 ms.
     await waitForState(page, (state) => state.newPlayer?.locomotion?.grounded === true, 6000, 'standing on the floor before DASH JUMP')
     const beforeDashJump = await readState(page)
@@ -259,7 +262,7 @@ export async function runTouchModeScenario(name, deps) {
     // Every frame is watched in the page: the ledge ahead ends the dash speed soon, and polling can miss it.
     await page.evaluate((groundY) => {
       const game = window.__phaserGame
-      const seen = { frames: 0, airborneSpeed: 0, rise: 0 }
+      const seen = { frames: 0, airborneSpeed: 0, rise: 0, fromX: game.scene.getScene('Game').player.x }
       window.__dashJumpSeen = seen
       const watch = () => {
         const hero = game.scene.getScene('Game')?.player
@@ -275,7 +278,7 @@ export async function runTouchModeScenario(name, deps) {
     await advanceFrames(page, 5)
     await waitForPageCheck(page, () => window.__dashJumpSeen.airborneSpeed >= 250 || window.__dashJumpSeen.frames >= 240, 8000, 'the dash-jump')
     const dashJumpSeen = await page.evaluate(() => window.__dashJumpSeen)
-    assert.ok(dashJumpSeen.airborneSpeed >= 250 && dashJumpSeen.rise > 0, `tapping DASH JUMP leaves the ground at dash speed (${JSON.stringify(dashJumpSeen)})`)
+    assert.ok(dashJumpSeen.airborneSpeed >= 250 && dashJumpSeen.rise > 0, `tapping DASH JUMP leaves the ground at dash speed (${JSON.stringify({ ...dashJumpSeen, walkedTo: beforeStep.player?.x })})`)
     await holdById(page, 'dashJump', false)
     await capture('2-dash-jump')
     await waitForState(page, (state) => state.newPlayer?.locomotion?.grounded === true, 6000, 'landing after the dash-jump')

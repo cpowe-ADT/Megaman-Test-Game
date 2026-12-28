@@ -7,6 +7,7 @@ import {
   type DialoguePlaybackSnapshot
 } from '../narrative/DialoguePlayback'
 import { GAME_SIZE } from '../config/renderPolicy'
+import { DIALOGUE_BODY_LINE_SPACING, DIALOGUE_BODY_WIDTH } from './dialogueFit'
 import { dialoguePanelLayout, type DialoguePlacement } from './overlayLayout'
 import { PORTRAIT_ATLAS_KEY, PORTRAIT_FRAME_SIZE, portraitForSpeaker } from './dialoguePortraits'
 import { ensurePortraitAtlas } from './portraitAtlasLoader'
@@ -60,11 +61,11 @@ export class DialogueOverlayController {
       color: '#7de8ff'
     })
     this.bodyText = scene.add.text(TEXT_LEFT_WITH_PORTRAIT, layout.bodyY, '', {
-      fontFamily: 'monospace',
-      fontSize: '11px',
+      fontFamily: PIXEL_FONT,
+      fontSize: pixelFontSize(1),
       color: '#f4f8ff',
-      lineSpacing: 2,
-      wordWrap: { width: width - TEXT_LEFT_WITH_PORTRAIT - TEXT_LEFT, useAdvancedWrap: true },
+      lineSpacing: DIALOGUE_BODY_LINE_SPACING,
+      wordWrap: { width: DIALOGUE_BODY_WIDTH, useAdvancedWrap: true },
       fixedHeight: layout.bodyHeight
     })
     this.progressText = scene.add

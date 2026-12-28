@@ -11,7 +11,12 @@ export type ToastLaneItem = {
   text: string
   speaker?: string
   durationMs: number
+  /** The persistent hint presented while the lane is idle (`setStickyHint`); it ends when anything else is queued. */
+  sticky?: boolean
 }
+
+/** A sticky hint never runs out; a big finite number keeps the slide-out maths ordinary. */
+const STICKY_MS = 1e9
 
 export type ToastLaneSnapshot = {
   active: boolean
@@ -35,6 +40,8 @@ export class ToastLane {
   private current: ToastLaneItem | null = null
   private remainingMs = 0
   private elapsedMs = 0
+  /** A hint that stays until its verb is done or the room is left (V11-16): shown whenever the lane is idle, and as the device changes. */
+  private stickyHint: (() => string) | null = null
   private box: ToastBox = toastBox({ kind: 'toast', textWidth: 0, textHeight: 0, speakerWidth: 0 })
   /** Children sit at their resting screen positions; the container only carries the slide and the fade. */
   private readonly container: Phaser.GameObjects.Container
@@ -62,7 +69,13 @@ export class ToastLane {
 
   enqueue(item: ToastLaneItem): void {
     this.queue.push(item)
-    if (!this.current) this.next()
+    if (!this.current || this.current.sticky) this.next()
+  }
+
+  /** The persistent key hint: `read` is asked every frame, so a device switch rewrites it. Null removes it. */
+  setStickyHint(read: (() => string) | null): void {
+    this.stickyHint = read
+    if (this.current?.sticky || (!this.current && read)) this.next()
   }
 
   /**
@@ -75,12 +88,25 @@ export class ToastLane {
       if (this.queue[index].channel === channel) this.queue.splice(index, 1)
     }
     this.queue.unshift(...items.map((item) => ({ ...item, channel })))
-    if (!this.current || this.current.channel === channel) this.next()
+    if (!this.current || this.current.sticky || this.current.channel === channel) this.next()
+  }
+
+  /** Out of sight while the dialogue panel, which it would show through, is up; the next `update` brings it back where it was. */
+  hold(): void {
+    this.container.setVisible(false)
   }
 
   /** Call once per frame; paused scenes stop calling and the lane holds. */
   update(deltaMs: number): void {
     if (!this.current) return
+    if (this.current.sticky) {
+      const text = this.stickyHint?.() ?? null
+      if (text === null) return this.next()
+      if (text !== this.current.text) this.present({ ...this.current, text })
+      this.elapsedMs += deltaMs
+      this.applyMotion()
+      return
+    }
     this.remainingMs -= deltaMs
     this.elapsedMs += deltaMs
     if (this.remainingMs <= 0) this.next()
@@ -109,14 +135,22 @@ export class ToastLane {
   }
 
   private next(): void {
-    this.current = this.queue.shift() ?? null
-    if (!this.current) {
+    const text = this.queue.length === 0 ? this.stickyHint?.() ?? null : null
+    const item = this.queue.shift() ?? (text === null ? null : { kind: 'hint' as const, text, durationMs: STICKY_MS, sticky: true })
+    if (!item) {
+      this.current = null
       this.container.setVisible(false)
       return
     }
-    this.remainingMs = this.current.durationMs
     this.elapsedMs = 0
-    const { kind, speaker, text } = this.current
+    this.present(item)
+  }
+
+  /** Lays out and shows `item` as the current one (its own clock is the caller's). */
+  private present(item: ToastLaneItem): void {
+    this.current = item
+    this.remainingMs = item.durationMs
+    const { kind, speaker, text } = item
     this.speakerText.setText(speaker ? speaker.toUpperCase() : '').setVisible(Boolean(speaker))
     this.bodyText.setWordWrapWidth(toastWrapWidth(this.touchShown()), true).setText(text)
     this.box = toastBox({ kind, textWidth: this.bodyText.width, textHeight: this.bodyText.height, speakerWidth: speaker ? this.speakerText.width : 0 })
@@ -131,7 +165,7 @@ export class ToastLane {
 
   private applyMotion(): void {
     const { alpha, offsetY } = toastMotion(this.elapsedMs, this.remainingMs)
-    this.container.setAlpha(alpha).setY(offsetY)
+    this.container.setVisible(true).setAlpha(alpha).setY(offsetY)
   }
 
   /** A one-pixel outline with its corners cut: two steps for a pill, one for a box. */

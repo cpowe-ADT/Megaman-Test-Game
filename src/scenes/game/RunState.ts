@@ -106,20 +106,15 @@ export class RunState {
       if (!group) {
         return
       }
-      group.children.iterate((child) => {
-        const sprite = child as Phaser.Physics.Arcade.Sprite | undefined
-        if (!sprite?.active) {
-          return false
-        }
-        if (host.projectileSystem?.recycle(sprite)) {
-          return false
-        }
+      // A copy, not `children.iterate`: that stops at the first callback that returns false, and recycling edits the group.
+      for (const child of [...group.getChildren()]) {
+        const sprite = child as Phaser.Physics.Arcade.Sprite
+        if (!sprite.active || host.projectileSystem?.recycle(sprite)) continue
         const body = sprite.body as Phaser.Physics.Arcade.Body | undefined
         body?.setVelocity(0, 0)
         body && (body.enable = false)
         sprite.setActive(false).setVisible(false)
-        return false
-      })
+      }
     }
 
     disableGroup(host.playerBullets)

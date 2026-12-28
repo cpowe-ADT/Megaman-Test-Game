@@ -77,6 +77,15 @@ export function isSaberReachingWall(
   return isSaberInReach(hero.x, facing, face, reach)
 }
 
+/** The hero is within a few steps of the wall's face and level with it: time for the charge-shot tip (V11-16). */
+export const WALL_HINT_RANGE_PX = 112
+
+export function isNearBreakableWall(heroX: number, hero: { top: number; bottom: number }, wall: Box, range = WALL_HINT_RANGE_PX): boolean {
+  if (hero.bottom <= wall.top - 32 || hero.top >= wall.bottom + 32) return false
+  const gap = heroX < wall.left ? wall.left - heroX : heroX > wall.right ? heroX - wall.right : 0
+  return gap <= range
+}
+
 /**
  * A moving shot reaches the wall within the next frame (the platform collider recycles shots on
  * contact, so the adapter counts the hit one frame ahead): its box swept by one frame's travel overlaps.

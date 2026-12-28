@@ -27,6 +27,16 @@ test('the respawn rule counts the chase: an enemy that has to step off its beat 
   assert.deepEqual(respawnThreats({ ...tutorial, enemyMarkers }).map((threat) => threat.enemy), ['tutorial_gunner'])
 })
 
+test('the respawn rule counts the coast past the chase limit: a gunner 190px away that attacks is reported', () => {
+  const tutorial = CAMPAIGN_STAGES.tutorial_sentinel
+  const [checkpoint] = tutorial.arena.checkpoints
+  const x = checkpoint.x + 190
+  const enemyMarkers = tutorial.enemyMarkers.map((marker) =>
+    marker.id === 'tutorial_gunner' ? { ...marker, x, patrolMinX: x - 16, patrolMaxX: x + 16 } : marker
+  )
+  assert.deepEqual(respawnThreats({ ...tutorial, enemyMarkers }).map((threat) => threat.enemy), ['tutorial_gunner'])
+})
+
 for (const stage of STAGES) {
   test(`${stage.id}: no enemy can fire on a respawn point from its patrol`, () => {
     assert.deepEqual(respawnThreats(stage), [])

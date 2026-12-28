@@ -896,6 +896,7 @@ export class Game extends Phaser.Scene {
     }
 
     if (this.dialogueOverlay?.isActive()) {
+      this.toastLane?.hold()
       this.devUpdate()
       return
     }
@@ -906,6 +907,7 @@ export class Game extends Phaser.Scene {
       return
     }
     this.toastLane?.update(delta)
+    this.storyDirector?.tickPlay(delta)
 
     if (pauseState.skipUpdate) {
       this.bossBeats.update()

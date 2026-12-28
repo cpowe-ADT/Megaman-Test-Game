@@ -88,7 +88,8 @@ export const DIALOGUE_LINE_LIMITS: Record<DialogueTrigger, { min: number; max: n
   prologue: { min: 4, max: 12 },
   epilogue: { min: 9, max: 12 },
   credits: { min: 1, max: 40 },
-  finale_phase: { min: 1, max: 2 },
+  // Phases 1 and 2 are one ticker line; phase 3 is the blocking offer and refusal (V11-16), at most four short lines.
+  finale_phase: { min: 1, max: 4 },
   /** Rotated over the Continue row by the save's game-over count. */
   game_over: { min: 4, max: 4 },
   /** The Drill Hangar card (narration) and Iona's line; plays only with all eight capsule caches. */
