@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BOSS_MUSIC, MUSIC_ASSETS, STAGE_MUSIC } from '../src/audio/musicLibrary'
-import { PlaceholderAudioService } from '../src/audio/PlaceholderAudioService'
+import { MUSIC_LOAD_RETRIES, PlaceholderAudioService } from '../src/audio/PlaceholderAudioService'
 import { fakeGame } from './helpers/fakeAudio'
 
 function serviceFor(h: ReturnType<typeof fakeGame>): PlaceholderAudioService {
@@ -154,4 +154,77 @@ test('dialogue and pause hold the music down, and a scene that ends lets go', as
 test('title, ending and game over no longer share a track', () => {
   const keys = Object.values(MUSIC_ASSETS).map((asset) => asset.key)
   assert.equal(new Set(keys).size, keys.length, 'two cues share a track')
+})
+
+test('leaving right after a phase change silences both phases, not only the new one', async () => {
+  const h = fakeGame()
+  const service = serviceFor(h)
+  try {
+    service.playMusic(h.scene, 'boss', { bossId: 'glacier_ronin' })
+    await h.settle()
+    h.context.currentTime = 5.2
+    const wait = service.setMusicPhase(2)!
+    assert.ok(wait > 0.1, 'phase one still sounds until the bar line')
+    h.context.currentTime = 5.25
+    service.stopMusic()
+    assert.equal(h.sources.length, 2)
+    for (const source of h.sources) assert.ok(source.stoppedAt! < 5.25 + 0.3, `stops at ${source.stoppedAt}`)
+  } finally {
+    h.restore()
+  }
+})
+
+test('a phase change that comes while the boss song loads is applied when it starts', async () => {
+  const h = fakeGame({ holdFetches: true })
+  const service = serviceFor(h)
+  try {
+    service.playMusic(h.scene, 'boss', { bossId: 'pyro_maw' })
+    assert.equal(service.setMusicPhase(2), null)
+    await h.release('boss_pyro_maw')
+    assert.equal(service.getDebugState().musicPhase, 2)
+  } finally {
+    h.restore()
+  }
+})
+
+test('a track that never loads is tried a few times, then left alone', async () => {
+  const h = fakeGame()
+  const service = serviceFor(h)
+  const retries: (() => void)[] = []
+  const scene = { ...(h.scene as object), time: { delayedCall: (_ms: number, retry: () => void) => { retries.push(retry) } } }
+  const heldFetch = globalThis.fetch
+  const logged = console.error
+  let fetches = 0
+  globalThis.fetch = (async () => { fetches += 1; return new Response(null, { status: 404 }) }) as typeof fetch
+  console.error = () => {}
+  try {
+    service.playMusic(scene as never, 'title')
+    await h.settle()
+    for (let round = 0; round < 10 && retries.length > 0; round += 1) {
+      retries.shift()!()
+      await h.settle()
+    }
+    assert.equal(fetches, 1 + MUSIC_LOAD_RETRIES)
+  } finally {
+    console.error = logged
+    globalThis.fetch = heldFetch
+    h.restore()
+  }
+})
+
+test('a tap wakes a context that iOS interrupted, and the asked-for song starts', async () => {
+  const h = fakeGame()
+  const service = serviceFor(h)
+  try {
+    h.context.state = 'interrupted'
+    h.context.resume = async () => { h.context.state = 'running' }
+    service.unlock()
+    await h.settle()
+    assert.equal(service.getDebugState().unlocked, true)
+    service.playMusic(h.scene, 'title')
+    await h.settle()
+    assert.equal(h.sounding().length, 1)
+  } finally {
+    h.restore()
+  }
 })

@@ -24,6 +24,8 @@ type Voice = {
  */
 export class MusicPlayer {
   private voice?: Voice
+  /** The phase that still sounds until the bar line its successor starts on. */
+  private readonly leaving = new Set<Voice>()
   private chain?: { context: AudioContext; input: GainNode; sting: GainNode; filter: BiquadFilterNode; volume: GainNode }
   private volume = 1
   private readonly ducks = new Set<MusicDuckState>()
@@ -62,6 +64,7 @@ export class MusicPlayer {
   /** Starts a song now or at context time `at`; whatever plays fades out from now. */
   play(key: string, buffer: AudioBuffer, loop: MusicLoop, volume: number, at?: number): boolean {
     const context = this.context()
+    this.volume = volume // before the chain exists, so the first song never opens at full level
     const chain = this.ensureChain()
     if (!context || !chain) return false
     this.stop()
@@ -74,7 +77,10 @@ export class MusicPlayer {
   stop(fadeSeconds = MUSIC_FADE_OUT_SECONDS): void {
     const voice = this.voice
     this.voice = undefined
-    if (voice) this.release(voice, this.context()?.currentTime ?? 0, fadeSeconds)
+    const now = this.context()?.currentTime ?? 0
+    if (voice) this.release(voice, now, fadeSeconds)
+    this.leaving.forEach((outgoing) => this.release(outgoing, now, fadeSeconds))
+    this.leaving.clear()
   }
 
   /** Jumps to the other phase of a boss song on the next bar line. Returns the wait in seconds, or null. */
@@ -92,6 +98,7 @@ export class MusicPlayer {
     const wait = context.currentTime < voice.startedAt ? voice.startedAt - context.currentTime : secondsToNextBar(current, barSeconds, position)
     const when = context.currentTime + wait
     this.voice = this.startVoice(context, chain.input, voice.key, buffer, voice.loop, phase, when, phaseEntry(voice.loop, phase))
+    this.leaving.add(voice)
     this.release(voice, when, 0.01)
     return wait
   }
@@ -137,6 +144,7 @@ export class MusicPlayer {
     const voice: Voice = { key, loop, source, gain, phase, startedAt: when, offset }
     source.onended = () => {
       gain.disconnect()
+      this.leaving.delete(voice)
       if (this.voice !== voice) return
       this.voice = undefined
       this.onEnded?.(key)
@@ -146,6 +154,7 @@ export class MusicPlayer {
 
   private release(voice: Voice, when: number, fadeSeconds: number): void {
     try {
+      voice.gain.gain.cancelScheduledValues(when)
       voice.gain.gain.setValueAtTime(1, when)
       voice.gain.gain.linearRampToValueAtTime(0, when + fadeSeconds)
       voice.source.stop(when + fadeSeconds + 0.01)
