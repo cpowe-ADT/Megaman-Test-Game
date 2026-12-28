@@ -424,7 +424,7 @@ storyPanels.ts 51: Part 12i (EVAL-P8-003): the...
 TitleBackdrop.ts 119: (no header)
 titleAttract.ts 59: (no header)
 
-## scripts/ (126 files)
+## scripts/ (127 files)
 ### scripts
 check-dist-runtime-assets.mjs 137: (no header)
 check-public-build.mjs 111: Prompt 08 8.5...
@@ -497,6 +497,7 @@ palette_skin.py 80: Make a palette skin of an...
 rebuild_core_runtime_atlases.py 779: (no header)
 rebuild_enemy_runtime_atlases.py 154: (no header)
 rebuild_roster_runtime_atlases.py 338: (no header)
+recolor_omega_portrait_v11.py 45: V11-12: Omega's portrait...
 test_hf_sheet_to_atlas.py 237: (no header)
 validate-manifest.mjs 77: (no header)
 ### scripts/story
