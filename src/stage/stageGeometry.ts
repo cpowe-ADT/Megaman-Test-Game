@@ -56,42 +56,23 @@ export function stageVerticalTop(
   return Math.min(0, ...segmentTops, ...lockTops)
 }
 
-/** A piece of a parallax layer: world y, height and texture offset; `storey` 0 is the first screen, 1 and up repeat it above. */
-export type BackdropSpan = { y: number; height: number; tileY: number; storey: number }
-
-/**
- * The world-y spans a parallax layer tiles across (`StageBackdrop`, EVAL-P13-003): the first-screen copy
- * from the layer's authored y down to the floor and, in a room taller than one screen, a copy per storey
- * above it. A storey is the whole picture, `horizonY` (the farthest layer's top) down to the floor, so
- * the layers keep their places against each other all the way up.
- */
-export function backdropLayerSpans(layerY: number, top: number, height: number, horizonY: number): BackdropSpan[] {
-  const spans: BackdropSpan[] = [{ y: layerY, height: Math.max(16, height - layerY), tileY: 0, storey: 0 }]
-  const period = height - horizonY
-  for (let storey = 1; period > 0 && height - storey * period > top; storey += 1) {
-    const artTop = layerY - storey * period
-    const y = Math.max(top, artTop)
-    const bottom = height - storey * period
-    if (bottom > y) spans.push({ y, height: bottom - y, tileY: y - artTop, storey })
-  }
-  return spans
-}
-
 /** The farthest layer's top: the skyline's picture starts here and flat sky fills the rows above it. */
 export function backdropHorizonY(layers: readonly { y: number }[]): number {
   return layers.length > 0 ? Math.min(...layers.map((layer) => layer.y)) : 0
 }
 
-/** Camera climb, game px, over which the storeys above fade in. */
-export const STOREY_FADE_IN_PX = 48
+/** Of each pixel the camera climbs, how much the skyline sinks: far scenery hardly moves, so one picture serves any room height. */
+const CLIMB_PARALLAX = 0.12
+/** The most the skyline sinks, which keeps the picture over the lower half of the frame in the tallest room. */
+export const CLIMB_SHIFT_MAX_PX = 48
 
 /**
- * Alpha of the storeys above the first screen. At rest they are off: the rows over the skyline are open
- * sky, not the feet of the next copy. They fade in as a tall room's camera climbs, so a climb never runs
- * into a blank band ("graphics disappear at the top of the stage", 13b.2).
+ * How far down the screen the backdrop sits for a camera climb (`scrollY` below 0), whole game px. The layers
+ * stay with the camera and reach under the frame, so no climb shows a blank band ("graphics disappear at the top
+ * of the stage", 13b.2) or a second copy of the picture standing on its own floor.
  */
-export function upperStoreyAlpha(scrollY: number): number {
-  return Math.min(1, Math.max(0, -scrollY / STOREY_FADE_IN_PX))
+export function backdropClimbShift(scrollY: number): number {
+  return Math.min(CLIMB_SHIFT_MAX_PX, Math.max(0, Math.round(-scrollY * CLIMB_PARALLAX)))
 }
 
 const SKY_BAND_PX = 12
@@ -112,11 +93,6 @@ export function skyBands(horizonY: number, skyColor: number): Array<{ y: number;
 export function tintColor(color: number, tint = 0xffffff): number {
   const channel = (shift: number) => Math.round((((color >> shift) & 0xff) * ((tint >> shift) & 0xff)) / 255)
   return (channel(16) << 16) | (channel(8) << 8) | channel(0)
-}
-
-/** The highest world-y these spans reach: for "the backdrop covers the camera's full vertical bounds". */
-export function backdropCoverageTop(spans: readonly { y: number }[]): number {
-  return Math.min(...spans.map((span) => span.y))
 }
 
 /** The camera's reachable vertical scroll, world px: from the stage's tallest room top down to the first screen (0). */

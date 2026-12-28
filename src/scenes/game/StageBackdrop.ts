@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import { GAME_HEIGHT, GAME_WIDTH } from '../../config/renderPolicy'
 import { getCampaignStage } from '../../content/campaign'
-import { backdropHorizonY, backdropLayerSpans, skyBands, stageVerticalTop, tintColor, upperStoreyAlpha } from '../../stage/stageGeometry'
+import { backdropClimbShift, backdropHorizonY, CLIMB_SHIFT_MAX_PX, skyBands, tintColor } from '../../stage/stageGeometry'
 import { hazardStripPattern } from '../../mechanics/mechanicsVisuals'
 import { killPitGaps } from '../../boss/bossRoomLayout'
 import { StageAtmosphere } from './StageAtmosphere'
@@ -14,9 +14,9 @@ const PIT_SLAG_DEPTH_PX = 10
 
 /**
  * The stage backdrop (sky, parallax layers) and the slag at the bottom of each pit; moved out of `Game.ts`
- * (EVAL-P6-009). It covers the stage's whole vertical extent: a stage with a two-screen room (Heat Works'
- * climb, the tutorial shaft) repeats its layers above the first screen, faded in as the camera climbs. Over
- * the skyline the sky takes the far layer's own top colour (V11-10: the HUD band used to hide those rows).
+ * (EVAL-P6-009). The picture stays with the camera: in a two-screen room (Heat Works' climb, the tutorial
+ * shaft) it only sinks a little as the camera climbs. Over the skyline the sky takes the far layer's own top
+ * colour (V11-10: the HUD band used to hide those rows).
  * Game pixels throughout, not `scene.scale` (canvas pixels: the parallax canvases were 252*scale tall, 32MB
  * at scale 6).
  *
@@ -28,6 +28,8 @@ const PIT_SLAG_DEPTH_PX = 10
  */
 /** Width of a parallax strip: the view plus a margin for sub-pixel scroll. */
 export const PARALLAX_STRIP_WIDTH = GAME_WIDTH + 8
+/** The sky reaches past the frame, so a camera shake never shows its edge. */
+const SKY_MARGIN_PX = 16
 
 /** Where a view-wide strip sits for a camera scroll: world x `scrollX * factor` shows on screen at 0. */
 export function parallaxStripX(scrollX: number, scrollFactorX: number): number {
@@ -36,7 +38,7 @@ export function parallaxStripX(scrollX: number, scrollFactorX: number): number {
 
 export class StageBackdrop {
   private layers: Phaser.GameObjects.TileSprite[] = []
-  private strips: Array<{ sprite: Phaser.GameObjects.TileSprite; factor: number; storey: number; alpha: number }> = []
+  private strips: Array<{ sprite: Phaser.GameObjects.TileSprite; factor: number; y: number }> = []
   private followingCamera = false
   private graphics?: Phaser.GameObjects.Graphics
   private slag?: Phaser.GameObjects.Graphics
@@ -44,7 +46,7 @@ export class StageBackdrop {
 
   constructor(private readonly scene: Phaser.Scene) {}
 
-  /** Parallax layer sprites drawn, the upward copies included (`render_game_to_text().visuals.backgroundLayerCount`). */
+  /** Parallax layer sprites drawn (`render_game_to_text().visuals.backgroundLayerCount`). */
   get layerCount(): number {
     return this.layers.length
   }
@@ -71,38 +73,31 @@ export class StageBackdrop {
     const { scene } = this
     const stage = getCampaignStage(stageId)
     const height = GAME_HEIGHT
-    const top = stageVerticalTop(stage.arena, height)
     const layers = stage.arena.background?.layers ?? []
     const baseColor = Phaser.Display.Color.HexStringToColor(stage.arena.background.baseColor).color
     const horizonY = backdropHorizonY(layers)
     const skyColor = this.skyColor(layers.find((layer) => layer.y === horizonY), baseColor)
     const sky = skyBands(horizonY, skyColor)
-    const backdrop = scene.add.graphics().setDepth(-50)
-    backdrop.fillStyle(skyColor, 1).fillRect(0, 0, worldWidth, height)
-    if (top < 0) backdrop.fillStyle(sky[0]?.color ?? skyColor, 1).fillRect(0, top, worldWidth, -top)
-    sky.forEach((band) => backdrop.fillStyle(band.color, 1).fillRect(0, band.y, worldWidth, band.height))
+    const skyWidth = GAME_WIDTH + SKY_MARGIN_PX * 2
+    const overhead = CLIMB_SHIFT_MAX_PX + SKY_MARGIN_PX
+    const backdrop = scene.add.graphics().setDepth(-50).setScrollFactor(0)
+    backdrop.fillStyle(skyColor, 1).fillRect(-SKY_MARGIN_PX, 0, skyWidth, height + SKY_MARGIN_PX)
+    backdrop.fillStyle(sky[0]?.color ?? skyColor, 1).fillRect(-SKY_MARGIN_PX, -overhead, skyWidth, overhead)
+    sky.forEach((band) => backdrop.fillStyle(band.color, 1).fillRect(-SKY_MARGIN_PX, band.y, skyWidth, band.height))
     this.graphics = backdrop
     layers.forEach((layer, index) => {
       if (!scene.textures.exists(layer.key)) {
         return
       }
-      const spans = backdropLayerSpans(layer.y, top, height, horizonY)
-      for (const span of spans) {
-        const tileSprite = scene.add
-          .tileSprite(0, span.y, Math.min(worldWidth, PARALLAX_STRIP_WIDTH), span.height, layer.key)
-          .setOrigin(0, 0)
-          .setScrollFactor(layer.scrollFactorX, 1)
-          .setDepth(-40 + index)
-        tileSprite.tilePositionY = span.tileY
-        if (typeof layer.alpha === 'number') {
-          tileSprite.setAlpha(layer.alpha)
-        }
-        if (typeof layer.tint === 'number') {
-          tileSprite.setTint(layer.tint)
-        }
-        this.layers.push(tileSprite)
-        this.strips.push({ sprite: tileSprite, factor: layer.scrollFactorX, storey: span.storey, alpha: layer.alpha ?? 1 })
-      }
+      const tileSprite = scene.add
+        .tileSprite(0, layer.y, Math.min(worldWidth, PARALLAX_STRIP_WIDTH), Math.max(16, height - layer.y), layer.key)
+        .setOrigin(0, 0)
+        .setScrollFactor(layer.scrollFactorX, 0)
+        .setDepth(-40 + index)
+      if (typeof layer.alpha === 'number') tileSprite.setAlpha(layer.alpha)
+      if (typeof layer.tint === 'number') tileSprite.setTint(layer.tint)
+      this.layers.push(tileSprite)
+      this.strips.push({ sprite: tileSprite, factor: layer.scrollFactorX, y: layer.y })
     })
     if (this.strips.length > 0) {
       this.followCamera()
@@ -125,9 +120,10 @@ export class StageBackdrop {
   /** Keeps each view-wide strip under the camera and its texture in phase with the world-wide layer it replaces. */
   private followCamera(): void {
     const { scrollX, scrollY } = this.scene.cameras.main
-    const upper = upperStoreyAlpha(scrollY)
-    for (const { sprite, factor, storey, alpha } of this.strips) {
-      if (storey > 0) sprite.setAlpha(alpha * upper).setVisible(upper > 0)
+    const shift = backdropClimbShift(scrollY)
+    this.graphics?.setY(shift)
+    for (const { sprite, factor, y } of this.strips) {
+      sprite.y = y + shift
       const x = parallaxStripX(scrollX, factor)
       sprite.x = x
       sprite.tilePositionX = x

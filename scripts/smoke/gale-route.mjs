@@ -328,7 +328,8 @@ export async function runGaleRouteScenario(name, { outputDir, storyUrl, readStat
     await capture('subtank')
     await place(3230, 214)
     await standing('before the office roof')
-    const roof = await drive({ clearEnemies: true, targetX: 3624, maxFrames: 400, jumps: [{ atX: 3250, hold: 20 }, { atX: 3330, hold: 16 }, { atX: 3426, hold: 16 }] })
+    // The hop has to rise past the roof's edge before it reaches it: safe up to x 3246 with the wall under it broken.
+    const roof = await drive({ clearEnemies: true, targetX: 3624, maxFrames: 400, jumps: [{ atX: 3240, hold: 20 }, { atX: 3330, hold: 16 }, { atX: 3426, hold: 16 }] })
     evidence.roof = roof
     assert.ok(roof.x >= 3624 && roof.minY < 150 && roof.hp > 0, `ran the office roof into the mast (${JSON.stringify(roof)})`)
     mark('f')

@@ -2,46 +2,43 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CAMPAIGN_STAGES } from '../src/content/campaign.ts'
 import {
-  backdropCoverageTop,
+  backdropClimbShift,
   backdropHorizonY,
-  backdropLayerSpans,
   blendOpaqueColor,
   cameraScrollRange,
   skyBands,
   stageVerticalTop,
-  STOREY_FADE_IN_PX,
-  tintColor,
-  upperStoreyAlpha
+  CLIMB_SHIFT_MAX_PX,
+  tintColor
 } from '../src/stage/stageGeometry.ts'
 import { initialCameraFollowState, snapScrollToGamePixel, stepCameraFollow } from '../src/scenes/game/cameraFollow.ts'
 import { verticalSegmentRoom } from '../src/mechanics/roomLock.ts'
 import { GAME_HEIGHT, GAME_WIDTH } from '../src/config/renderPolicy.ts'
 
-// 13b.2 (EVAL-P13-003): "graphics disappear at the top of the stage" was a gap between a parallax layer's
-// copies. For every campaign stage, the farthest (opaque) layer must cover every row from the skyline up to
-// the highest the camera can scroll, and every nearer layer must stand on each storey's floor.
-test('every stage backdrop covers the camera\'s full vertical bounds, storey by storey', () => {
+// 13b.2 (EVAL-P13-003): "graphics disappear at the top of the stage". The picture goes with the camera, so from
+// every reachable height it must fill the frame from its skyline down, with the skyline in the upper half.
+test('every stage backdrop fills the frame from any height the camera can reach', () => {
+  let tallStages = 0
   for (const [stageId, stage] of Object.entries(CAMPAIGN_STAGES)) {
-    const top = stageVerticalTop(stage.arena, GAME_HEIGHT)
+    const range = cameraScrollRange(stageVerticalTop(stage.arena, GAME_HEIGHT))
+    if (range.min < 0) tallStages += 1
     const layers = stage.arena.background?.layers ?? []
-    const horizonY = backdropHorizonY(layers)
-    const period = GAME_HEIGHT - horizonY
-    const far = backdropLayerSpans(horizonY, top, GAME_HEIGHT, horizonY)
-    for (let row = Math.min(top, horizonY); row < GAME_HEIGHT; row += 1) {
-      assert.equal(far.filter((span) => row >= span.y && row < span.y + span.height).length, 1, `${stageId}: row ${row} has exactly one copy of the far layer`)
-    }
-    if (top < 0) assert.equal(backdropCoverageTop(far), top, `${stageId}: the far layer reaches the camera's highest row`)
-    for (const layer of layers) {
-      for (const span of backdropLayerSpans(layer.y, top, GAME_HEIGHT, horizonY)) {
-        assert.equal(span.y + span.height, GAME_HEIGHT - span.storey * period, `${stageId} layer '${layer.key}': storey ${span.storey} stands on its floor`)
-        assert.equal(span.y - span.tileY, layer.y - span.storey * period, `${stageId} layer '${layer.key}': storey ${span.storey} keeps the art's phase`)
-      }
+    let last = -1
+    for (let scrollY = range.max; scrollY >= range.min; scrollY -= 1) {
+      const shift = backdropClimbShift(scrollY)
+      assert.ok(shift >= Math.max(0, last) && shift - Math.max(0, last) <= 1, `${stageId}: the skyline sinks without a jump at ${scrollY}`)
+      last = shift
+      assert.ok(backdropHorizonY(layers) + shift <= GAME_HEIGHT / 2, `${stageId}: the skyline stays in the upper half at ${scrollY}`)
     }
   }
+  assert.ok(tallStages > 0, 'the campaign still has a stage taller than one screen')
+  assert.equal(backdropClimbShift(0), 0, 'at rest the art stands where it was authored')
+  assert.equal(backdropClimbShift(40), 0)
+  assert.equal(backdropClimbShift(-10000), CLIMB_SHIFT_MAX_PX)
 })
 
 // V11-10: with the HUD band gone, the rows over the skyline are on screen at rest.
-test('at rest the rows over the skyline are sky in the art\'s own colour, never the feet of the next storey', () => {
+test('at rest the rows over the skyline are sky in the art\'s own colour, stepping darker to the frame\'s top', () => {
   const sky = 0x0d192e
   const bands = skyBands(60, sky)
   assert.deepEqual(bands.map((band) => band.y), [0, 12, 24, 36, 48])
@@ -49,9 +46,6 @@ test('at rest the rows over the skyline are sky in the art\'s own colour, never 
   assert.equal(bands[bands.length - 1].color, sky, 'the lowest band meets the art without a line')
   assert.ok(bands[0].color < sky, 'and the frame\'s top is darker')
   assert.deepEqual(skyBands(0, sky), [])
-  assert.equal(upperStoreyAlpha(0), 0)
-  assert.equal(upperStoreyAlpha(-STOREY_FADE_IN_PX / 2), 0.5)
-  assert.equal(upperStoreyAlpha(-252), 1)
   assert.equal(tintColor(0xff8040, 0xffffff), 0xff8040)
   assert.equal(tintColor(0xff8040, 0x808080), 0x804020)
 })

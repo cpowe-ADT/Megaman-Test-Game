@@ -63,6 +63,8 @@ export async function runInputLifecycleScenario(name, { openGameplayPage, closeG
       await page.keyboard.down('ArrowRight')
       await waitForState(page, s => Number(s.player?.vx) > 0)
       await page.keyboard.up('ArrowRight')
+      // Three Buster pellets at once is the limit and pause freezes them in flight; a fourth press would rightly fire nothing.
+      await waitForState(page, s => s.projectiles?.playerActive === 0)
       await page.keyboard.down('x')
       await advanceFrames(page, 3)
       await page.keyboard.up('x')
