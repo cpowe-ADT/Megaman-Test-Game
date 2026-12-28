@@ -36,7 +36,8 @@ import type { BossRoomFeatures } from '../../boss/bossRoomLayout'
  *                            alcove over it, the second gust to ledge D (a dash jump clears it too) and over
  *                            the right wall; then the cable run: a landing wide enough for a dash jump the
  *                            gust over-carried, a carrier ferry over a 304px gap, a laser eye on a vane
- *   11-12 preboss 4928-5824  the breather (bonus pickup), the spike lane, the last pit, checkpoint 4 on the
+ *   11-12 preboss 4928-5824  the breather (bonus pickup), two closing pits under a tailwind and a headwind, the
+ *                            last pit, checkpoint 4 on the
  *                            landing before the boss door
  *
  * Measured on this build (`output/gale-probe`, 2026-09-30, this stage's floor, under the actor ceiling): a held
@@ -156,11 +157,17 @@ export const GALE_VIXEN_FLOOR_GAPS: FloorGap[] = [
   { x: 1056, width: 272 },
   { x: 1456, width: 352 },
   { x: 4752, width: 304 },
+  // V11-14: the stage ends on the wind: two 112px pits with a 64px deck between, a tailwind over the first and a
+  // headwind (half a beat behind it) over the second; then 48px of floor and the last pit.
+  { x: 5168, width: 112 },
+  { x: 5344, width: 112 },
   { x: 5504, width: 96 }
 ]
 
 /** The gaps a gust blows over (the rest are ridden on a carrier or plainly jumped). */
 export const GALE_VIXEN_GUST_GAPS = ['gale_gust_teach', 'gale_gust_esc'] as const
+/** The closing pits' gusts: a tailwind, then a headwind half a beat behind it (a plain jump clears both in a calm). */
+export const GALE_VIXEN_END_GUSTS = ['gale_gust_end_tail', 'gale_gust_end_head'] as const
 
 export const GALE_VIXEN_HAZARDS: StageHazardDefinition[] = [
   spike('gale_spike_intro_1', 240),
@@ -168,8 +175,9 @@ export const GALE_VIXEN_HAZARDS: StageHazardDefinition[] = [
   spike('gale_spike_dock', 2640),
   spike('gale_spike_roof_1', 3360, 168),
   spike('gale_spike_roof_2', 3456, 168),
-  spike('gale_spike_lane_1', 5232),
-  spike('gale_spike_lane_2', 5392),
+  // The old spike lane's two spikes now stand on the cable landing (V11-14).
+  spike('gale_spike_lane_1', 4560, 196),
+  spike('gale_spike_lane_2', 4620, 196),
   spike('gale_spike_last', 5664)
 ]
 
@@ -205,6 +213,9 @@ export const GALE_VIXEN_WIND_ZONES: WindZoneDefinition[] = [
   // The two gust gaps: from 8px past the take-off rim to the landing rim, up to the top of a jump's arc.
   gust('gale_gust_teach', 568, 832, 90, BOTTOM, 1),
   gust('gale_gust_esc', 1464, 1808, 90, BOTTOM, 1),
+  // The closing pits (V11-14): from 8px past each take-off rim to the landing rim.
+  gust('gale_gust_end_tail', 5176, 5280, 90, BOTTOM, 1),
+  gust('gale_gust_end_head', 5352, 5456, 90, BOTTOM, -1, { phaseMs: GALE_VIXEN_MAST_GUST_PHASE_MS }),
   // The heart gust: high over the dock (under it the floor is still), lighter than the route's.
   gust('gale_gust_heart', 1968, 2400, -60, 90, 1, { strength: { force: 900, maxSpeed: 150 } }),
   // The mid-boss room: a band over the floor (the twins stay in view over it).
@@ -270,9 +281,9 @@ export const GALE_VIXEN_ENEMIES: EnemyLevelMarker[] = [
   enemy('gale_mast_eye', 'enemy_laser_eye', 4210, laneOver(-36)),
   enemy('gale_cable_drone', 'enemy_drone', 4900, 120),
   enemy('gale_cable_eye', 'enemy_laser_eye', 5096, laneOver(212)),
-  enemy('gale_pre_hopper', 'enemy_shock_hopper', 5310, standingOn(FLOOR)),
+  enemy('gale_pre_hopper', 'enemy_shock_hopper', 5130, standingOn(FLOOR)),
   enemy('gale_pre_drone', 'enemy_drone', 5440, 130),
-  enemy('gale_pre_gunner', 'enemy_gunner_bot', 5460, standingOn(FLOOR), [5430, 5490])
+  enemy('gale_pre_gunner', 'enemy_gunner_bot', 4700, standingOn(196), [4670, 4725])
 ]
 
 /**

@@ -15,7 +15,7 @@ import {
   GALE_VIXEN_BEAT,
   GALE_VIXEN_CARRIER_BEAT,
   GALE_VIXEN_GUST,
-  GALE_VIXEN_GUST_GAPS,
+  GALE_VIXEN_GUST_GAPS, GALE_VIXEN_END_GUSTS,
   GALE_VIXEN_MAST,
   GALE_VIXEN_MIDBOSS_MARKERS
 } from '../src/content/stages/galeVixen.ts'
@@ -105,11 +105,18 @@ test('Weather District route: thirteen screens, four checkpoints clear of every 
   const carriers = stage.laneSwaps ?? []
   let gustGaps = 0
   let ferryGaps = 0
+  let endGaps = 0
   for (const gap of gaps) {
     const far = gap.x + gap.width
     const gust = winds.find((zone) => zone.rect.x < far && zone.rect.x + zone.rect.width > gap.x && zone.rect.y + zone.rect.height >= FLOOR)
     const ferry = carriers.find((pair) => pair.stations[0] > gap.x && pair.stations[1] < far)
-    if (gust) {
+    if (gust && (GALE_VIXEN_END_GUSTS as readonly string[]).includes(gust.id)) {
+      // V11-14: the closing pits are plain-jumpable in a calm; the wind (a tailwind, then a headwind half a beat behind) is the test.
+      endGaps += 1
+      assert.ok(gap.width + BODY_PX <= PLAIN_JUMP_PX - 48, `${gust.id}: a running jump clears ${gap.width}px in a calm`)
+      assert.deepEqual([gust.rect.x, gust.rect.x + gust.rect.width], [gap.x + 8, far], `${gust.id}: from 8px past the take-off rim to the landing rim`)
+      assert.ok((gust.timing?.offMs ?? 0) >= 1200, `${gust.id} leaves a lull`)
+    } else if (gust) {
       // The gust is the way: a dash jump from the rim falls short, a running jump it carries clears it.
       gustGaps += 1
       assert.ok(GALE_VIXEN_GUST_GAPS.includes(gust.id as (typeof GALE_VIXEN_GUST_GAPS)[number]), `${gust.id} is a gust gap`)
@@ -134,6 +141,12 @@ test('Weather District route: thirteen screens, four checkpoints clear of every 
     }
   }
   assert.ok(gustGaps >= 2 && ferryGaps >= 2, `${gustGaps} gust gaps, ${ferryGaps} ferries`)
+  assert.equal(endGaps, 2, 'the stage ends on two wind pits')
+  const tail = winds.find((zone) => zone.id === 'gale_gust_end_tail')!
+  const head = winds.find((zone) => zone.id === 'gale_gust_end_head')!
+  assert.deepEqual([tail.direction, head.direction], [1, -1], 'a tailwind, then a headwind')
+  assert.equal(head.timing!.phaseMs - tail.timing!.phaseMs, 1800, 'the headwind runs half a beat behind')
+  assert.ok(head.rect.x - (tail.rect.x + tail.rect.width) >= 64, 'a deck of 64px or more between the pits')
   const widestGust = Math.max(...gaps.filter((gap) => winds.some((zone) => zone.rect.x === gap.x + 8)).map((gap) => gap.width))
   assert.ok(widestGust - BODY_PX / 2 > DASH_JUMP_PX + 16, `the widest gust gap (${widestGust}px) is past a dash jump`)
   const hazards = stage.hazards.map(resolveHazard)
