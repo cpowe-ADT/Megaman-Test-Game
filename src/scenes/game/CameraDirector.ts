@@ -3,6 +3,7 @@ import { getCampaignStage } from '../../content/campaign'
 import { getBossRoomCameraBounds } from '../../content/stageArenaLayout'
 import { GAME_HEIGHT, GAME_WIDTH } from '../../config/renderPolicy'
 import { Settings } from '../../systems/Settings'
+import { Rumble } from '../../input/rumble'
 import { clampScroll } from '../../config/hdRenderMath'
 import { tickHitstopFrames } from '../../player/config'
 import { CONTACT_HIT_FEEL, isWeaknessContact, resolveShakeRequest, shotContactKind, type ContactHitKind, type ShakeConfig } from '../../player/hitFeel'
@@ -128,6 +129,7 @@ export class CameraDirector {
     this.trace(this.contactHits, { kind, frames, atMs: this.nowMs() })
     if (frames > 0) {
       this.onHitstop(frames, kind)
+      Rumble.play({ type: 'hitstop', frames })
     }
     if (feel.shake) {
       this.onCameraShake(feel.shake)
@@ -165,6 +167,7 @@ export class CameraDirector {
     const shake = resolveShakeRequest(config, { running, intensity: this.activeShakeIntensity })
     if (!shake) return
     this.activeShakeIntensity = shake.intensity
+    Rumble.play({ type: 'shake', ...shake })
     // Shake amplitude is intensity * canvas width * zoom; the HD canvas is already zoom times wider.
     camera.shake(shake.duration, shake.intensity / Math.max(1, camera.zoom), true)
   }

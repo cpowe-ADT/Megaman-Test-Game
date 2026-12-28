@@ -3,6 +3,7 @@ import AudioService from '../../audio'
 import { BOSS_ROSTER } from '../../bosses/roster'
 import type { BossId } from '../../bosses/types'
 import type { EnemySpawner } from '../../enemy'
+import { Rumble } from '../../input/rumble'
 import type { NewPlayerRuntime } from '../../player/NewPlayerRuntime'
 import type { PlayerDamageRequest, PlayerDamageResult } from '../../player/types'
 import type { ProjectileCollisionRouter, ProjectileSystem } from '../../projectiles'
@@ -274,6 +275,7 @@ export class HitWires {
       host.segmentTelemetry = host.segmentTelemetry ?? new SegmentTelemetry()
       host.segmentTelemetry.recordDamage(segmentIdFor(host.activeStageId, host.currentCheckpointIndex), result.amount)
       AudioService.playSfx('player_hit')
+      Rumble.play({ type: 'hurt', heavy: request.tier ? request.tier === 'heavy' : request.amount >= 2 })
       if (player.active) {
         player.setTint(0xff6b6b)
         host.time.delayedCall(140, () => {

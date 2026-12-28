@@ -427,6 +427,33 @@ test('5.2-5 DeathSequence plays player_death, freezes 250ms, bursts at 250 and r
   assert.ok((death.trace?.respawnedAtMs ?? 0) - (death.trace?.diedAtMs ?? 0) >= 900)
 })
 
+test('V11-04 the last life plays the same death beats, then Game Over in place of the respawn', () => {
+  const timers: Array<{ delay: number; callback: () => void }> = []
+  const runtime: string[] = []
+  const { host, log } = makeDeathHost({
+    playerLives: 1,
+    time: { now: 0, delayedCall: (delay: number, callback: () => void) => timers.push({ delay, callback }) },
+    events: { emit: () => true },
+    respawnPoint: { x: 120, y: 200 },
+    newPlayerRuntime: {
+      playDeath: () => runtime.push('playDeath'),
+      playDeathBurst: () => runtime.push('playDeathBurst'),
+      playBeamIn: () => runtime.push('playBeamIn'),
+      resetForRespawn: () => runtime.push('resetForRespawn')
+    }
+  } as unknown as Partial<DeathSequenceHost>)
+  const death = new DeathSequence(host)
+
+  death.killPlayer('damage')
+  assert.equal(host.playerLives, 0)
+  assert.equal(log.includes('gameOver'), false, 'the hero does not vanish at once')
+  assert.deepEqual(timers.map((timer) => timer.delay), [250, 600, 900])
+  timers.forEach((timer) => timer.callback())
+  assert.deepEqual(runtime, ['playDeath', 'playDeathBurst'], 'no respawn')
+  assert.equal(log.filter((entry) => entry === 'gameOver').length, 1)
+  assert.equal(death.trace?.respawnedAtMs, null)
+})
+
 test('5.2-5 the kill plane routes a fall through requestPlayerDamage (fatal, bypassing i-frames)', () => {
   const requests: unknown[] = []
   const { host } = makeDeathHost({

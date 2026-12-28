@@ -229,14 +229,20 @@ export class DeathSequence {
     }
     host.gameOverTriggered = true
     host.bossProjectileController?.stop()
-    // From the Warden Archive on, the run stays at its checkpoint so a continue keeps the rematch clears (12e).
-    if (!omegaActsOf(host)?.keepRunAtGameOver()) Save.clearActiveRun()
+    this.endActiveRun()
     AudioService.stopMusic()
     AudioService.playSfx('game_over')
     const stageId = host.activeStageId ?? 'unknown'
+    // A pause opened during the last life's burst must not sit over the Game Over screen.
+    if (host.scene.isActive?.('SystemMenu')) host.scene.stop('SystemMenu')
     if (host.scene.manager.keys['GameOver']) {
       host.scene.start('GameOver', { stageId, checkpointId: host.currentCheckpointId ?? null })
     }
+  }
+
+  /** From the Warden Archive on, the run stays at its checkpoint so a continue keeps the rematch clears (12e). */
+  private endActiveRun(): void {
+    if (!omegaActsOf(this.host)?.keepRunAtGameOver()) Save.clearActiveRun()
   }
 
   playerDeathAndRespawn(): void {
@@ -247,10 +253,11 @@ export class DeathSequence {
 
     host.playerLives--
     host.hud?.setLives(host.playerLives)
-    if (host.playerLives > 0) {
-      // Before the body is disabled: an inactive sprite does not start animations.
-      host.newPlayerRuntime?.playDeath()
-    }
+    const lastLife = host.playerLives <= 0
+    // The run is over from the blow, not from the screen: leaving through the menu mid-burst does not keep it.
+    if (lastLife) this.endActiveRun()
+    // Before the body is disabled: an inactive sprite does not start animations.
+    host.newPlayerRuntime?.playDeath()
 
     // The body stops (no collisions, no kill plane) but the hero stays visible for the death pose.
     const anyPlayer = host.player as any
@@ -264,13 +271,6 @@ export class DeathSequence {
       }
     }
     this.prepareRespawnCombatState()
-
-    if (host.playerLives <= 0) {
-      host.player.setVisible(false)
-      host.fallingToDeath = false
-      host.gameOver()
-      return
-    }
 
     const timeline = DEATH_TIMELINE
     const diedAtMs = Number(host.time.now ?? 0)
@@ -295,6 +295,12 @@ export class DeathSequence {
       host.cameras?.main?.fadeOut(timeline.fadeOutMs, 0, 0, 0)
     })
     host.time.delayedCall(timeline.respawnAtMs, () => {
+      if (lastLife) {
+        // The last life plays the same beats (V11-04), then Game Over in place of the respawn.
+        host.fallingToDeath = false
+        host.gameOver()
+        return
+      }
       if (!host.player || !host.respawnPoint) {
         return
       }

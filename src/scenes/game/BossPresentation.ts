@@ -13,6 +13,7 @@ import type { BossController } from '../../bosses/BossController'
 import { getBossCombatProfile } from '../../bosses/bossCombatProfiles'
 import type { BossId } from '../../bosses/types'
 import { GAME_HEIGHT, GAME_WIDTH } from '../../config/renderPolicy'
+import { Rumble } from '../../input/rumble'
 import { GAMEPLAY_TEXTURE_KEYS } from '../../ui/gameplay/GameplayTextures'
 import type { HUD } from '../../ui/HUD'
 import { PIXEL_FONT } from '../../ui/menu/menuTheme'
@@ -180,6 +181,7 @@ export class BossPresentation {
     this.death.bossGoneAtMs = null
     this.mark('death_hitstop')
     host.cameraDirector.onHitstop(BOSS_DEATH_TIMING.hitstopFrames)
+    Rumble.play({ type: 'boss_death' })
     this.flash()
     this.holdFreeze(true)
     timeline.burstAtMs.forEach((atMs, index) =>

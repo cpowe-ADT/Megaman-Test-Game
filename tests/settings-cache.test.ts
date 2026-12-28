@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SettingsStore } from '../src/systems/Settings'
+import { SettingsStore, firstRunSettings } from '../src/systems/Settings'
 
 function countingStorage(initial: string | null) {
   let raw = initial
@@ -55,4 +55,22 @@ test('update writes through and the next read does not parse again', () => {
   const value = fake.countParses(() => store.get())
   assert.equal(value.sfxVolume, 2)
   assert.equal(fake.parses(), 0)
+})
+
+test('V11-04 with nothing stored, a reduced-motion system starts with Reduced Flashing on and Screen Shake off', () => {
+  const firstRun = firstRunSettings({ automation: false, prefersReducedMotion: true })
+  const fake = countingStorage(null)
+  const store = new SettingsStore(fake.storage, firstRun)
+  assert.deepEqual([store.get().reducedFlashing, store.get().screenShake], [true, false])
+  // The player's own choice is stored and wins from then on, also after a reload.
+  store.update({ screenShake: true })
+  const reloaded = new SettingsStore(fake.storage, firstRun)
+  assert.deepEqual([reloaded.get().reducedFlashing, reloaded.get().screenShake], [true, true])
+})
+
+test('V11-04 automation and an ordinary system keep the shipped defaults', () => {
+  assert.deepEqual(firstRunSettings({ automation: true, prefersReducedMotion: true }), {})
+  assert.deepEqual(firstRunSettings({ automation: false, prefersReducedMotion: false }), {})
+  const settings = new SettingsStore().get()
+  assert.deepEqual([settings.reducedFlashing, settings.screenShake], [false, true])
 })

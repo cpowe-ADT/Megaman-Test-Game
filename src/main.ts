@@ -47,6 +47,9 @@ const config: Phaser.Types.Core.GameConfig = {
   type: rendererType,
   parent: 'app',
   backgroundColor: '#0b0d12',
+  // Phaser builds a ladder of preFX render targets at boot, up to about 488 MB at the largest canvas; the game uses none.
+  // This rules out `sprite.preFX`; camera `postFX` still works.
+  disablePreFX: true,
   render: {
     antialias: STRICT_PIXEL_RENDER_POLICY.antialias,
     pixelArt: STRICT_PIXEL_RENDER_POLICY.pixelArt,
