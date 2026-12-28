@@ -15,6 +15,7 @@ An audit of v1.0, eighteen tickets (`docs/prompts/14-v1.1-overnight.md`) and the
 - Hints name the control on the device in use (key, pad button or touch button) and stay until it has been used (V11-16).
 - Weather in each district and a vignette, both behind the play layer; wind and water drawn as moving streaks (V11-11).
 - A sky over each district: moons, stars and slow drifting cloud or smoke where the frame was flat colour (V11-11).
+- Pausing stops everything: a boss intro used to play on behind the menu, and the fight could begin there.
 - Carry lifts, and one new idea in each stage's last third: pits under the swap pairs in Power, closing wind pits in Weather,
   an ice lane in Archives, a flooding lane in Medicine, and a climb of mixed parts in the Core (V11-14, V11-15).
 - Gamepad rumble for the pad in use (V11-04); not yet felt on a real pad.
