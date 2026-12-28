@@ -134,7 +134,7 @@ export async function runOmegaActsScenario(name, { outputDir, storyUrl, readStat
     await shield()
     // (a2) V11-14/15: the climb's carry lift raises a hero standing on it (the stage clock set test-side to its start;
     // first, while the climb's coolant is still low).
-    await place(2480, 164)
+    await place(2480, 104)
     await page.evaluate(() => { window.__phaserGame.scene.getScene('Game').data.get('stageMechanics').clockMs = 0 })
     await advanceFrames(page, 12)
     const liftStart = await readState(page)
@@ -146,7 +146,7 @@ export async function runOmegaActsScenario(name, { outputDir, storyUrl, readStat
       if ((climbLift(state)?.top ?? 999) <= 60) break
     }
     evidence.climbLift = { before: climbLift(liftStart), after: climbLift(state), heroBefore: liftStart.player?.y, heroAfter: state.player?.y }
-    assert.ok(climbLift(state)?.heroOn === true && state.player.y < liftStart.player.y - 80, `the hero rides the climb lift up (${JSON.stringify(evidence.climbLift)} ${JSON.stringify(evidence.climbTrace)})`)
+    assert.ok(climbLift(state)?.heroOn === true && state.player.y < liftStart.player.y - 60, `the hero rides the climb lift up (${JSON.stringify(evidence.climbLift)} ${JSON.stringify(evidence.climbTrace)})`)
     await capture('climb-lift')
     await shield()
     for (const [index, [x, y]] of ACT1_SHOTS.entries()) {

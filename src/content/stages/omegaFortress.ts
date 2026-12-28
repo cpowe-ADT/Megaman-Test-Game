@@ -168,13 +168,17 @@ export const OMEGA_PLATFORMS: StagePlatformDefinition[] = [
   block('omega_rail_pylon', 1164, 1204, 172),
   carrier('omega_carrier_s3', 1580, 1652, 204, 48, 2000),
   block('omega_gust_pylon', 2168, 2208, 180),
-  // The climb (V11-14): a district mix over the rising coolant, bottom to top. A start ledge; a carry lift up to
-  // the rest ledge; two crumble steps back across; a lane-swap pair over the gap; an ice shelf at the top.
+  // The climb (V11-14): a district mix over the rising coolant, bottom to top. A start ledge and a rest; a carry lift up to
+  // ledge 2; two crumble steps back across; a lane-swap pair over the gap; an ice shelf at the top.
   wall('omega_climb_wall_left', 2328, 2344, -252, 140),
   wall('omega_climb_wall_right', 2672, 2688, -150, BOTTOM),
   ledge('omega_climb_1', 2360, 2424, 196),
-  { id: 'omega_climb_lift', x: 2480, y: 194, width: 48, type: 'oneWay', color: CATWALK, motion: { toY: 44, duration: 2400, dwellMs: 600 } },
+  // The rest sits level with the lift's low end and within a jump of ledge 2, so nobody who misses the lift is caught by
+  // the coolant (it covers the start ledge in 3.4s, the rest in 6s); the last ledge is a place to wait for the swap pair.
+  ledge('omega_climb_rest', 2360, 2424, 130),
+  { id: 'omega_climb_lift', x: 2480, y: 134, width: 48, type: 'oneWay', color: CATWALK, motion: { toY: 44, duration: 1800, dwellMs: 500 } },
   ledge('omega_climb_2', 2512, 2592, 40),
+  ledge('omega_climb_wait', 2344, 2384, -44),
   // The shaft (Structural Works' shaft at +0 to +376): the landing under the climb's wall, ledges down to the floor.
   ledge('omega_shaft_landing', 2688, 2720, -60),
   ledge('omega_shaft_1', 2792, 2872, 20),
@@ -266,8 +270,9 @@ export const OMEGA_ENEMIES: EnemyLevelMarker[] = [
   enemy('omega_feed_compactor', 'enemy_bouncer', 1704, standingOn(FLOOR), [1690, 1718]),
   enemy('omega_gust_courier', 'enemy_shield_drone', 2076, 120, [2030, 2122]),
   enemy('omega_gust_eye', 'enemy_laser_eye', 2150, laneOver(FLOOR)),
-  enemy('omega_climb_drone', 'enemy_drone', 2512, -40),
-  enemy('omega_climb_mine', 'enemy_mine_bot', 2582, standingOn(40)),
+  // On the floor before the coolant's trigger (x 2368): the climb itself is a fight with the coolant, not over the drop.
+  enemy('omega_climb_mine', 'enemy_mine_bot', 2290, standingOn(FLOOR)),
+  enemy('omega_shaft_watch', 'enemy_drone', 2860, -170, [2820, 2900]),
   enemy('omega_shaft_drone', 'enemy_drone', 2984, -100, [2944, 3034]),
   enemy('omega_shaft_mine', 'enemy_mine_bot', 2832, standingOn(20)),
   enemy('omega_shaft_tender', 'enemy_shock_hopper', 3080, standingOn(FLOOR)),

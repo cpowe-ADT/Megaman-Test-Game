@@ -170,9 +170,9 @@ export const HEAT_WORKS_VERTICAL_SEGMENTS: VerticalSegmentDefinition[] = [
   { id: 'pyro_climb', x: 3648, width: 448, verticalScreens: 2 }
 ]
 
-/** Starts 40px under the floor (about 1.4s to cover it), 10s (V11-14, was 14s) to 20px under the exit ledge: a ledge is 44px of jump, so it presses. */
+/** Starts 40px under the floor (about 1.4s to cover it), 12s (V11-14, was 14s) to 20px under the exit ledge: a ledge is 44px of jump, so it presses. */
 export const HEAT_WORKS_SLAG: RisingLiquidDefinition[] = [
-  { id: 'pyro_slag', x: 3752, width: 328, floorY: FLOOR + 40, topY: -130, riseMs: 10000, triggerX: 3776 }
+  { id: 'pyro_slag', x: 3752, width: 328, floorY: FLOOR + 40, topY: -130, riseMs: 12000, triggerX: 3776 }
 ]
 
 export const HEAT_WORKS_ROOM_LOCKS: RoomLockDefinition[] = [

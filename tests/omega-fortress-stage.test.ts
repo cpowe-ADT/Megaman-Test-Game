@@ -154,11 +154,13 @@ test('central core: the climb is a district mix whose every step is within a jum
   const iceBox = { left: ice.x - ice.width / 2, right: ice.x + ice.width / 2, top: ice.y - (ice.height ?? 16) / 2, bottom: ice.y + 8 }
   const steps = [
     { from: { left: 2240, right: 2328, top: FLOOR, bottom: FLOOR }, to: solid('omega_climb_1'), name: 'start ledge' },
-    { from: solid('omega_climb_1'), to: liftStart, name: 'onto the lift' },
+    { from: solid('omega_climb_1'), to: solid('omega_climb_rest'), name: 'the rest' },
+    { from: solid('omega_climb_rest'), to: liftStart, name: 'onto the lift' },
     { from: liftEnd, to: solid('omega_climb_2'), name: 'off the lift' },
     { from: solid('omega_climb_2'), to: crumble('omega_climb_crumble_1'), name: 'first crumble' },
     { from: crumble('omega_climb_crumble_1'), to: crumble('omega_climb_crumble_2'), name: 'second crumble' },
-    { from: crumble('omega_climb_crumble_2'), to: swapLeft, name: 'onto the swap pair' },
+    { from: crumble('omega_climb_crumble_2'), to: solid('omega_climb_wait'), name: 'the wait beside the pair' },
+    { from: solid('omega_climb_wait'), to: swapLeft, name: 'onto the swap pair' },
     { from: swapRight, to: iceBox, name: 'off the swap pair onto the ice' }
   ]
   for (const step of steps) {
@@ -167,7 +169,15 @@ test('central core: the climb is a district mix whose every step is within a jum
     assert.ok(gap <= 64, `${step.name}: gap ${gap}px`)
   }
   assert.ok(Math.abs(swap.lanes[0].top - swap.lanes[1].top) <= MAX_RISE_PX - 40, 'a hero can step from one swap lane to the other')
-  assert.ok(liftEnd.top === solid('omega_climb_2').top, 'the lift tops out level with the rest ledge')
+  assert.ok(liftEnd.top === solid('omega_climb_2').top, 'the lift tops out level with ledge 2')
+  // Missing the lift is never a death: it stays over the rest, and ledge 2 is a running jump from there without it.
+  const rest = solid('omega_climb_rest')
+  assert.ok(liftStart.top <= rest.top, 'the lift never dips below the rest, into the coolant')
+  assert.ok(rest.top - solid('omega_climb_2').top <= MAX_RISE_PX - 20 && solid('omega_climb_2').left - rest.right <= 96, 'the rest reaches ledge 2 without the lift')
+  const coolant = (arena.risingLiquids ?? []).find((entry) => entry.id === 'omega_coolant_climb')!
+  const coveredMs = ((coolant.floorY - rest.top) / (coolant.floorY - coolant.topY)) * coolant.riseMs
+  const lapMs = 2 * ((lift.motion!.duration as number) + (lift.motion!.dwellMs ?? 0))
+  assert.ok(coveredMs > lapMs, `the rest stays dry (${coveredMs.toFixed(0)}ms) for a whole lap of the lift (${lapMs}ms)`)
   for (const group of stage().arena.timedRailGroups ?? []) {
     const offMs = group.timing?.offMs ?? 1800
     const floorRails = group.rails.filter((rail) => rail.y === FLOOR).map((rail) => rail.x).sort((a, b) => a - b)
