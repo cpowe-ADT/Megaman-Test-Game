@@ -56,6 +56,8 @@ const SLOW: HazardTiming = { onMs: 1000, offMs: 2200 }
 const FAST: HazardTiming = { onMs: 1000, offMs: 1400 }
 const CLIMB: HazardTiming = { onMs: 1000, offMs: 1600 }
 const FULL_SPEED: HazardTiming = { onMs: 800, offMs: 1000 }
+/** 80px at the run speed (220px/s). */
+export const LANE_WAVE_STEP_MS = 364
 
 /** A floor or ledge vent: the 16x48 flame column stands on `surfaceTop`. */
 function vent(id: string, x: number, surfaceTop: number, timing: HazardTiming): StageHazardDefinition {
@@ -106,10 +108,9 @@ export const HEAT_WORKS_HAZARDS: StageHazardDefinition[] = [
   vent('pyro_vent_sort_4', 2096, FLOOR, FAST),
   vent('pyro_vent_climb_1', 3936, 152, CLIMB),
   vent('pyro_vent_climb_2', 4048, -68, CLIMB),
-  vent('pyro_vent_lane_1', 4864, FLOOR, FULL_SPEED),
-  vent('pyro_vent_lane_2', 4944, FLOOR, FULL_SPEED),
-  vent('pyro_vent_lane_3', 5024, FLOOR, FULL_SPEED),
-  vent('pyro_vent_lane_4', 5104, FLOOR, FULL_SPEED)
+  // V11-14: the lane's vents fire in a wave that travels right at running speed (80px every 364ms), so the fire is
+  // surfed, not waited out in one gap: each vent starts 364ms after the one to its left.
+  ...[4864, 4944, 5024, 5104].map((x, index) => vent(`pyro_vent_lane_${index + 1}`, x, FLOOR, { ...FULL_SPEED, phaseMs: -LANE_WAVE_STEP_MS * index }))
 ]
 
 export const HEAT_WORKS_PLATFORMS: StagePlatformDefinition[] = [
@@ -169,9 +170,9 @@ export const HEAT_WORKS_VERTICAL_SEGMENTS: VerticalSegmentDefinition[] = [
   { id: 'pyro_climb', x: 3648, width: 448, verticalScreens: 2 }
 ]
 
-/** Starts 40px under the floor (about 1.4s to cover it), 14s to 20px under the exit ledge. */
+/** Starts 40px under the floor (about 1.4s to cover it), 10s (V11-14, was 14s) to 20px under the exit ledge: a ledge is 44px of jump, so it presses. */
 export const HEAT_WORKS_SLAG: RisingLiquidDefinition[] = [
-  { id: 'pyro_slag', x: 3752, width: 328, floorY: FLOOR + 40, topY: -130, riseMs: 14000, triggerX: 3776 }
+  { id: 'pyro_slag', x: 3752, width: 328, floorY: FLOOR + 40, topY: -130, riseMs: 10000, triggerX: 3776 }
 ]
 
 export const HEAT_WORKS_ROOM_LOCKS: RoomLockDefinition[] = [

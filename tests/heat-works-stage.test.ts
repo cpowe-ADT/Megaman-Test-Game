@@ -126,7 +126,7 @@ test('Heat Works secrets: the heart needs a dash jump, the sub tank is behind th
   assert.ok(wall && anchors.sub_tank && anchors.sub_tank.x > wall.x && (wall.minChargeLevel ?? 0) >= 1)
   const climb = (arena.risingLiquids ?? [])[0]
   assert.ok(climb && anchors.capsule && anchors.capsule.y < climb.topY && anchors.capsule.x >= climb.x && anchors.capsule.x <= climb.x + climb.width)
-  assert.equal(climb.riseMs, 14000)
+  assert.equal(climb.riseMs, 10000)
 })
 
 test('Heat Works enemies: 18+ placements of the five brief types and the mini-boss', () => {
