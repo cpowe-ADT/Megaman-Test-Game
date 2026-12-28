@@ -16,7 +16,7 @@ export type BossIntroSnapshot = {
   visibleChars: number
 }
 
-/** About 3 s (spec 13g item 1); Enter, `?storyIntro=off` or an unasked automation run skip it early. */
+/** About 3 s (spec 13g item 1); confirm, Esc or a tap, `?storyIntro=off` or an unasked automation run skip it early. */
 export const BOSS_INTRO_DURATION_MS = 3000
 
 /** Card -> done. `start` takes the boss name's length so the typewriter has something to type toward. */
@@ -82,6 +82,8 @@ export type BossIntroGateInput = {
   tutorialStageId: string
   /** A resumed active run (`loadFromSave`) never shows a fresh-entry beat. */
   loadFromSave?: boolean
+  /** The stage last entered this session, tried again: its card has been seen. */
+  retry?: boolean
   /** `AUTOMATION.storyIntro`: false only for `?storyIntro=off`. */
   storyIntroEnabled: boolean
   /** `AUTOMATION.enabled`: true under `?automation=1` or the smoke/automation env. */
@@ -97,7 +99,7 @@ export type BossIntroGateInput = {
 export function shouldPlayBossIntro(input: BossIntroGateInput): boolean {
   if (!input.stageId || !input.bossId) return false
   if (input.stageId === input.tutorialStageId) return false
-  if (input.loadFromSave) return false
+  if (input.loadFromSave || input.retry) return false
   if (!input.storyIntroEnabled) return false
   if (input.automationEnabled && !input.automationBossIntro) return false
   return true

@@ -9,6 +9,8 @@ import { Save } from '../systems/Save'
 import { addMenuBackdrop, PIXEL_FONT, pixelFontSize } from '../ui/menu/menuTheme'
 import { resolvePlaybackLines } from './game/StoryDirector'
 import { GAME_SIZE } from '../config/renderPolicy'
+import { Settings } from '../systems/Settings'
+import { prologueAutoAdvanceMs } from '../ui/story/prologuePacing'
 import { StoryPanelLayer } from '../ui/story/StoryPanelLayer'
 import { PROLOGUE_PANEL_IDS, prologuePanel } from '../ui/story/storyPanels'
 
@@ -19,7 +21,7 @@ export type PrologueSceneData = {
 /** `panel`: the story panel behind the page (part 12i, `src/ui/story/storyPanels.ts`). */
 export type PrologueSnapshot = { pageIndex: number; pageCount: number; sequenceId: string | null; panel: string | null }
 
-/** The opening pages. Enter advances, Esc skips; both mark the prologue seen and start the tutorial. */
+/** The opening pages. Pages turn at a reading pace until a press takes over; Enter advances, Esc skips; both mark the prologue seen and start the tutorial. */
 export class PrologueScene extends Phaser.Scene {
   private pages: DialoguePlaybackLine[] = []
   private pageIndex = 0
@@ -30,6 +32,9 @@ export class PrologueScene extends Phaser.Scene {
   private drift?: Phaser.GameObjects.TileSprite
   private entry!: PrologueSceneData
   private panels?: StoryPanelLayer
+  private pressed = false
+  /** Time left before the page turns itself; null when it waits for a press. */
+  private autoMs: number | null = null
 
   constructor() {
     super('Prologue')
@@ -43,6 +48,8 @@ export class PrologueScene extends Phaser.Scene {
   create(data: PrologueSceneData): void {
     this.entry = data
     this.finished = false
+    this.pressed = false
+    this.autoMs = null
     this.pageIndex = 0
     const sequence = DIALOGUE_REGISTRY.getGlobalSequence('prologue')
     this.pages = sequence ? resolvePlaybackLines(sequence.id, sequence.lines, { hero: IDENTITY.HERO_CALLSIGN }) : []
@@ -62,7 +69,7 @@ export class PrologueScene extends Phaser.Scene {
       fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#7de8ff', letterSpacing: 2
     }).setOrigin(0.5)
     this.bodyText = this.add.text(width / 2, 203, '', {
-      fontFamily: 'monospace', fontSize: '12px', color: '#f4f8ff', align: 'center', lineSpacing: 4,
+      fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#f4f8ff', align: 'center', lineSpacing: 6,
       wordWrap: { width: width - 56, useAdvancedWrap: true }
     }).setOrigin(0.5)
     this.counterText = this.add.text(width / 2, height - 11, '', {
@@ -70,9 +77,9 @@ export class PrologueScene extends Phaser.Scene {
     }).setOrigin(0.5)
 
     const actions = InputActions.forScene(this)
-    actions.onPressed('confirm', () => this.advance())
+    actions.onPressed('confirm', () => this.press())
     actions.onPressed('cancel', () => this.skip())
-    this.input.on('pointerdown', () => { AudioService.unlock(); this.advance() })
+    this.input.on('pointerdown', () => { AudioService.unlock(); this.press() })
 
     if (AUTOMATION.enabled) {
       ;(window as any).narrativeDebug = { advance: () => this.advance(), skip: () => this.skip(), state: () => this.getDebugState() }
@@ -87,10 +94,19 @@ export class PrologueScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     if (this.drift) this.drift.tilePositionX += delta * 0.004
+    if (this.finished || this.autoMs === null) return
+    this.autoMs -= delta
+    if (this.autoMs <= 0) this.advance()
   }
 
   getDebugState(): PrologueSnapshot {
     return { pageIndex: this.pageIndex, pageCount: this.pages.length, sequenceId: this.pages[0]?.sequenceId ?? null, panel: this.panels?.current ?? null }
+  }
+
+  /** A press turns the page and takes over: from here on the pages wait for the player. */
+  private press(): void {
+    this.pressed = true
+    this.advance()
   }
 
   advance(): void {
@@ -115,6 +131,7 @@ export class PrologueScene extends Phaser.Scene {
     this.panels?.show(prologuePanel(this.pageIndex, page?.speakerId))
     this.speakerText.setText(page?.speakerName ? page.speakerName.toUpperCase() : '')
     this.bodyText.setText(page?.text ?? '')
+    this.autoMs = prologueAutoAdvanceMs(page?.text ?? '', { reducedFlashing: Settings.get().reducedFlashing, automation: AUTOMATION.enabled, pressed: this.pressed })
     this.counterText.setText(`${this.pageIndex + 1} / ${this.pages.length}   ENTER NEXT   ESC SKIP`)
   }
 

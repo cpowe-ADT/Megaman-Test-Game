@@ -44,12 +44,13 @@ export async function runInputFocusLossScenario(name, { outputDir, titleUrl, rea
     assert.equal(evidence.touchBlur.lit,false,'the touch button lets go when focus is lost')
     assert.equal(evidence.touchBlur.state.newPlayer.combat.charging,false,'focus loss drops the touch charge')
     assert.equal(evidence.touchBlur.state.combatDebug.player.shotsFiredTotal,shots+1,'the press fired its pellet; losing focus fires nothing')
+    // Past the Buster's fire-rate gap and three-pellet limit, so a refused shot can only mean a lost press.
+    await advanceFrames(page,20);await waitForState(page,s=>s.projectiles?.playerActive===0)
     assert.equal(await finger('pointerdown'),true)
     await waitForState(page,s=>s.newPlayer?.combat?.charging)
     assert.equal(await finger('pointerup'),false,'one release lets go of a fresh press')
     await waitForState(page,s=>s.combatDebug?.player?.shotsFiredTotal===shots+2)
-    // Three pellets on screen refuse a fourth: wait for them to cross it (404px at 370px/s), not for a frame count.
-    await waitForState(page,s=>s.timeMs>s.newPlayer.combat.lastProjectileSpawnMs+1300);evidence.beforeTap=await readState(page);await tapKey(page,'x',4);evidence.afterTap=await readState(page)
+    await advanceFrames(page,30);await waitForState(page,s=>s.projectiles?.playerActive===0);evidence.beforeTap=await readState(page);await tapKey(page,'x',4);evidence.afterTap=await readState(page)
     await waitForState(page,s=>s.combatDebug?.player?.shotsFiredTotal===shots+3)
     await capture('fresh-input');evidence.final=await readState(page)
     assert.deepEqual(errors,[])

@@ -9,6 +9,8 @@ assets/**/source). Prompts, job ids and result URLs: assets/ui/source/keyart_v1.
   Writes assets/ui/logo/omega_relay_logo.png.
 - Panels: box-downsample the 1344x752 still to the 448x252 game frame and quantize to 48 colours
   with an octree and no dithering after a small saturation lift. Writes assets/ui/story/<id>.png.
+- Title: title_keyart_v1_b.png (prompt and job in ui_v1.prompts.md) cut the same way at 64 colours.
+  Writes assets/ui/title/title_keyart.png (V11-08).
 
 Run: .venv/bin/python scripts/sprites/cut_keyart_v1.py [--preview-logos <dir>]
 """
@@ -28,6 +30,10 @@ PANEL_SIZE = (448, 252)
 # 48, not the 32 of a sprite atlas: at 32 colours the prologue city lost four of its eight district hues.
 PANEL_COLOURS = 48
 PANEL_SATURATION = 1.2
+# V11-08: the b cut has the brighter hero and an open sky on the left, where the menu sits.
+TITLE_SOURCE = 'title_keyart_v1_b.png'
+TITLE_OUT = ROOT / 'assets/ui/title/title_keyart.png'
+TITLE_COLOURS = 64
 
 # Relay biome row of the style sheet plus the cool outline, the frost edge for the brightest shine, and the sky.
 RELAY_PALETTE = ['#141A26', '#0E1622', '#1C2E47', '#304A6D', '#5C7FA8', '#8FB8DD', '#F2A93B', '#E23A3A']
@@ -83,12 +89,12 @@ def cut_logo(source: Path, width: int = LOGO_WIDTH) -> Image.Image:
     return image
 
 
-def cut_panel(source: Path) -> Image.Image:
+def cut_panel(source: Path, colours: int = PANEL_COLOURS) -> Image.Image:
     image = Image.open(source).convert('RGB').resize(PANEL_SIZE, Image.BOX)
     # The 3x box filter averages thin bright lines (relay beams, override rings) into the night around them; a small
     # saturation lift gives them back. Octree keeps small accent hues that median cut merged into the navy.
     image = ImageEnhance.Color(image).enhance(PANEL_SATURATION)
-    return image.quantize(colors=PANEL_COLOURS, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    return image.quantize(colors=colours, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
 
 
 def main() -> None:
@@ -104,6 +110,9 @@ def main() -> None:
     logo = cut_logo(SOURCE / LOGO_SOURCE)
     logo.save(LOGO_OUT, optimize=True)
     print(f'{LOGO_OUT.relative_to(ROOT)} {logo.width}x{logo.height}')
+    TITLE_OUT.parent.mkdir(parents=True, exist_ok=True)
+    cut_panel(SOURCE / TITLE_SOURCE, TITLE_COLOURS).save(TITLE_OUT, optimize=True)
+    print(TITLE_OUT.relative_to(ROOT))
     out_dir = ROOT / 'assets/ui/story'
     out_dir.mkdir(parents=True, exist_ok=True)
     for panel_id, name in PANELS.items():

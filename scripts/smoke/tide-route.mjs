@@ -89,6 +89,12 @@ export async function runTideRouteScenario(name, { outputDir, storyUrl, readStat
     }
     function driveAsleep(plan) {
       const game = window.__phaserGame.scene.getScene('Game')
+      // A start inside the stepped frames, so no free-running frame moves the hero or the water first.
+      if (plan.start) {
+        game.player.setPosition(plan.start.x, plan.start.y)
+        game.player.body?.setVelocity?.(0, 0)
+        game.data.get('stageMechanics').clockMs = plan.start.clockMs
+      }
       const jumps = [...(plan.jumps ?? [])].sort((a, b) => a.atX - b.atX)
       const log = []
       let hold = 0
@@ -115,6 +121,7 @@ export async function runTideRouteScenario(name, { outputDir, storyUrl, readStat
         const grounded = Boolean(game.player.body?.blocked?.down)
         if (!grounded) left = true
         if (plan.untilGrounded && left && grounded) break
+        if (plan.untilAboveY !== undefined && game.player.y < plan.untilAboveY) break
         groundedFor = grounded ? groundedFor + 1 : 0
         if (pressed && !grounded) pressed = null
         if (pressed && hold === 0 && grounded) {
@@ -294,10 +301,12 @@ export async function runTideRouteScenario(name, { outputDir, storyUrl, readStat
     mark('d')
 
     // (f) The flooded shaft: the rising water floats the hero up; the exit sluice holds at high water, opens at low.
-    await place(3312, 214)
-    await setClock(35500)
-    state = await waitForState(page, (next) => next.player.y < -120, 30000, 'floated up the shaft on the rising water')
-    state = await capture('shaft-high')
+    // Stepped, like the other moves: the current at the foot pushes left on purpose, and an idle hero on uneven
+    // frames can drift out through the intake, where there is no water to lift him.
+    evidence.shaftRise = await drive({ right: false, clearEnemies: true, maxFrames: 600, untilAboveY: -120, start: { x: 3312, y: 214, clockMs: 35500 } })
+    state = await readState(page)
+    assert.ok(evidence.shaftRise.minY < -120, `floated up the shaft on the rising water (${JSON.stringify(evidence.shaftRise)})`)
+    await capture('shaft-high')
     evidence.shaftFloat = { hero: state.player, camera: state.camera, water: water(state, 'tide_shaft_water'), segment: byId(mech(state).verticalSegments, 'tide_shaft'), environment: mech(state).heroEnvironment }
     assert.equal(byId(mech(state).verticalSegments, 'tide_shaft')?.cameraHeld, true, 'camera held to the shaft')
     assert.ok(state.camera.scrollY < -100, `camera followed up (scrollY ${state.camera.scrollY})`)

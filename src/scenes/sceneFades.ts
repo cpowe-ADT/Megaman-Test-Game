@@ -41,7 +41,7 @@ export function installSceneFades(game: Phaser.Game): void {
 
 const leaving = new WeakSet<Phaser.Scene>()
 
-/** Whether `scene` is fading out on its way to another: a timer that would start a third scene must stand down. */
+/** True while `scene` fades out on its way to another: a press must not open a menu then, nor a timer start a third scene. */
 export function isLeaving(scene: object): boolean {
   return leaving.has(scene as Phaser.Scene)
 }

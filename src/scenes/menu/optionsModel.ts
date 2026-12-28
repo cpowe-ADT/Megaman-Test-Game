@@ -6,6 +6,15 @@ export type OptionsRow = { id: OptionsRowId; label: string; value: string; kind:
 
 export const DIFFICULTIES: Difficulty[] = ['assist', 'normal', 'veteran']
 export const DELETE_WORD = 'DELETE'
+/** A pad or a finger cannot type the word: holding confirm, or the row, this long erases instead. */
+export const DELETE_HOLD_MS = 3000
+
+/** The line under the delete question; a kept earlier campaign goes with the slot, so it is named. */
+export function deleteHint(keptPilot: string | null): string {
+  return keptPilot
+    ? `ERASES ${keptPilot}'S KEPT CAMPAIGN TOO  HOLD CONFIRM  ESC KEEPS BOTH`
+    : `TYPE ${DELETE_WORD}, OR HOLD CONFIRM, TO ERASE IT ALL   ESC KEEPS IT`
+}
 
 export type OptionsState = { settings: Pick<KnownSettings, 'musicVolume' | 'sfxVolume' | 'screenShake' | 'storyReplay'>; difficulty: Difficulty }
 
@@ -18,8 +27,9 @@ export function optionsRows(state: OptionsState): OptionsRow[] {
     { id: 'storyReplay', label: 'Replay Story', value: onOff(state.settings.storyReplay), kind: 'cycle' },
     { id: 'difficulty', label: 'Difficulty', value: state.difficulty.toUpperCase(), kind: 'cycle' },
     { id: 'controls', label: 'Controls', value: '', kind: 'action' },
-    { id: 'delete', label: 'Delete All Data', value: '', kind: 'action' },
-    { id: 'back', label: 'Back', value: '', kind: 'action' }
+    { id: 'back', label: 'Back', value: '', kind: 'action' },
+    // Last, so no run of presses meant for another row ends on it.
+    { id: 'delete', label: 'Delete All Data', value: '', kind: 'action' }
   ]
 }
 
@@ -52,4 +62,21 @@ export function applyOptionsChange(
 export function advanceDeleteConfirmation(typed: string, key: string): string {
   const next = typed + key.toUpperCase()
   return DELETE_WORD.startsWith(next) ? next : ''
+}
+
+/** The ten pips of a volume row, in game pixels: right-aligned beside the number. */
+export const VOLUME_PIP = Object.freeze({ width: 8, height: 7, pitch: 10 })
+
+/** The volume a tap on the pips asks for: the pip under the finger is the last one lit. Null off the pips. */
+export function volumeFromPip(offsetX: number): number | null {
+  if (offsetX < 0 || offsetX >= VOLUME_STEPS * VOLUME_PIP.pitch) return null
+  return Math.floor(offsetX / VOLUME_PIP.pitch) + 1
+}
+
+/** One frame of the hold that erases: the press that opened the question must be let go before it counts. */
+export function deleteHold(state: { armed: boolean; ms: number }, held: boolean, deltaMs: number): { armed: boolean; ms: number; done: boolean } {
+  if (!held) return { armed: true, ms: 0, done: false }
+  if (!state.armed) return { armed: false, ms: 0, done: false }
+  const ms = state.ms + deltaMs
+  return { armed: true, ms, done: ms >= DELETE_HOLD_MS }
 }

@@ -2,19 +2,16 @@
 
 Generated from `src/content/dialogue/dialogue.v2.json` by `npm run story:script`. Do not edit by hand; edit the JSON and regenerate. Tokens in braces are resolved at runtime: `{hero}` is the callsign from `src/content/identity.ts`, `{rewardLabel}` the reward the location placed, `{clearedCount}` and `{remainingCount}` the warden tally, `{districtName}` and `{wardenName}` the current stage.
 
-Line count: 213. Every line is at most 180 characters. Warden stages are order-independent: no warden line names another warden.
+Line count: 210. Every line is at most 180 characters. Warden stages are order-independent: no warden line names another warden.
 
 ## Prologue
 
-_Staging: Black. The dock parallax drifts behind the text. One line per page; Enter advances, Esc skips. Iona's lines get her label; the rest is narration._
+_Staging: Black. The dock parallax drifts behind the text. One line per page; pages turn at a reading pace until a press takes over; Enter advances, Esc skips. Iona's lines get her label; the rest is narration._
 
-- **NARRATION:** The city runs on eight wardens. Heat. Water. Power. Structure. Transit. Medicine. Weather. Memory.
-- **NARRATION:** Each warden answers to its district. When districts disagree, OMEGA CORE coordinates. It was built to be trusted in an emergency.
-- **NARRATION:** Tonight it has one. Every district failed in the same minute. Every warden accepted an override in the next.
+- **NARRATION:** Eight wardens run the city: heat, water, power, structure, transit, medicine, weather, memory. OMEGA CORE coordinates them. It was built to be trusted.
+- **NARRATION:** Tonight every district failed in the same minute. Every warden accepted an override in the next.
 - **NARRATION:** Recovery Unit 09, callsign {hero}, was outside the command lattice, running the Sentinel Drill in the Drill Hangar.
-- **Director Iona Vale:** {hero}, this is Vale. The lattice is closed to me. You are the only unit still answering.
-- **Director Iona Vale:** Something about tonight was staged. I cannot prove it yet. Start at the Drill Hangar and help me prove it, or prove me wrong.
-- **NARRATION:** Eight wardens. One manufactured crisis.
+- **Director Iona Vale:** {hero}, this is Vale. The lattice is closed to me and only you still answer. Tonight was staged. Start at the Drill Hangar: help me prove it, or prove me wrong.
 
 ## Tutorial: Drill Hangar (Sentinel Rook)
 

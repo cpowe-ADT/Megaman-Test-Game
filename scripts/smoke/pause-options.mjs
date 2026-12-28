@@ -62,6 +62,18 @@ export async function runOptionsPersistScenario(name, { outputDir, titleUrl, rea
         await waitForState(page, (state) => state.scene === 'Title' && !state.options)
       }
     }
+    // V11-08: confirm on a setting steps it and stays; cancelling the delete question stays too, and DELETE is last.
+    await tapKey(page, 'ArrowUp')
+    await tapKey(page, 'Enter')
+    const asking = await waitForState(page, (state) => state.options?.deleting === true)
+    assert.equal(asking.options.rows.at(-1).id, 'delete')
+    await capture('delete-question')
+    await tapKey(page, 'Escape')
+    await waitForState(page, (state) => state.scene === 'Options' && state.options?.deleting === false)
+    await tapKey(page, 'ArrowDown')
+    await tapKey(page, 'Enter')
+    await waitForState(page, (state) => state.settings?.musicVolume === 7 && state.scene === 'Options')
+    await tapKey(page, 'ArrowLeft')
     await tapKey(page, 'ArrowLeft')
     const revisited = await waitForState(page, (state) => state.settings?.musicVolume === 5 && state.options)
     assert.equal(revisited.options.rowObjects, revisited.options.rows.length, 'one set of Options rows per visit')
@@ -149,9 +161,20 @@ export async function runTitleContinueScenario(name, { outputDir, titleUrl, read
     await page.goto(titleUrl)
     const title = await waitForState(page, (state) => state.scene === 'Title')
     assert.equal(title.save.hasActiveRun, true)
-    const label = await page.evaluate(() => window.__phaserGame.scene.getScene('Title').children.list.find((child) => child.text && /CONTINUE/.test(child.text))?.text ?? null)
-    assert.match(label, /CONTINUE  WARDENS 0\/8  1H 12M/)
+    const titleList = () => page.evaluate(() => window.__phaserGame.scene.getScene('Title').getDebugState())
+    const rows = (await titleList()).rows
+    assert.deepEqual(rows.map((row) => row.label), ['CONTINUE', 'NEW GAME', 'OPTIONS', 'CONTROLS'])
+    assert.equal(rows[0].detail, 'WARDENS 0/8  1H 12M')
     await capture('title')
+    // V11-08: Esc used to drop the saved mission on the spot. It asks, and KEEP IT is under the cursor.
+    await tapKey(page, 'Escape')
+    await advanceFrames(page, 2)
+    assert.equal((await titleList()).mode, 'abandon')
+    await capture('title-asks')
+    await tapKey(page, 'Enter')
+    await advanceFrames(page, 2)
+    assert.equal((await titleList()).mode, 'menu')
+    assert.equal((await readState(page)).save.hasActiveRun, true, 'the saved mission is still there')
     await tapKey(page, 'Enter')
     const resumed = await waitForState(page, (state) => state.scene === 'Game' && state.activeRun?.loadedFromSave === true && state.playerState?.weapon === 'FlameSerpent', 20000)
     assert.equal(resumed.stageRuntime.stageId, 'tide_reaver')
@@ -161,6 +184,47 @@ export async function runTitleContinueScenario(name, { outputDir, titleUrl, read
     assert.equal(resumed.stageIntro.phase, 'idle', 'a resumed run shows no card or briefing')
     await capture('resumed')
     assert.deepEqual(errors, [])
+    // V11-11 with fades on: CONTINUE pressed while Title is still fading in must be answered, and Quit to Warden Select
+    // must leave the mission paused for the length of its fade.
+    const faded = await open(browser, readState, dir)
+    await faded.page.addInitScript(() => localStorage.setItem('save.v1', JSON.stringify({ tutorialCleared: true, progressionWorld: { progressionMode: 'classic' } })))
+    await faded.page.goto(`${titleUrl}&fx=on`)
+    await waitForState(faded.page, (state) => state.scene === 'Title')
+    const pressedAt = await faded.page.evaluate(() => new Promise((resolve) => {
+      const title = window.__phaserGame.scene.getScene('Title')
+      title.events.once('create', () => {
+        const press = () => {
+          const fade = title.cameras.main.fadeEffect
+          if (!fade.isRunning || !title.scene.isActive()) return requestAnimationFrame(press)
+          window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', key: 'Enter' }))
+          setTimeout(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Enter', key: 'Enter' })), 120)
+          resolve({ running: fade.isRunning, progress: fade.progress })
+        }
+        requestAnimationFrame(press)
+      })
+      title.scene.restart()
+    }))
+    assert.ok(pressedAt.running && pressedAt.progress < 1, 'the press lands inside the fade-in')
+    await waitForState(faded.page, (state) => state.scene === 'StageSelect', 8000, 'CONTINUE pressed during the fade-in')
+    await waitForState(faded.page, (state) => state.stageSelect?.confirmArmed === true)
+    await tapKey(faded.page, 'Enter')
+    await waitForState(faded.page, (state) => state.scene === 'Game' && state.newPlayer?.locomotion?.grounded === true, 20000)
+    await tapKey(faded.page, 'Escape')
+    await faded.page.waitForFunction(() => window.__phaserGame.scene.isActive('SystemMenu'), {}, { timeout: 4000 })
+    const leaving = await faded.page.evaluate(() => new Promise((resolve) => {
+      const game = window.__phaserGame.scene.getScene('Game')
+      const seen = []
+      const watch = () => seen.push({ paused: game.paused, physics: game.physics.world.isPaused, fading: game.cameras.main.fadeEffect.isRunning })
+      game.events.on('postupdate', watch)
+      game.events.once('shutdown', () => { game.events.off('postupdate', watch); resolve(seen) })
+      window.__phaserGame.scene.stop('SystemMenu')
+      game.onSystemMenuAction('stage_select')
+    }))
+    assert.ok(leaving.some((frame) => frame.fading), 'the mission fades out')
+    // The world itself is let go on the last frame, once the fade is over and the scene is already on its way out.
+    assert.ok(leaving.every((frame) => frame.paused && (frame.physics || !frame.fading)), `paused on every frame of it: ${JSON.stringify(leaving)}`)
+    await waitForState(faded.page, (state) => state.scene === 'StageSelect')
+    assert.deepEqual(faded.errors, [])
     // 5.6: new-versus-continue reads the profile's campaignStarted, so an Options visit (which writes the
     // save key) no longer skips the difficulty pick and the prologue on the next Enter.
     const fresh = await open(browser, readState, dir)
@@ -176,12 +240,11 @@ export async function runTitleContinueScenario(name, { outputDir, titleUrl, read
     await tapKey(fresh.page, 'Escape')
     const afterOptions = await waitForState(fresh.page, (state) => state.scene === 'Title' && !state.options)
     assert.equal(afterOptions.save.exists, true, 'the Options visit wrote the save key')
-    const primary = await fresh.page.evaluate(() => window.__phaserGame.scene.getScene('Title').children.getByName('title-primary')?.text ?? null)
-    assert.equal(primary, 'BEGIN A NEW CAMPAIGN', 'an Options visit is not a campaign')
+    const primary = await fresh.page.evaluate(() => window.__phaserGame.scene.getScene('Title').getDebugState().rows[0].label)
+    assert.equal(primary, 'NEW GAME', 'an Options visit is not a campaign')
     await fresh.capture('options-visit-title')
     await tapKey(fresh.page, 'Enter')
-    await waitForState(fresh.page, (state) => state.scene === 'NewCampaign')
-    await advanceFrames(fresh.page, 3)
+    await waitForState(fresh.page, (state) => state.scene === 'NewCampaign' && state.newCampaign?.confirmArmed === true)
     await tapKey(fresh.page, 'Enter')
     const prologue = await waitForState(fresh.page, (state) => state.scene === 'Prologue' && state.prologue?.pageCount > 0)
     assert.equal(prologue.prologue.pageIndex, 0, 'the prologue plays after an Options visit')

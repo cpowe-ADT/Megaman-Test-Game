@@ -20,10 +20,8 @@ export function storyPanelPath(id: StoryPanelId): string {
   return `assets/ui/story/${id}.png`
 }
 
-/** The seven prologue pages: the city twice, the override, the Drill Hangar, Vale's two lines, the override again. */
-const PROLOGUE_PAGES: readonly StoryPanelId[] = [
-  'prologue_city', 'prologue_city', 'prologue_override', 'prologue_hangar', 'prologue_vale', 'prologue_vale', 'prologue_override'
-]
+/** The four prologue pages (V11-09; there were seven): the city, the override, the Drill Hangar, Vale. */
+const PROLOGUE_PAGES: readonly StoryPanelId[] = PROLOGUE_PANEL_IDS
 
 /** Vale's lines always show her operations room, whatever page they land on. */
 export function prologuePanel(pageIndex: number, speakerId?: string | null): StoryPanelId {

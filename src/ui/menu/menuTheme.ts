@@ -17,6 +17,9 @@ export const MENU_COLORS = {
   danger: 0xff6b77
 } as const
 
+/** A stage rank's letter, on the results card and the Stage Select tile. */
+export const RANK_COLORS: Readonly<Record<string, string>> = { S: '#ffc857', A: '#7de8ff', B: '#9fd8ff', C: '#a8b3c8' }
+
 export function addMenuBackdrop(scene: Phaser.Scene, dimAlpha = 1): Phaser.GameObjects.Graphics {
   const { width, height } = GAME_SIZE
   const graphics = scene.add.graphics()

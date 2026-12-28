@@ -116,17 +116,24 @@ export class BossPresentation {
     })
   }
 
+  /** A boss met before on this stage: the fight resets and the bar fill follows at once. */
+  playShortIntro(onDone: () => void): void {
+    this.resetFight()
+    this.host.bossController?.beginIntroPresentation()
+    onDone()
+  }
+
   /** After the intro dialogue the bar fills 0 to max, one tick and one tick sound at a time; then `onDone` starts the fight. */
-  fillBar(onShow: () => void, onDone: () => void): void {
+  fillBar(onShow: () => void, onDone: () => void, timing: { barFillMs: number; barFillTicks: number } = BOSS_INTRO_TIMING): void {
     const host = this.host
-    const ticks = BOSS_INTRO_TIMING.barFillTicks
+    const ticks = timing.barFillTicks
     this.mark('bar_fill')
-    Object.assign(this.bar, { tick: 0, fraction: 0, sfxTicks: 0 })
+    Object.assign(this.bar, { tick: 0, ticks, fraction: 0, sfxTicks: 0 })
     host.hud?.setBossBarFill(0)
     onShow()
     this.timers.push(
       host.time.addEvent({
-        delay: BOSS_INTRO_TIMING.barFillMs / ticks,
+        delay: timing.barFillMs / ticks,
         repeat: ticks - 1,
         callback: () => {
           this.bar.tick += 1

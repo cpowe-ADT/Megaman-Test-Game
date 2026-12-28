@@ -18,15 +18,12 @@
     {
       "id": "prologue",
       "trigger": "prologue",
-      "staging": "Black. The dock parallax drifts behind the text. One line per page; Enter advances, Esc skips. Iona's lines get her label; the rest is narration.",
+      "staging": "Black. The dock parallax drifts behind the text. One line per page; pages turn at a reading pace until a press takes over; Enter advances, Esc skips. Iona's lines get her label; the rest is narration.",
       "lines": [
-        { "text": "The city runs on eight wardens. Heat. Water. Power. Structure. Transit. Medicine. Weather. Memory." },
-        { "text": "Each warden answers to its district. When districts disagree, OMEGA CORE coordinates. It was built to be trusted in an emergency." },
-        { "text": "Tonight it has one. Every district failed in the same minute. Every warden accepted an override in the next." },
+        { "text": "Eight wardens run the city: heat, water, power, structure, transit, medicine, weather, memory. OMEGA CORE coordinates them. It was built to be trusted." },
+        { "text": "Tonight every district failed in the same minute. Every warden accepted an override in the next." },
         { "text": "Recovery Unit 09, callsign {hero}, was outside the command lattice, running the Sentinel Drill in the Drill Hangar." },
-        { "speakerId": "director_iona", "text": "{hero}, this is Vale. The lattice is closed to me. You are the only unit still answering." },
-        { "speakerId": "director_iona", "text": "Something about tonight was staged. I cannot prove it yet. Start at the Drill Hangar and help me prove it, or prove me wrong." },
-        { "text": "Eight wardens. One manufactured crisis." }
+        { "speakerId": "director_iona", "text": "{hero}, this is Vale. The lattice is closed to me and only you still answer. Tonight was staged. Start at the Drill Hangar: help me prove it, or prove me wrong." }
       ]
     },
 
