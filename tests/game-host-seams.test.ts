@@ -4,7 +4,9 @@ import { CameraDirector, type CameraDirectorHost } from '../src/scenes/game/Came
 import { DeathSequence, type DeathSequenceHost } from '../src/scenes/game/DeathSequence'
 import { RunState, type RunStateHost } from '../src/scenes/game/RunState'
 import { DevUx, type DevUxHost } from '../src/scenes/game/DevUx'
+import { SHAKES } from '../src/player/hitFeel'
 import { Save } from '../src/systems/Save'
+import { Settings } from '../src/systems/Settings'
 import { getCampaignStage, TUTORIAL_STAGE_ID } from '../src/content/campaign'
 
 /**
@@ -90,6 +92,33 @@ test('CameraDirector.tickHitstop pauses physics once and resumes after the same 
     assert.equal(ticks, expectedTicks, `fps=${fps} ticks`)
     assert.equal(calls.filter((c) => c === 'resume').length, 1, `fps=${fps} resume`)
     assert.equal(host.hitstopRemainingFrames, 0)
+  }
+})
+
+test('V11-03 a hit-stop that ends behind a pause, dialogue or results does not restart the world, at 60, 120 and 144 Hz', () => {
+  const states = [
+    { name: 'play', input: true, resumesWorld: true, resumesSprites: true },
+    { name: 'pause menu', input: false, paused: true, resumesWorld: false, resumesSprites: true },
+    { name: 'boss defeat', input: false, victoryTriggered: true, resumesWorld: false, resumesSprites: true },
+    { name: 'dialogue', input: false, resumesWorld: false, resumesSprites: false }
+  ]
+  for (const hz of [60, 120, 144]) {
+    for (const state of states) {
+      const { host, calls } = makeCameraHost()
+      const sprites: string[] = []
+      Object.assign(host, {
+        isPlayInputActive: () => state.input,
+        paused: state.paused ?? false,
+        victoryTriggered: state.victoryTriggered ?? false,
+        newPlayerRuntime: { pauseAnimations: () => sprites.push('pause'), resumeAnimations: () => sprites.push('resume') }
+      })
+      const director = new CameraDirector(host)
+      director.onHitstop(4)
+      tickUntilResolved(director, host, 1000 / hz)
+      assert.equal(host.hitstopRemainingFrames, 0)
+      assert.equal(calls.includes('resume'), state.resumesWorld, `${state.name} world at ${hz} Hz`)
+      assert.equal(sprites.includes('resume'), state.resumesSprites, `${state.name} sprites at ${hz} Hz`)
+    }
   }
 })
 
@@ -342,6 +371,21 @@ test('5.2-6 CameraDirector caps shakes at 0.016 and never stacks a weaker one on
   main.shakeEffect.isRunning = false
   director.onCameraShake({ intensity: 0.005, duration: 100 })
   assert.equal(shakes.length, 2)
+})
+
+test('V11-03 with Screen Shake off the director starts no shake, the quake included', (t) => {
+  storageFixture(t)
+  t.after(() => Settings.update({ screenShake: true }))
+  const { host } = makeCameraHost()
+  let shakes = 0
+  ;(host.cameras.main as unknown as { shake: () => void }).shake = () => { shakes += 1 }
+  const director = new CameraDirector(host)
+  Settings.update({ screenShake: false })
+  director.onCameraShake(SHAKES.quake)
+  assert.equal(shakes, 0)
+  Settings.update({ screenShake: true })
+  director.onCameraShake(SHAKES.quake)
+  assert.equal(shakes, 1)
 })
 
 test('5.2-5 DeathSequence plays player_death, freezes 250ms, bursts at 250 and respawns at 900ms with READY', () => {

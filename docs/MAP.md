@@ -247,22 +247,22 @@ index.ts 23: (no header)
 platformCollisionRules.ts 33: (no header)
 ### src/player
 AnimationManifest.ts 130: (no header)
-NewPlayerRuntime.ts 546: (no header)
+NewPlayerRuntime.ts 557: (no header)
 PlayerAnimator.ts 143: (no header)
 PlayerAtlasBindings.ts 103: (no header)
 PlayerBodyProfiles.ts 100: (no header)
-PlayerCombat.ts 556: (no header)
+PlayerCombat.ts 581: (no header)
 PlayerController.ts 26: (no header)
 PlayerDebug.ts 73: (no header)
-PlayerMotor.ts 594: (no header)
+PlayerMotor.ts 598: (no header)
 PlayerStateMachine.ts 63: (no header)
 SolidPlatformProbe.ts 49: (no header)
 SwordTrailProfile.ts 54: (no header)
 VfxSfxRouter.ts 441: (no header)
-config.ts 357: Player config: the movement...
+config.ts 362: Player config: the movement...
 environment.ts 96: The motor's environment input...
 featureFlags.ts 75: (no header)
-hitFeel.ts 92: (no header)
+hitFeel.ts 94: (no header)
 index.ts 5: (no header)
 swordCollision.ts 31: (no header)
 types.ts 181: Player runtime types: intent...
@@ -279,16 +279,16 @@ types.ts 136: Progression types: modes...
 upgrades.ts 49: (no header)
 ### src/projectiles
 ProjectileRegistry.ts 25: (no header)
-ProjectileSystem.ts 448: (no header)
+ProjectileSystem.ts 450: (no header)
 defaultRegistry.ts 8: (no header)
-firePlayerShot.ts 39: (no header)
+firePlayerShot.ts 48: (no header)
 index.ts 33: Projectiles entry point...
 platformContact.ts 33: An Arcade body as the platform...
 playerShot.ts 170: (no header)
 projectileLifecycle.ts 78: (no header)
 types.ts 67: (no header)
 weaponArt.ts 87: Warden weapon shots and the boss...
-weaponEffects.ts 128: Pure rules for the warden...
+weaponEffects.ts 148: Pure rules for the warden...
 ### src/projectiles/collision
 ProjectileCollisionRouter.ts 467: (no header)
 index.ts 2: (no header)
@@ -325,7 +325,7 @@ BossDamageRouter.ts 216: (no header)
 BossHazards.ts 246: (no header)
 BossPresentation.ts 368: (no header)
 BossTelegraphs.ts 162: (no header)
-CameraDirector.ts 227: (no header)
+CameraDirector.ts 242: (no header)
 DeathSequence.ts 347: (no header)
 DevUx.ts 435: (no header)
 EnemyRuntime.ts 106: (no header)
@@ -340,7 +340,7 @@ StageBackdrop.ts 188: (no header)
 StageBuilder.ts 297: (no header)
 StageIntroSequence.ts 146: (no header)
 StoryDirector.ts 323: (no header)
-WeaponRuntime.ts 258: (no header)
+WeaponRuntime.ts 264: (no header)
 cameraFollow.ts 205: (no header)
 combatRules.ts 160: (no header)
 createPauseOverlay.ts 10: (no header)

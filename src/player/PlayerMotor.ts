@@ -1,5 +1,6 @@
 import type Phaser from 'phaser'
 import {
+  FEEL_FRAME_MS,
   HARD_LANDING_LAG_MS,
   HARD_LANDING_SPEED,
   JUMP_MIN_HOLD_MS,
@@ -30,6 +31,9 @@ export type MotorTerrainProbe = {
 }
 
 type WallSide = -1 | 0 | 1
+
+/** Arcade moves bodies in whole 1/60 s steps at any refresh rate, so the terrain look-ahead covers at least one (V11-03, B5). */
+const PHYSICS_STEP_S = FEEL_FRAME_MS / 1000
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
@@ -549,7 +553,7 @@ export class PlayerMotor {
     dtSeconds: number,
     moveAxis: number
   ): void {
-    const rise = Math.max(1, -body.velocity.y * dtSeconds)
+    const rise = Math.max(1, -body.velocity.y * Math.max(dtSeconds, PHYSICS_STEP_S))
     if (!probe.isSolid(body.x, body.y - rise, body.width, rise)) {
       return
     }
@@ -576,7 +580,7 @@ export class PlayerMotor {
     if (direction === 0) {
       return
     }
-    const ahead = Math.max(1, Math.abs(body.velocity.x) * dtSeconds)
+    const ahead = Math.max(1, Math.abs(body.velocity.x) * Math.max(dtSeconds, PHYSICS_STEP_S))
     const probeX = direction > 0 ? body.x + body.width : body.x - ahead
     if (!probe.isSolid(probeX, body.y, ahead, body.height)) {
       return

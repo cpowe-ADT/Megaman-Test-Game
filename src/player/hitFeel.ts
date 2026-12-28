@@ -9,6 +9,8 @@ export type ContactHitKind = 'sword_ground' | 'sword_air' | 'sword_finisher' | '
 export const SHAKE_INTENSITY_CAP = 0.016
 
 export const SHAKES = {
+  /** Quake Knuckle's floor hit. */
+  quake: { intensity: 0.004, duration: 90 },
   light: { intensity: 0.005, duration: 100 },
   medium: { intensity: 0.012, duration: 180 },
   heavy: { intensity: SHAKE_INTENSITY_CAP, duration: 300 }

@@ -524,6 +524,22 @@ test('PlayerMotor nudges around a ceiling corner of up to 3px and not a wider on
   assert.equal(wide.state.x, 100)
 })
 
+test('V11-03 the corner nudge and the lip step see a whole physics step ahead at 60, 120 and 144 Hz', () => {
+  for (const hz of [60, 120, 144]) {
+    // Rising 300px/s moves 5px in one 60 Hz physics step; the ceiling edge is 4px above the head.
+    const corner = createMotor({ velocity: { x: 0, y: -300 } })
+    corner.motor.setTerrainProbe(createProbe([{ x: 80, y: 88, width: 22, height: 8 }]), 22)
+    corner.motor.update(createIntent({ jumpHeld: true }), 1000 / hz, false)
+    assert.equal(corner.state.x, 102, `${hz} Hz corner`)
+
+    // Running 220px/s moves 3.7px in one physics step; the lip is 3px ahead.
+    const lip = createMotor({ ...groundedBody(), velocity: { x: MOVE.runSpeed, y: 0 } })
+    lip.motor.setTerrainProbe(createProbe([{ x: 119, y: 120, width: 40, height: 2 }]), 22)
+    lip.motor.update(createIntent({ moveAxis: 1 }), 1000 / hz, false)
+    assert.equal(lip.state.y, 98, `${hz} Hz lip`)
+  }
+})
+
 test('PlayerMotor steps up a 1 to 3px lip while running and not a 5px one', () => {
   const lip = createMotor({ ...groundedBody(), velocity: { x: MOVE.runSpeed, y: 0 } })
   lip.motor.setTerrainProbe(createProbe([{ x: 116.5, y: 120, width: 40, height: 2 }]), 22)

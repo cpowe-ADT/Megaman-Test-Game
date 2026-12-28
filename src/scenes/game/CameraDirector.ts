@@ -33,6 +33,11 @@ export interface CameraDirectorHost {
   readonly physics: Phaser.Physics.Arcade.ArcadePhysics
   readonly cameras: Phaser.Cameras.Scene2D.CameraManager
   hitstopRemainingFrames: number
+  /** False while the pause menu, a dialogue, a story card or the results hold the world still; absent means play. */
+  isPlayInputActive?(): boolean
+  /** `Game` keeps these private to its own type; the pause menu and the boss's defeat hold the world, not the sprites. */
+  paused?: boolean
+  victoryTriggered?: boolean
   bossRoomCameraLocked: boolean
   /** Read every tick for the facing look-ahead offset; 1 faces right, -1 faces left. */
   facing: 1 | -1
@@ -202,6 +207,21 @@ export class CameraDirector {
   }
 
   /**
+   * Gives the world back only if nothing else holds it (V11-03, B1): a hit-stop that ran out behind the pause menu or
+   * a dialogue used to restart physics under it. Whoever holds the world resumes it. Sprites stay frozen only under a
+   * dialogue or story card, which resumes them itself; the pause menu and the boss's defeat do not.
+   */
+  private endHitstop(): void {
+    const host = this.host
+    const worldHeld = host.isPlayInputActive?.() === false
+    if (!worldHeld) host.physics.world.resume()
+    if (worldHeld && !host.paused && !host.victoryTriggered) return
+    host.newPlayerRuntime?.resumeAnimations?.()
+    host.enemySpawner?.resumeAnimations?.()
+    host.bossController?.resumeAnimations?.()
+  }
+
+  /**
    * Runs once per `Game.update`, before the player's runtime update: only hit-stop bookkeeping.
    * Hit-stop frames are authored at 60Hz and counted by real time, so they last and converge the
    * same at 30, 60 and 144fps. The camera itself steps in `tickCameraFollow` (called after the
@@ -214,12 +234,7 @@ export class CameraDirector {
 
     if (host.hitstopRemainingFrames > 0) {
       host.hitstopRemainingFrames = tickHitstopFrames(host.hitstopRemainingFrames, deltaMs)
-      if (host.hitstopRemainingFrames <= 0) {
-        host.physics.world.resume()
-        host.newPlayerRuntime?.resumeAnimations?.()
-        host.enemySpawner?.resumeAnimations?.()
-        host.bossController?.resumeAnimations?.()
-      }
+      if (host.hitstopRemainingFrames <= 0) this.endHitstop()
       return true
     }
     return false

@@ -4,6 +4,7 @@
  * `ProjectileCollisionRouter` (chain, corrode, freeze) call these, and `tests/weapon-identities.test.ts` covers them.
  */
 import { WEAPON_TUNING, type WeaponOnHitTag } from '../content/weapons'
+import { FEEL_FRAME_MS } from '../player/config'
 
 export type Vec = { x: number; y: number }
 
@@ -118,6 +119,25 @@ export function freezeBlockRect(body: { x: number; y: number; width: number; hei
 /** A one-way ice block: the player lands on it only while falling with their feet at or above its top. */
 export function landsOnFreezeBlock(playerBottom: number, playerVelocityY: number, blockTop: number, tolerancePx = 6): boolean {
   return playerVelocityY >= 0 && playerBottom <= blockTop + tolerancePx
+}
+
+/**
+ * FlameSerpent: one update of a held stream (V11-03, B3). `heldFrames` counts 60 Hz frames of real time, so the cadence
+ * and the fuel drain are the same at any refresh rate; an update adds at most one frame, so a tap never streams on a
+ * slow frame. `fire` is true on the update that reaches a cadence frame.
+ */
+export function advanceStream(heldFrames: number, deltaMs: number): { heldFrames: number; fire: boolean } {
+  const next = heldFrames + Math.min(1, Math.max(0, deltaMs) / FEEL_FRAME_MS)
+  const whole = Math.floor(next + STREAM_FRAME_EPSILON)
+  const crossed = whole > Math.floor(heldFrames + STREAM_FRAME_EPSILON)
+  return { heldFrames: next, fire: crossed && streamShouldFire({ held: true, anchored: true, heldFrames: whole }) }
+}
+/** Sums of 1/60 s steps land a hair under the whole frame. */
+const STREAM_FRAME_EPSILON = 1e-6
+
+/** Whether releasing a stream held this long fires Inferno Coil. */
+export function streamChargeReady(heldFrames: number): boolean {
+  return heldFrames + STREAM_FRAME_EPSILON >= WEAPON_TUNING.flameStream.chargeReadyFrames
 }
 
 /** FlameSerpent: whether the trigger, held `heldFrames` frames since the first flame, fires the next one. */

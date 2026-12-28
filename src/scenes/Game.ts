@@ -931,7 +931,7 @@ export class Game extends Phaser.Scene {
       throw new Error('[Game] NewPlayerRuntime is required in v2 runtime')
     }
     this.handleDropThroughInput(now)
-    this.weaponRuntime.update(now)
+    this.weaponRuntime.update(delta)
     this.newPlayerRuntime.update(now, delta)
     this.weaponRuntime.updateEnergyRecharge(delta)
     this.projectileSystem?.update(now, delta, {

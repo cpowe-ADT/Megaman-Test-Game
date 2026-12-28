@@ -28,7 +28,9 @@ import {
   resolveChainTargets,
   resolveImpactFollowUp,
   shotAngleDeg,
-  streamShouldFire
+  streamShouldFire,
+  advanceStream,
+  streamChargeReady
 } from '../src/projectiles/weaponEffects'
 import { GAME_SCENE_ATLASES } from '../src/scenes/game/stageBackgroundLoading'
 import { generateClassicWorld } from '../src/progression/seed'
@@ -167,6 +169,28 @@ test('HydroLance tilts up or down with aim; level without', () => {
   assert.equal(shoot('HydroLance').spawnRequest.velocity, undefined)
   assert.equal(shotAngleDeg(up, 1) < 0, true)
   assert.equal(shotAngleDeg(down, -1) < 0, true, 'flipped art mirrors the tilt')
+})
+
+test('V11-03 a held FlameSerpent stream fires, drains and charges at the same rate at 60, 120 and 144 Hz', () => {
+  const run = (hz: number) => {
+    let held = 0
+    let flames = 0
+    let readyAtMs = 0
+    for (let update = 1; update <= hz * 2; update += 1) {
+      const next = advanceStream(held, 1000 / hz)
+      held = next.heldFrames
+      if (next.fire) flames += 1
+      if (!readyAtMs && streamChargeReady(held)) readyAtMs = Math.round((update * 1000) / hz)
+    }
+    return { flames, readyAtMs }
+  }
+  assert.deepEqual(run(60), { flames: 14, readyAtMs: 1000 }, 'the 60 Hz numbers are unchanged')
+  assert.deepEqual(run(120), run(60))
+  assert.deepEqual(run(144), run(60))
+  // A tap across slow frames still counts frames, not time.
+  let held = 0
+  for (let update = 0; update < 3; update += 1) held = advanceStream(held, 200).heldFrames
+  assert.equal(held, 3)
 })
 
 test('AeroDarts fires a three-dart fan for one energy cost, centre dart first', () => {
