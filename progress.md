@@ -4,6 +4,7 @@ The rolling handoff log for every agent (Claude, Codex, ChatGPT). Read **Now** a
 
 ## Now
 
+- **v1.1 is in progress** on `claude/v1.1-overnight` (local, not pushed): plan `docs/prompts/14-v1.1-overnight.md`, live state `output/notes/v11/STATE.md` in the main checkout, lane reports in `output/notes/v11/cards/`. Art and screen lanes are merged; feel, enemies, menus and audio are not.
 - Branch `codex/05a-feel-hero-camera`, pushed; PR #59 to `main` (https://github.com/cpowe-ADT/Megaman-Test-Game/pull/59). Prompt 05 is COMPLETE on `04bd3b8`. CI is green on PR #59 (run 36110503227, browser gates on Ubuntu; EVAL-P12-001 PASS). Never force-push.
 - The finish work order is `docs/prompts/12-finish-the-game.md` (2026-09-25, from a six-seat audit): 12a ship the branch, 12b seven mechanics, 12c mini-bosses, 12d seven warden stages, 12e Omega, 12f boss fights, 12g story, 12h audio, 12i release. Waves 1 to 4 landed (12a to 12c, 12f, 12g, 12h, 12i pad and options; green on 9dde2e9); each lane commits on its own branch and the orchestrator verifies and merges.
 - v1.0 is finished on `main` (PRs #59, #60 touch mode, #61 final fixes, then the next-model handoff). Craig paused work until a markedly stronger model arrives. **Next work starts at `docs/next/README.md`**: 24 briefs from three blind seat reviews and three ready-to-run prompts (A feel and challenge, B look and sound, C first five minutes; C first). Navigate with `docs/MAP.md` (`npm run agents:map`). Craig plays over his home Wi-Fi at the Mac's LAN address on port 4180 (`ipconfig getifaddr en0`).
