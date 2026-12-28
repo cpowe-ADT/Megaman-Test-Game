@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { SHAKES } from '../player/hitFeel'
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/renderPolicy'
 import { ProjectileRegistry } from './ProjectileRegistry'
 import { isOutsideCameraView, isProjectileExpired, liftShotAboveFloor, resolveProjectileStall } from './projectileLifecycle'
@@ -416,7 +417,8 @@ export class ProjectileSystem {
 
   private drawQuake(x: number, floorY: number): void {
     const scene = this.scene as Phaser.Scene & { add?: Phaser.GameObjects.GameObjectFactory; tweens?: Phaser.Tweens.TweenManager }
-    scene.cameras?.main?.shake?.(90, 0.004)
+    // Through the camera director, which honours the Screen Shake setting, the shake cap and the render scale (B6).
+    scene.events?.emit('camera.shake', { ...SHAKES.quake })
     const ring = scene.add?.ellipse?.(x, floorY - 3, 26, 7, 0xd29f68, 0.75)
     if (!ring) return
     ring.setDepth(2)

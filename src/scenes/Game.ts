@@ -702,7 +702,7 @@ export class Game extends Phaser.Scene {
           element: meta.element
         }),
       damageEnemy: (enemy, damage, extras) => {
-        this.cameraDirector.onContactHit('pellet')
+        this.cameraDirector.onShotHit(extras?.chargeLevel)
         const handledByFramework = this.enemySpawner?.applyDamageToSprite(enemy, {
           amount: damage,
           type: 'bullet',
@@ -783,7 +783,7 @@ export class Game extends Phaser.Scene {
       {
         setAnimation: (key) => this.setPlayerAnimation(key),
         spawnProjectile: (request) => this.fireBulletFromRuntime(request),
-        canChargeProjectile: () => this.getCurrentWeaponConfig().allowCharge,
+        canChargeProjectile: () => this.getCurrentWeaponConfig().allowCharge, hasChargedShotSlot: () => this.weaponRuntime.hasChargedShotSlot(), currentWeaponId: () => this.getCurrentWeaponId(),
         chargeAuraTint: () => this.getCurrentWeaponConfig().tint,
         applySwordHitbox: (hitbox, claim) => this.swordHitRouter?.apply(hitbox, claim),
         applyDamage: (damage) => this.commitPlayerDamage(damage)
@@ -920,7 +920,7 @@ export class Game extends Phaser.Scene {
       throw new Error('[Game] NewPlayerRuntime is required in v2 runtime')
     }
     this.handleDropThroughInput(now)
-    this.weaponRuntime.update(now)
+    this.weaponRuntime.update(delta)
     this.newPlayerRuntime.update(now, delta)
     this.weaponRuntime.updateEnergyRecharge(delta)
     this.projectileSystem?.update(now, delta, {

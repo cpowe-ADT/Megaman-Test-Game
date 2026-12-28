@@ -3,13 +3,22 @@ import { resolvePlayerShot, canAffordPlayerShot, energyAfterPlayerShot, type Res
 import type { ProjectileSpawnRequest } from './types'
 import type { SpawnProjectileRequest } from '../player/types'
 
+/** Buster shots on screen: three pellets, and two charged shots counted on their own, so pellets never block a charge. */
+export const BUSTER_PELLET_CAP = 3
+export const BUSTER_CHARGED_CAP = 2
+
+/** Whether the Buster may fire this charge level with these shots on screen. */
+export function busterSlotFree(chargeLevel: number, active: { pellets: number; charged: number }): boolean {
+  return chargeLevel > 0 ? active.charged < BUSTER_CHARGED_CAP : active.pellets < BUSTER_PELLET_CAP
+}
+
 /**
  * Allocation and affordability are one boundary; failed allocation never spends energy. A fan (AeroDarts) spawns
  * every dart for one cost; the first dart is the receipt's projectile.
  */
 export function firePlayerShot<T>(options: {
   request: SpawnProjectileRequest; equippedWeaponId: string; availableEnergy: number
-  x: number; y: number; activeBusterCount: number; modifiers: UpgradeModifiers
+  x: number; y: number; activeBusterShots: { pellets: number; charged: number }; modifiers: UpgradeModifiers
   /** HydroLance aim (-1 up, 1 down) and FlameSerpent's held-stream flames. */
   aim?: -1 | 0 | 1; sustain?: boolean
   /** Flame Serpent's charged release (13d): a stream held past the charge-ready threshold, then released. */
@@ -17,7 +26,7 @@ export function firePlayerShot<T>(options: {
   spawn: (request: ProjectileSpawnRequest) => T | null | undefined
 }): { projectile: T; projectiles: T[]; shot: ResolvedPlayerShot; remainingEnergy: number } | null {
   const weaponId = options.request.weaponId ?? options.equippedWeaponId
-  if (weaponId === 'Buster' && options.activeBusterCount >= 3) return null
+  if (weaponId === 'Buster' && !busterSlotFree(options.request.chargeLevel, options.activeBusterShots)) return null
   if (weaponId === 'ArcSlash' && !options.modifiers.arcSlash) return null
   const intent = {
     chargeLevel: options.request.chargeLevel,

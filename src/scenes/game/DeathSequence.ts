@@ -13,6 +13,7 @@ import { Save } from '../../systems/Save'
 import { SegmentTelemetry, segmentIdFor } from '../../telemetry/segmentTelemetry'
 import { omegaActsOf } from './OmegaActs'
 import type { StoryDirector } from './StoryDirector'
+import { isLeaving } from '../sceneFades'
 
 /** A plain 2D point, used instead of `Phaser.Math.Vector2` so this module has no runtime Phaser dependency. */
 export interface Vec2 {
@@ -137,7 +138,7 @@ export class DeathSequence {
     if (host.storyDirector) {
       host.storyDirector.onCheckpoint(host.currentCheckpointIndex, nextCheckpoint)
     } else {
-      host.showStageToast(`Checkpoint ${host.currentCheckpointIndex + 1}`, 900)
+      host.showStageToast('CHECKPOINT', 900)
     }
     if (host.currentCheckpointIndex >= stage.arena.checkpoints.length - 1 || host.player.x >= stage.arena.bossRoom.x) {
       host.activateBossEncounter()
@@ -230,14 +231,22 @@ export class DeathSequence {
     }
     host.gameOverTriggered = true
     host.bossProjectileController?.stop()
-    // From the Warden Archive on, the run stays at its checkpoint so a continue keeps the rematch clears (12e).
-    if (!omegaActsOf(host)?.keepRunAtGameOver()) Save.clearActiveRun()
+    this.endActiveRun()
     // The Game Over scene brings its own song; a sting here played over its first bar.
     AudioService.stopMusic()
     const stageId = host.activeStageId ?? 'unknown'
+    // A pause opened during the last life's burst, or a screen opened from it, must not sit over Game Over.
+    for (const key of ['SystemMenu', 'NewCampaign', 'Options', 'Controls']) {
+      if (host.scene.isActive?.(key) || host.scene.isPaused?.(key) || host.scene.isSleeping?.(key)) host.scene.stop(key)
+    }
     if (host.scene.manager.keys['GameOver']) {
       host.scene.start('GameOver', { stageId, checkpointId: host.currentCheckpointId ?? null })
     }
+  }
+
+  /** From the Warden Archive on, the run stays at its checkpoint so a continue keeps the rematch clears (12e). */
+  private endActiveRun(): void {
+    if (!omegaActsOf(this.host)?.keepRunAtGameOver()) Save.clearActiveRun()
   }
 
   playerDeathAndRespawn(): void {
@@ -246,12 +255,14 @@ export class DeathSequence {
       return
     }
 
+    const lastLife = host.playerLives <= 1
+    // The run is over from the blow, not from the screen: leaving through the menu mid-burst does not keep it.
+    // Before the life goes: with none left `RunState` takes no snapshot, and the archive's continue needs one.
+    if (lastLife) this.endActiveRun()
     host.playerLives--
     host.hud?.setLives(host.playerLives)
-    if (host.playerLives > 0) {
-      // Before the body is disabled: an inactive sprite does not start animations.
-      host.newPlayerRuntime?.playDeath()
-    }
+    // Before the body is disabled: an inactive sprite does not start animations.
+    host.newPlayerRuntime?.playDeath()
 
     // The body stops (no collisions, no kill plane) but the hero stays visible for the death pose.
     const anyPlayer = host.player as any
@@ -265,13 +276,6 @@ export class DeathSequence {
       }
     }
     this.prepareRespawnCombatState()
-
-    if (host.playerLives <= 0) {
-      host.player.setVisible(false)
-      host.fallingToDeath = false
-      host.gameOver()
-      return
-    }
 
     const timeline = DEATH_TIMELINE
     const diedAtMs = Number(host.time.now ?? 0)
@@ -296,6 +300,14 @@ export class DeathSequence {
       host.cameras?.main?.fadeOut(timeline.fadeOutMs, 0, 0, 0)
     })
     host.time.delayedCall(timeline.respawnAtMs, () => {
+      // Left through the pause menu during the beats: the fade to Stage Select or the title is already running.
+      if (isLeaving(host)) return
+      if (lastLife) {
+        // The last life plays the same beats (V11-04), then Game Over in place of the respawn.
+        host.fallingToDeath = false
+        host.gameOver()
+        return
+      }
       if (!host.player || !host.respawnPoint) {
         return
       }

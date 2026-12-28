@@ -68,7 +68,7 @@ export type MotorSnapshot = {
   isGravityInverted: boolean
   /** Fall speed (px/s) of the landing reported by `justLanded`. */
   landingSpeed?: number
-  /** `justLanded` above `HARD_LANDING_SPEED`: squash, dust and a short control lag follow. */
+  /** `justLanded` above `HARD_LANDING_SPEED`: squash and dust follow. */
   hardLanding?: boolean
 }
 

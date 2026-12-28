@@ -3,8 +3,15 @@ import assert from 'node:assert/strict'
 import { CameraDirector, type CameraDirectorHost } from '../src/scenes/game/CameraDirector'
 import { DeathSequence, type DeathSequenceHost } from '../src/scenes/game/DeathSequence'
 import { RunState, type RunStateHost } from '../src/scenes/game/RunState'
+import { HitWires } from '../src/scenes/game/HitWires'
+import { BossDamageRouter } from '../src/scenes/game/BossDamageRouter'
+import { OmegaActs } from '../src/scenes/game/OmegaActs'
+import { fadeOutThen } from '../src/scenes/sceneFades'
+import { AUTOMATION } from '../src/config/automation'
 import { DevUx, type DevUxHost } from '../src/scenes/game/DevUx'
+import { SHAKES } from '../src/player/hitFeel'
 import { Save } from '../src/systems/Save'
+import { Settings } from '../src/systems/Settings'
 import { getCampaignStage, TUTORIAL_STAGE_ID } from '../src/content/campaign'
 
 /**
@@ -90,6 +97,33 @@ test('CameraDirector.tickHitstop pauses physics once and resumes after the same 
     assert.equal(ticks, expectedTicks, `fps=${fps} ticks`)
     assert.equal(calls.filter((c) => c === 'resume').length, 1, `fps=${fps} resume`)
     assert.equal(host.hitstopRemainingFrames, 0)
+  }
+})
+
+test('V11-03 a hit-stop that ends behind a pause, dialogue or results does not restart the world, at 60, 120 and 144 Hz', () => {
+  const states = [
+    { name: 'play', input: true, resumesWorld: true, resumesSprites: true },
+    { name: 'pause menu', input: false, paused: true, resumesWorld: false, resumesSprites: true },
+    { name: 'boss defeat', input: false, victoryTriggered: true, resumesWorld: false, resumesSprites: true },
+    { name: 'dialogue', input: false, resumesWorld: false, resumesSprites: false }
+  ]
+  for (const hz of [60, 120, 144]) {
+    for (const state of states) {
+      const { host, calls } = makeCameraHost()
+      const sprites: string[] = []
+      Object.assign(host, {
+        isPlayInputActive: () => state.input,
+        paused: state.paused ?? false,
+        victoryTriggered: state.victoryTriggered ?? false,
+        newPlayerRuntime: { pauseAnimations: () => sprites.push('pause'), resumeAnimations: () => sprites.push('resume') }
+      })
+      const director = new CameraDirector(host)
+      director.onHitstop(4)
+      tickUntilResolved(director, host, 1000 / hz)
+      assert.equal(host.hitstopRemainingFrames, 0)
+      assert.equal(calls.includes('resume'), state.resumesWorld, `${state.name} world at ${hz} Hz`)
+      assert.equal(sprites.includes('resume'), state.resumesSprites, `${state.name} sprites at ${hz} Hz`)
+    }
   }
 })
 
@@ -190,6 +224,78 @@ test('DeathSequence.updateRespawnCheckpoint runs steps in order: save, autosave,
   assert.equal(host.currentCheckpointId, lastCheckpoint.id)
   assert.deepEqual(host.respawnPoint, { x: lastCheckpoint.x, y: lastCheckpoint.y })
   assert.deepEqual(log, ['flushStatistics', 'autosaveActiveRun', 'storyDirector.onCheckpoint', 'activateBossEncounter'])
+})
+
+test('V11-04 Game Over closes every screen opened over the last-life burst', () => {
+  const status: Record<string, string> = { SystemMenu: 'paused', NewCampaign: 'active', Options: 'sleeping', Controls: 'none' }
+  const { host, log } = makeDeathHost()
+  Object.assign(host.scene, {
+    isActive: (key: string) => status[key] === 'active',
+    isPaused: (key: string) => status[key] === 'paused',
+    isSleeping: (key: string) => status[key] === 'sleeping',
+    stop: (key: string) => log.push(`stop:${key}`)
+  })
+  new DeathSequence(host).onPlayerGameOver()
+  assert.deepEqual(log.filter((entry) => entry.startsWith('stop:')), ['stop:SystemMenu', 'stop:NewCampaign', 'stop:Options'])
+})
+
+test('V11-04 the last blow clears the run, and neither autosave nor Save Game writes it back during the burst', (t) => {
+  storageFixture(t)
+  const { host } = makeRunHost({ activeBossId: getCampaignStage(TUTORIAL_STAGE_ID).bossId } as Partial<RunStateHost>)
+  const runState = new RunState(host)
+  assert.equal(runState.autosaveActiveRun(), true)
+  assert.ok(Save.loadActiveRun())
+  const { host: deathHost } = makeDeathHost({ playerLives: 1, activeStageId: TUTORIAL_STAGE_ID })
+  new DeathSequence(deathHost).killPlayer('damage')
+  assert.equal(Save.loadActiveRun(), null, 'cleared at the blow')
+  Object.assign(host, { playerLives: 0, fallingToDeath: true })
+  assert.equal(runState.captureActiveRunSnapshot(), null, 'Save Game and the Omega checkpoints read this')
+  assert.equal(runState.autosaveActiveRun(), false)
+  assert.equal(Save.loadActiveRun(), null)
+  Object.assign(host, { playerLives: 1, playerHp: 0, playerMaxHp: 28 })
+  assert.equal(runState.captureActiveRunSnapshot()?.playerHp, 28, 'a death with a life left still saves, at the health the respawn gives')
+})
+
+test('V11-04 leaving during the last-life burst is not overtaken by Game Over, nor a death with lives left by the respawn', (t) => {
+  const { cosmetics } = AUTOMATION
+  Object.assign(AUTOMATION, { cosmetics: true })
+  t.after(() => Object.assign(AUTOMATION, { cosmetics }))
+  for (const playerLives of [1, 3]) {
+    const timers: Array<() => void> = []
+    const { host, log } = makeDeathHost({ playerLives, respawnPoint: { x: 1, y: 1 }, time: { now: 0, delayedCall: (_delay: number, callback: () => void) => timers.push(callback) } } as unknown as Partial<DeathSequenceHost>)
+    Object.assign(host.scene, { isActive: () => true })
+    Object.assign(host, { events: { emit: () => true, once: () => {} }, cameras: { main: { once: () => {}, fadeOut: () => {}, fadeEffect: { start: () => {} } } } })
+    new DeathSequence(host).killPlayer('damage')
+    fadeOutThen(host as never, () => {})
+    timers.forEach((timer) => timer())
+    assert.equal(log.includes('gameOver'), false)
+    assert.equal(log.includes('sessionStats.respawn'), false)
+  }
+})
+
+test('V11-04 the archive keeps its run at the last blow: the continue is written while a life is still counted', () => {
+  let livesAtBlow = -1
+  const acts = Object.create(OmegaActs.prototype) as OmegaActs
+  Object.assign(acts, { keepRunAtGameOver: () => ((livesAtBlow = host.playerLives), true) })
+  const { host } = makeDeathHost({ playerLives: 1 })
+  Object.assign(host, { data: { get: () => acts } })
+  new DeathSequence(host).killPlayer('damage')
+  assert.equal(livesAtBlow, 1)
+  assert.equal(host.playerLives, 0)
+})
+
+test('V11-03 a story card opened over a hit-stop resumes the world itself once it closes', () => {
+  const { host, calls } = makeCameraHost()
+  let card = true
+  Object.assign(host, { isPlayInputActive: () => !card })
+  const director = new CameraDirector(host)
+  director.onHitstop(3)
+  tickUntilResolved(director, host, 1000 / 60)
+  assert.equal(calls.includes('resume'), false, 'the hit-stop leaves the world to the card')
+  card = false
+  director.onHitstop(3)
+  tickUntilResolved(director, host, 1000 / 60)
+  assert.equal(calls.filter((call) => call === 'resume').length, 1, 'with no card the hit-stop gives it back')
 })
 
 test('DeathSequence.onPlayerGameOver payload carries the active stage id (stageId fix)', () => {
@@ -304,7 +410,7 @@ test('DevUx.state.on toggles through the host and stays reachable like Game._dev
 // Prompt 05 §5.2: contact hit-stop, the shake budget and the death sequence timing.
 // ----------------------------------------------------------------------------------
 
-test('5.2-1 CameraDirector.onContactHit records the hit before its hit-stop: sword 5, pellet 2, weakness 8', (t) => {
+test('5.2-1 CameraDirector.onContactHit records the hit before its hit-stop: sword 5, pellet none, full charge 3, weakness 8', (t) => {
   storageFixture(t)
   const { host, calls } = makeCameraHost()
   const director = new CameraDirector(host)
@@ -312,7 +418,12 @@ test('5.2-1 CameraDirector.onContactHit records the hit before its hit-stop: swo
   assert.equal(host.hitstopRemainingFrames, 5)
   assert.deepEqual(director.contactHits.map((hit) => [hit.kind, hit.frames]), [['sword_ground', 5]])
   assert.deepEqual(director.hitstops.map((stop) => [stop.kind, stop.frames]), [['sword_ground', 5]])
-  director.onContactHit('pellet')
+  director.onShotHit(0)
+  director.onShotHit(2)
+  assert.deepEqual(director.contactHits.slice(1).map((hit) => [hit.kind, hit.frames]), [['pellet', 0], ['pellet', 0]])
+  assert.equal(director.hitstops.length, 1, 'a pellet never freezes the game')
+  director.onShotHit(3)
+  assert.deepEqual([director.hitstops.at(-1)?.kind, director.hitstops.at(-1)?.frames], ['charge', 3])
   director.onContactHit('boss_weakness')
   assert.equal(host.hitstopRemainingFrames, 8)
   assert.equal(calls.filter((call) => call === 'pause').length, 3)
@@ -337,6 +448,21 @@ test('5.2-6 CameraDirector caps shakes at 0.016 and never stacks a weaker one on
   main.shakeEffect.isRunning = false
   director.onCameraShake({ intensity: 0.005, duration: 100 })
   assert.equal(shakes.length, 2)
+})
+
+test('V11-03 with Screen Shake off the director starts no shake, the quake included', (t) => {
+  storageFixture(t)
+  t.after(() => Settings.update({ screenShake: true }))
+  const { host } = makeCameraHost()
+  let shakes = 0
+  ;(host.cameras.main as unknown as { shake: () => void }).shake = () => { shakes += 1 }
+  const director = new CameraDirector(host)
+  Settings.update({ screenShake: false })
+  director.onCameraShake(SHAKES.quake)
+  assert.equal(shakes, 0)
+  Settings.update({ screenShake: true })
+  director.onCameraShake(SHAKES.quake)
+  assert.equal(shakes, 1)
 })
 
 test('5.2-5 DeathSequence plays player_death, freezes 250ms, bursts at 250 and respawns at 900ms with READY', () => {
@@ -378,6 +504,33 @@ test('5.2-5 DeathSequence plays player_death, freezes 250ms, bursts at 250 and r
   assert.ok((death.trace?.respawnedAtMs ?? 0) - (death.trace?.diedAtMs ?? 0) >= 900)
 })
 
+test('V11-04 the last life plays the same death beats, then Game Over in place of the respawn', () => {
+  const timers: Array<{ delay: number; callback: () => void }> = []
+  const runtime: string[] = []
+  const { host, log } = makeDeathHost({
+    playerLives: 1,
+    time: { now: 0, delayedCall: (delay: number, callback: () => void) => timers.push({ delay, callback }) },
+    events: { emit: () => true },
+    respawnPoint: { x: 120, y: 200 },
+    newPlayerRuntime: {
+      playDeath: () => runtime.push('playDeath'),
+      playDeathBurst: () => runtime.push('playDeathBurst'),
+      playBeamIn: () => runtime.push('playBeamIn'),
+      resetForRespawn: () => runtime.push('resetForRespawn')
+    }
+  } as unknown as Partial<DeathSequenceHost>)
+  const death = new DeathSequence(host)
+
+  death.killPlayer('damage')
+  assert.equal(host.playerLives, 0)
+  assert.equal(log.includes('gameOver'), false, 'the hero does not vanish at once')
+  assert.deepEqual(timers.map((timer) => timer.delay), [250, 600, 900])
+  timers.forEach((timer) => timer.callback())
+  assert.deepEqual(runtime, ['playDeath', 'playDeathBurst'], 'no respawn')
+  assert.equal(log.filter((entry) => entry === 'gameOver').length, 1)
+  assert.equal(death.trace?.respawnedAtMs, null)
+})
+
 test('5.2-5 the kill plane routes a fall through requestPlayerDamage (fatal, bypassing i-frames)', () => {
   const requests: unknown[] = []
   const { host } = makeDeathHost({
@@ -407,4 +560,16 @@ test('5.2-1 the boss-weakness hit-stop fires only when damage landed at 1.4x or 
   director.onBossHit(1.5, 3)
   assert.equal(host.hitstopRemainingFrames, 8)
   assert.deepEqual(director.contactHits.map((hit) => hit.kind), ['boss_weakness'])
+})
+
+test('V11-04 the hero and a boss cannot both fall: whoever falls first in a frame ends it', () => {
+  const taken: string[] = []
+  const hero = { player: { active: true }, playerLives: 1, combatDebugBus: { record: () => {} }, time: { now: 0 }, newPlayerRuntime: { receiveDamage: () => { taken.push('hero'); return { accepted: false, reason: 'iframes', amount: 0 } } } }
+  const blow = { amount: 9, sourceType: 'boss_contact', sourceId: 'boss' } as never
+  assert.equal(new HitWires({ ...hero, victoryTriggered: true } as never).requestPlayerDamage(blow).reason, 'inactive', 'the boss fell first')
+  assert.deepEqual(taken, [])
+  new HitWires({ ...hero, victoryTriggered: false } as never).requestPlayerDamage(blow)
+  assert.deepEqual(taken, ['hero'], 'a fight still going hurts')
+  // The dying hero's shot stops before the router reads anything else of the scene.
+  assert.equal(new BossDamageRouter({ fallingToDeath: true } as never).applyDamageToBoss(99), false)
 })

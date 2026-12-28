@@ -28,11 +28,12 @@ function fixture() {
     return exports
   }
   const action = load('src/input/ActionState.ts')
-  const settings = load('src/systems/Settings.ts', { '../input/ActionState': action, '../config/renderPolicy': load('src/config/renderPolicy.ts') })
+  const settings = load('src/systems/Settings.ts', { '../input/ActionState': action, '../config/automation': { AUTOMATION: { enabled: true } }, '../config/renderPolicy': load('src/config/renderPolicy.ts') })
   const input = load('src/input/InputActions.ts', {
     '../audio': { default: { unlock: () => {} } },
     '../systems/Settings': settings,
     './ActionState': action,
+    './rumble': { Rumble: { noteDevice: () => {} } },
     './visibilityPause': load('src/input/visibilityPause.ts')
   })
   const scene: any = { events: new EventEmitter() }
