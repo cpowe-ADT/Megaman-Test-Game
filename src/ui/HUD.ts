@@ -74,6 +74,8 @@ export class HUD {
   private bossPortraitFrame: string | null = null
   /** The intro's bar fill (prompt 07 phase 7.2 item 4): a fraction caps the drawn rail; null draws the HP. `bossSnapshot` stays the HP. */
   private bossBarFill: number | null = null
+  /** The scene shut down: its objects are gone, but the next run's `create` still writes a weapon name here before it builds a new HUD. */
+  private retired = false
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene
@@ -113,6 +115,7 @@ export class HUD {
     scene.game.renderer?.on?.('restorewebgl', rebake)
     scene.events.on(Phaser.Scenes.Events.UPDATE, this.tick, this)
     scene.events.once('shutdown', () => {
+      this.retired = true
       scene.game.renderer?.off?.('restorewebgl', rebake)
       scene.events.off(Phaser.Scenes.Events.UPDATE, this.tick, this)
     })
@@ -335,6 +338,8 @@ export class HUD {
 
   /** The lives follow the hero's name; each plate is as wide as the text on it. */
   private fitPlates(): void {
+    // Measuring a destroyed BitmapText throws, which stopped every second stage from loading.
+    if (this.retired) return
     const { heroLabel, bossLabel } = getHudLayout(GAME_WIDTH)
     this.tLives.setX(Math.round(heroLabel.x + this.tPlayer.width + 5))
     const right = Math.ceil(Math.max(this.tLives.x + this.tLives.width, this.tWeapon.x + this.tWeapon.width))
