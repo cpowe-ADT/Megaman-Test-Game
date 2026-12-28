@@ -24,11 +24,13 @@ An audit of v1.0, eighteen tickets (`docs/prompts/14-v1.1-overnight.md`) and the
 - The hero stands out from the background, and OMEGA CORE is drawn at final-boss size (V11-12).
 - Title, Options and Game Over rebuilt; a new game reaches the controls in fewer presses, and a retry skips the boss
   talk (V11-08, V11-09).
+- Enemies patrol, notice, chase and give up fairly, and none gets stuck on a wall, a belt or a ledge (V11-05, V11-06).
 - Dialogue uses the pixel font; the weapon demo shows the hero, one of the district's enemies and its backdrop (V11-16).
 
 ### Fixed
 - Saves keep a backup, recover from damage, and no stray press can replace a campaign (V11-07, V11-09).
 - The last life's death plays out; the hero and a boss cannot both fall in one frame (V11-04).
+- A jump pressed as a shot, an enemy or a pickup passed could fling the hero backwards; a wall kick now needs a wall (V11-01).
 - Pausing during hit-stop no longer restarts the world; a belt carries an idle hero off its end (V11-03).
 
 ## Unreleased: v1.0.0 candidate (prompts 12 and 13, 2026-09)
