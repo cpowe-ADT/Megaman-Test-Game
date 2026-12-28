@@ -7,7 +7,7 @@
 //   node scripts/audio/measure-music.mjs
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { decodeStereo, measureLoudness } from './audio-lib.mjs'
+import { decodeStereo, encodeOgg, measureLoudness } from './audio-lib.mjs'
 import { trackList } from './composer/arrange.mjs'
 import { SR } from './composer/dsp.mjs'
 import { measureChannels, sectionRange, spectralDistance } from './composer/measure.mjs'
@@ -103,13 +103,29 @@ function oldFile(id) {
   return name && existsSync(resolve(OUT, 'old', `${name}.ogg`)) ? `old/${name}.ogg` : null
 }
 
+/** Four seconds before the loop end, then the loop start, exactly as the game jumps: a file, so the page needs no server. */
+function seamClip(id, entry) {
+  const at = (seconds) => Math.round(seconds * SR)
+  const parts = decodeStereo(resolve(ROOT, entry.file), SR).map((channel) => {
+    const clip = new Float32Array(at(8))
+    clip.set(channel.subarray(at(entry.loopEnd) - at(4), at(entry.loopEnd)))
+    clip.set(channel.subarray(at(entry.loopStart), at(entry.loopStart) + at(4)), at(4))
+    return clip
+  })
+  const interleaved = new Float32Array(parts[0].length * 2)
+  parts.forEach((part, side) => part.forEach((value, index) => (interleaved[index * 2 + side] = value)))
+  encodeOgg(resolve(OUT, 'seam', `${id}.ogg`), interleaved, SR, { bitrate: '96k', channels: 2 })
+  return `seam/${id}.ogg`
+}
+
 function listenPage(rows) {
+  mkdirSync(resolve(OUT, 'seam'), { recursive: true })
   const player = (src) => `<audio controls preload="none" src="${src}"></audio>`
   const body = rows.map(({ id, entry }) => {
     copyFileSync(resolve(ROOT, entry.file), resolve(OUT, 'new', `${id}.ogg`))
     const old = oldFile(id)
     const phase = existsSync(resolve(OUT, 'old', `${id}_phase2.ogg`)) ? `<br><small>phase two</small> ${player(`old/${id}_phase2.ogg`)}` : ''
-    const loop = entry.oneShot ? '' : `<br><button data-from="${entry.loopEnd - 4}" data-loop-start="${entry.loopStart}" data-loop-end="${entry.loopEnd}" data-src="new/${id}.ogg">hear the loop seam</button>`
+    const loop = entry.oneShot ? '' : `<br><small>the loop point, at 4 s</small> ${player(seamClip(id, entry))}`
     const two = entry.phaseTwo ? ` <button data-seek="${entry.phaseTwo.from}">phase two</button>` : ''
     return `<tr><th>${id}<br><small>${entry.bpm} BPM, ${entry.key.scale}</small></th><td>${player(`new/${id}.ogg`)}${loop}${two}</td><td>${old ? `${player(old)}${phase}` : '<small>no old track: this screen was silent</small>'}</td></tr>`
   }).join('\n')
@@ -139,25 +155,12 @@ ${body}
 ${sfx.join('\n')}
 </table>
 <script>
-let running
-document.addEventListener('click', async (event) => {
+document.addEventListener('click', (event) => {
   const button = event.target.closest('button')
   if (!button) return
-  const row = button.closest('td').querySelector('audio')
-  if (button.dataset.seek) { row.currentTime = Number(button.dataset.seek); row.play(); return }
-  running?.stop()
-  const context = new AudioContext()
-  const source = context.createBufferSource()
-  // fetch does not work from a file:// page, so fall back to seeking the player close to the seam.
-  try {
-    source.buffer = await context.decodeAudioData(await (await fetch(button.dataset.src)).arrayBuffer())
-  } catch { row.currentTime = Number(button.dataset.from); row.play(); return }
-  source.loop = true
-  source.loopStart = Number(button.dataset.loopStart)
-  source.loopEnd = Number(button.dataset.loopEnd)
-  source.connect(context.destination)
-  source.start(0, Number(button.dataset.from))
-  running = source
+  const song = button.closest('td').querySelector('audio')
+  song.currentTime = Number(button.dataset.seek)
+  song.play()
 })
 </script></html>
 `)
