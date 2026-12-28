@@ -410,6 +410,7 @@ export class BossBeats {
     const record = clearRecord(results, forced)
     if (record) Profiles.recordStageBest(stage.id, record)
     cards.show({
+      stageId: stage.id,
       stageTitle: stage.district || stage.title,
       reward: rewardId ? this.rewardView(rewardId) : null,
       results,

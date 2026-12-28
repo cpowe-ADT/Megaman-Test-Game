@@ -15,11 +15,15 @@ import { damageTakenSoFar, RESULTS_HOLD_MS, stageEntrySnapshot, stageRunEntry, t
 import type { StageRunStart } from '../progression/stageRank'
 import { showSaveNotice } from './menu/saveNotice'
 import { WEAPON_GET_STING_SFX, type WeaponGetView } from './beats/weaponGet'
+import { getCampaignStage, type CampaignStageId } from '../content/campaign'
+import { DEMO_SHOT_FLIGHT_MS, PLAYER_ATLAS_KEY, heroDemoFrames, heroPoseAt, pickDemoTarget, targetPoseAt, type HeroDemoFrames, type TargetDemoFrames } from './beats/weaponDemoStaging'
 import { buildWeaponDemoView, WEAPON_DEMO_BEAT_MS, WEAPON_DEMO_TOTAL_MS, weaponDemoPhaseAt, type WeaponDemoView } from './beats/weaponDemo'
 
 export type StageClearCard = 'weapon_get' | 'weapon_demo' | 'results'
 
 export type StageClearShowOptions = {
+  /** The district the demo is staged in (its backdrop and one of its enemies); without it the demo is the plain band. */
+  stageId?: string
   stageTitle: string
   /** What the boss-clear claim gave; null (a replayed stage) goes straight to the results. */
   reward: WeaponGetView | null
@@ -70,6 +74,9 @@ export class StageClearCards {
   private demoPlainShot?: Phaser.GameObjects.Sprite
   private demoChargedShot?: Phaser.GameObjects.Sprite
   private demoChargeAura?: Phaser.GameObjects.Rectangle
+  /** Real sprites (V11-16): the hero's idle and shoot frames and the district enemy's idle, hurt and death frames. */
+  private demoHero?: { image: Phaser.GameObjects.Image; frames: HeroDemoFrames }
+  private demoTarget?: { image: Phaser.GameObjects.Image; frames: TargetDemoFrames; baseX: number }
 
   constructor(private readonly scene: Phaser.Scene, entrySave: Parameters<typeof stageEntrySnapshot>[0]) {
     this.entry = stageEntrySnapshot(entrySave)
@@ -125,12 +132,13 @@ export class StageClearCards {
     }
     if ((phase === 'plain' || phase === 'charge' || phase === 'charged' || phase === 'useLine' || phase === 'done') && this.demoPlainShot && !this.demoPlainShot.getData('fired')) {
       this.demoPlainShot.setData('fired', true).setVisible(true)
-      this.scene.tweens.add({ targets: this.demoPlainShot, x: this.demoPlainShot.x + 288, duration: 480, ease: 'Linear' })
+      this.scene.tweens.add({ targets: this.demoPlainShot, x: this.demoPlainShot.x + 288, duration: DEMO_SHOT_FLIGHT_MS, ease: 'Linear' })
     }
     this.demoChargeAura?.setVisible(phase === 'charge')
+    this.poseDemoSprites()
     if ((phase === 'charged' || phase === 'useLine' || phase === 'done') && this.demoChargedShot && !this.demoChargedShot.getData('fired')) {
       this.demoChargedShot.setData('fired', true).setVisible(true)
-      this.scene.tweens.add({ targets: this.demoChargedShot, x: this.demoChargedShot.x + 288, duration: 480, ease: 'Linear' })
+      this.scene.tweens.add({ targets: this.demoChargedShot, x: this.demoChargedShot.x + 288, duration: DEMO_SHOT_FLIGHT_MS, ease: 'Linear' })
     }
     if (this.demoUseLineText && (phase === 'useLine' || phase === 'done')) {
       const full = this.demoView.useLine
@@ -183,6 +191,8 @@ export class StageClearCards {
     this.demoPlainShot = undefined
     this.demoChargedShot = undefined
     this.demoChargeAura = undefined
+    this.demoHero = undefined
+    this.demoTarget = undefined
   }
 
   private enter(card: StageClearCard): void {
@@ -290,16 +300,34 @@ export class StageClearCards {
     const laneY = height / 2 + 6
     const heroX = 72
     const dummyX = width - 72
-    const band = this.scene.add.rectangle(width / 2, laneY, width - 32, 64, MENU_COLORS.panel, 1).setStrokeStyle(1, MENU_COLORS.cyan, 0.6)
-    const hero = this.scene.add.rectangle(heroX, laneY, 14, 28, 0xdbeafe, 1)
-    const dummy = this.scene.add.rectangle(dummyX, laneY, 18, 28, 0x3a4a68, 1).setStrokeStyle(1, 0xff6677, 0.9)
-    const dummyLabel = this.text(dummyX, laneY + 24, 'DUMMY', 1, '#ff98a0').setOrigin(0.5)
+    const sprites = this.demoSprites()
+    const bandHeight = sprites ? 96 : 64
+    const floorY = laneY + bandHeight / 2 - 8
+    /** Where a shot leaves: the hero's muzzle height on its floor, or the band's middle for the plain band. */
+    const shotY = sprites ? floorY - 22 : laneY
+    const band = this.scene.add.rectangle(width / 2, laneY, width - 32, bandHeight, MENU_COLORS.panel, 1).setStrokeStyle(1, MENU_COLORS.cyan, 0.6)
+    container.add(band)
     this.demoNameText = this.text(width / 2, 48, '', 2, '#f5f8ff').setOrigin(0.5)
-    this.demoUseLineText = this.text(width / 2, laneY + 46, '', 1, '#dbeafe', width - 64).setOrigin(0.5, 0)
-    container.add([title, band, hero, dummy, dummyLabel, this.demoNameText, this.demoUseLineText])
+    this.demoUseLineText = this.text(width / 2, laneY + (sprites ? 56 : 46), '', 1, '#dbeafe', width - 64).setOrigin(0.5, 0)
+    if (sprites) {
+      // The district's own backdrop behind the band, the hero on its floor and one of its enemies as the target.
+      container.add(this.demoBackdrop(sprites.stageId, width / 2, laneY, width - 34, bandHeight - 2))
+      container.add(this.scene.add.rectangle(width / 2, floorY + 4, width - 34, 10, 0x0a1220, 0.9))
+      const hero = this.scene.add.image(heroX, floorY, PLAYER_ATLAS_KEY, sprites.hero.idle).setOrigin(0.5, 1)
+      const target = this.scene.add.image(dummyX, floorY, sprites.target.atlas, sprites.target.idle).setOrigin(0.5, 1).setFlipX(true)
+      this.demoHero = { image: hero, frames: sprites.hero }
+      this.demoTarget = { image: target, frames: sprites.target, baseX: dummyX }
+      container.add([hero, target, this.demoNameText, this.demoUseLineText])
+    } else {
+      const hero = this.scene.add.rectangle(heroX, laneY, 14, 28, 0xdbeafe, 1)
+      const dummy = this.scene.add.rectangle(dummyX, laneY, 18, 28, 0x3a4a68, 1).setStrokeStyle(1, 0xff6677, 0.9)
+      const dummyLabel = this.text(dummyX, laneY + 24, 'DUMMY', 1, '#ff98a0').setOrigin(0.5)
+      container.add([hero, dummy, dummyLabel, this.demoNameText, this.demoUseLineText])
+    }
+    container.add(title)
 
     const tint = getWeaponConfig(demo.weaponId).tint
-    this.demoChargeAura = this.scene.add.rectangle(heroX, laneY, 30, 36, tint ?? 0x9fe8ff, 0.35).setVisible(false)
+    this.demoChargeAura = this.scene.add.rectangle(heroX, sprites ? floorY - 24 : laneY, 30, 36, tint ?? 0x9fe8ff, 0.35).setVisible(false)
     container.add(this.demoChargeAura)
 
     const atlasHasFrame = (group: string) => {
@@ -308,16 +336,52 @@ export class StageClearCards {
     }
     if (atlasHasFrame(demo.plain.artGroup)) {
       this.demoPlainShot = this.scene.add
-        .sprite(heroX + 18, laneY, weaponArtTextureKey(demo.plain.artGroup), weaponArtFrame(demo.plain.artGroup, 0))
+        .sprite(heroX + 18, shotY, weaponArtTextureKey(demo.plain.artGroup), weaponArtFrame(demo.plain.artGroup, 0))
         .setVisible(false)
       container.add(this.demoPlainShot)
     }
     if (demo.charged && atlasHasFrame(demo.charged.artGroup)) {
       this.demoChargedShot = this.scene.add
-        .sprite(heroX + 18, laneY, weaponArtTextureKey(demo.charged.artGroup), weaponArtFrame(demo.charged.artGroup, 0))
+        .sprite(heroX + 18, shotY, weaponArtTextureKey(demo.charged.artGroup), weaponArtFrame(demo.charged.artGroup, 0))
         .setScale(1.15)
         .setVisible(false)
       container.add(this.demoChargedShot)
+    }
+  }
+
+  /** The hero's and the district enemy's real frames when both are loaded; null keeps the plain band. */
+  private demoSprites(): { stageId: CampaignStageId; hero: HeroDemoFrames; target: TargetDemoFrames } | null {
+    const stageId = this.options?.stageId as CampaignStageId | undefined
+    const { textures } = this.scene
+    if (!stageId || !textures.exists(PLAYER_ATLAS_KEY)) return null
+    const hero = heroDemoFrames(textures.get(PLAYER_ATLAS_KEY).getFrameNames())
+    const target = pickDemoTarget(getCampaignStage(stageId).enemyMarkers, (typeKey) => (textures.exists(`atlas_${typeKey}`) ? textures.get(`atlas_${typeKey}`).getFrameNames() : null))
+    return hero && target ? { stageId, hero, target } : null
+  }
+
+  /** The stage's background layers, cropped to the band (`tileSprite` shows only its own size), over its base colour. */
+  private demoBackdrop(stageId: CampaignStageId, x: number, y: number, w: number, h: number): Phaser.GameObjects.GameObject[] {
+    const { background } = getCampaignStage(stageId).arena
+    const parts: Phaser.GameObjects.GameObject[] = [this.scene.add.rectangle(x, y, w, h, Phaser.Display.Color.HexStringToColor(background.baseColor).color, 1)]
+    for (const layer of background.layers) {
+      if (!this.scene.textures.exists(layer.key)) continue
+      const source = this.scene.textures.get(layer.key).getSourceImage()
+      const tile = this.scene.add.tileSprite(x, y, w, h, layer.key).setAlpha(layer.alpha ?? 1)
+      tile.tilePositionY = Math.max(0, source.height - h)
+      if (layer.tint !== undefined) tile.setTint(layer.tint)
+      parts.push(tile)
+    }
+    return parts
+  }
+
+  /** Hero and target take their frame for this moment of the script (`weaponDemoStaging.ts`). */
+  private poseDemoSprites(): void {
+    const { demoHero: hero, demoTarget: target } = this
+    if (hero) hero.image.setFrame(heroPoseAt(this.demoElapsedMs) === 'shoot' ? hero.frames.shoot : hero.frames.idle)
+    if (target) {
+      const pose = targetPoseAt(this.demoElapsedMs, target.frames.death.length)
+      const frame = pose.frame === 'idle' ? target.frames.idle : pose.frame === 'hurt' ? target.frames.hurt : target.frames.death[pose.frame]
+      target.image.setFrame(frame).setX(target.baseX + pose.shakeX).setAlpha(pose.alpha)
     }
   }
 
