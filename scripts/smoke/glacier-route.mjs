@@ -294,8 +294,12 @@ export async function runGlacierRouteScenario(name, { outputDir, storyUrl, readS
     await place(3384, 214)
     await standing('on the first grip patch')
     evidence.beat1a = await beatOn('glacier_icicle_gallery_1a', 0)
-    await advanceFrames(page, 12)
-    state = await capture('gallery-shadow')
+    // Read the shake before the picture: a slow screenshot outlasts the fall.
+    state = await waitForState(page, (next) => {
+      const lane = byId(mech(next).icicles, 'glacier_icicle_gallery_1a')
+      return (lane?.phase === 'shaking' || lane?.phase === 'falling') && lane.shadow === true
+    }, 4000, 'the beat shakes the lane icicle')
+    await capture('gallery-shadow')
     const lane1a = byId(mech(state).icicles, 'glacier_icicle_gallery_1a')
     evidence.rhythm = { lane1a, hero: state.player }
     assert.ok(lane1a?.rhythm && (lane1a.phase === 'shaking' || lane1a.phase === 'falling') && lane1a.shadow === true, `the beat shakes it with its shadow (${JSON.stringify(lane1a)})`)
