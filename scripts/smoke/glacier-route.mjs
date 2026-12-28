@@ -152,7 +152,7 @@ export async function runGlacierRouteScenario(name, { outputDir, storyUrl, readS
     let state = await capture('spawn')
     assert.equal(state.stageRuntime.checkpointIndex, 0)
     evidence.icicleCount = mech(state).icicles?.length
-    assert.equal(mech(state).icicles?.length, 11, 'eleven icicles')
+    assert.equal(mech(state).icicles?.length, 10, 'ten icicles')
 
     // (a) Spawn to checkpoint 2 on real input: one jump clears the intro spike and the first pit, one clears
     // the second pit and the teach spike off the end of the ice; the ice shelves are walked at a run.
@@ -281,7 +281,7 @@ export async function runGlacierRouteScenario(name, { outputDir, storyUrl, readS
     assert.ok(blocked.x < 3232, `walking into the entrance stack does not pass (x ${blocked.x})`)
     await place(3180, 214)
     await standing('before the gallery')
-    const gallery = await drive({ targetX: 4420, maxFrames: 900, dashes: [{ atX: 3196, hold: 30 }, { atX: 3566, hold: 30 }, { atX: 3934, hold: 30 }, { atX: 4334, hold: 30 }] })
+    const gallery = await drive({ targetX: 4420, maxFrames: 900, jumps: [{ atX: 3750, hold: 40 }], dashes: [{ atX: 3196, hold: 30 }, { atX: 3566, hold: 30 }, { atX: 3934, hold: 30 }, { atX: 4334, hold: 30 }] })
     evidence.gallery = gallery
     assert.ok(gallery.x >= 4420 && gallery.hp > 0, `slid through the gallery (${JSON.stringify(gallery)})`)
     assert.ok(gallery.minBodyHeight <= 14, `the slide body (${gallery.minBodyHeight}px) passed the stacks`)

@@ -91,8 +91,8 @@ function spike(id: string, x: number, surfaceTop = FLOOR): StageHazardDefinition
 }
 
 /** An icicle under a ceiling slab: it drops when the hero passes under, or on the gallery's rhythm. */
-function icicle(id: string, x: number, rhythm?: IcicleRhythm): IcicleDefinition {
-  return { id, x, y: CEILING_LINE, floorY: FLOOR, ...(rhythm ? { rhythm } : {}) }
+function icicle(id: string, x: number, rhythm?: IcicleRhythm, triggerHalfWidth?: number): IcicleDefinition {
+  return { id, x, y: CEILING_LINE, floorY: FLOOR, ...(rhythm ? { rhythm } : {}), ...(triggerHalfWidth ? { triggerHalfWidth } : {}) }
 }
 
 /** The gallery's beat: one drop per 2.4s of stage clock; the offsets make a wave along each bay. */
@@ -149,6 +149,8 @@ export const GLACIER_RONIN_FLOOR_GAPS: FloorGap[] = [
   { x: 800, width: 96 },
   { x: 1184, width: 164 },
   { x: 1952, width: 128 },
+  // V11-14: gallery bay 2's middle ice lane is a frozen pit (a hop from one grip patch to the next).
+  { x: 3776, width: 96 },
   { x: 5040, width: 96 }
 ]
 
@@ -197,10 +199,9 @@ export const GLACIER_RONIN_ICE: IceFloorDefinition[] = [
   ice('glacier_gallery_ice_1b', 3408, 3504),
   ice('glacier_gallery_ice_1c', 3552, 3600),
   ice('glacier_gallery_ice_2a', 3632, 3728),
-  ice('glacier_gallery_ice_2b', 3776, 3872),
   ice('glacier_gallery_ice_2c', 3920, 3968),
-  ice('glacier_gallery_ice_3a', 4000, 4096),
-  ice('glacier_gallery_ice_3b', 4144, 4240),
+  // Bay 3: one unbroken 240px lane (no grip patch in the middle), the icicle wave running along it.
+  ice('glacier_gallery_ice_3a', 4000, 4240),
   ice('glacier_gallery_ice_3c', 4288, 4368),
   ice('glacier_lane_ice', 4672, 4992)
 ]
@@ -211,21 +212,19 @@ export const GLACIER_RONIN_SAFE_PATCHES: Array<{ left: number; right: number }> 
   { left: 3504, right: 3552 },
   { left: 3728, right: 3776 },
   { left: 3872, right: 3920 },
-  { left: 4096, right: 4144 },
   { left: 4240, right: 4288 }
 ]
 
 export const GLACIER_RONIN_ICICLES: IcicleDefinition[] = [
   // Teach and escalate: they drop when the hero passes under (a running hero is clear before they land).
   icicle('glacier_icicle_teach_1', 1040),
-  icicle('glacier_icicle_teach_2', 1104),
-  icicle('glacier_icicle_esc_1', 1520),
-  icicle('glacier_icicle_esc_2', 1584),
+  icicle('glacier_icicle_teach_2', 1104, undefined, 90),
+  icicle('glacier_icicle_esc_1', 1520, undefined, 140),
+  icicle('glacier_icicle_esc_2', 1584, undefined, 180),
   // The gallery: over the middle of each ice lane, on the rhythm.
   icicle('glacier_icicle_gallery_1a', 3312, beat(0)),
   icicle('glacier_icicle_gallery_1b', 3456, beat(800)),
   icicle('glacier_icicle_gallery_2a', 3680, beat(400)),
-  icicle('glacier_icicle_gallery_2b', 3824, beat(1200)),
   icicle('glacier_icicle_gallery_3a', 4048, beat(0)),
   icicle('glacier_icicle_gallery_3b', 4192, beat(800)),
   icicle('glacier_icicle_gallery_3c', 4328, beat(1600))
@@ -278,7 +277,7 @@ export const GLACIER_RONIN_ENEMIES: EnemyLevelMarker[] = [
   { ...enemy('glacier_mid_custodian', 'custodian_walker_glacier', 3056, standingOn(FLOOR), [2768, 3104]), variant: 'glacier_slide' },
   enemy('glacier_gallery_mine', 'enemy_mine_bot', 3440, standingOn(FLOOR)),
   enemy('glacier_gallery_turret_1', 'enemy_frost_turret', 3590, 164),
-  enemy('glacier_gallery_scraper', 'enemy_armored_bot', 3850, standingOn(FLOOR), [3790, 3910]),
+  enemy('glacier_gallery_scraper', 'enemy_armored_bot', 3672, standingOn(FLOOR), [3646, 3714]),
   enemy('glacier_gallery_turret_2', 'enemy_frost_turret', 3958, 164),
   enemy('glacier_gallery_gunner', 'enemy_gunner_bot', 4200, standingOn(FLOOR), [4150, 4280]),
   enemy('glacier_gallery_turret_3', 'enemy_frost_turret', 4358, 164),
