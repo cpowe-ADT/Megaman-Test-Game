@@ -11,10 +11,10 @@ import { IDENTITY } from '../../content/identity'
 import { evaluateFinalGate, getLocationCheckId } from '../../progression'
 import type { CampaignSessionStatistics } from '../../progression/statistics'
 import type { ProjectileSystem } from '../../projectiles'
-import { Save } from '../../systems/Save'
+import { Profiles, Save } from '../../systems/Save'
 import type { HUD } from '../../ui/HUD'
 import { StageClearCards } from '../../ui/StageClearCards'
-import { clearRewardItemId, computeStageResults } from '../../ui/beats/stageResults'
+import { clearRewardItemId, computeStageResults, stageRunResult } from '../../ui/beats/stageResults'
 import { buildWeaponGetView, isSpecialWeaponId, type WeaponGetView } from '../../ui/beats/weaponGet'
 import { BossBodies } from './BossBodies'
 import { BossHazards } from './BossHazards'
@@ -369,11 +369,20 @@ export class BossBeats {
   /** The weapon-get card (what the claim gave, if anything), the stage results, then the victory return. */
   private showBossVictory(stage: ReturnType<typeof getCampaignStage>, bossName: string, finalRouteUnlocked: boolean, rewardId: string | null): void {
     const host = this.host
-    host.victoryModal ??= new StageClearCards(host, host.progressionSave)
-    host.victoryModal.show({
+    const cards = (host.victoryModal ??= new StageClearCards(host, host.progressionSave))
+    const results = computeStageResults({
+      stageId: stage.id,
+      entry: cards.entry,
+      clear: host.progressionSave,
+      elapsedMs: host.sessionStats?.stageElapsedMs ?? 0,
+      run: cards.runSoFar(),
+      previousBest: Profiles.active()?.stageBests[stage.id]
+    })
+    Profiles.recordStageBest(stage.id, stageRunResult(results))
+    cards.show({
       stageTitle: stage.district || stage.title,
       reward: rewardId ? this.rewardView(rewardId) : null,
-      results: computeStageResults({ stageId: stage.id, entry: host.victoryModal.entry, clear: host.progressionSave, elapsedMs: host.sessionStats?.stageElapsedMs ?? 0 }),
+      results,
       onNext: () => {
         if (stage.id === FINAL_STAGE_ID) {
           host.scene.start('EndingScene')

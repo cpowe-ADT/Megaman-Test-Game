@@ -293,6 +293,14 @@ export async function runBeatsFlowScenario(name, { outputDir, storyUrl, readStat
     assert.equal(figures.stageId, 'pyro_maw')
     assert.ok(figures.timeMs > 0 && /^\d\d:\d\d\.\d\d$/.test(figures.timeLabel), figures.timeLabel)
     assert.deepEqual([figures.secretsFound, figures.secretsTotal, figures.livesUsed, figures.difficulty], [1, 2, 1, 'NORMAL'])
+    // V11-07: the clear is recorded against the profile and the card shows the rank (one death is never an S).
+    assert.equal(figures.start, 'whole')
+    assert.equal(figures.bestLine, 'FIRST RECORD')
+    assert.match(figures.rank, /^[ABC]$/)
+    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('profiles.v1')).slots['1'].stageBests.pyro_maw)
+    assert.deepEqual(kept, { bestTimeMs: figures.timeMs, fewestDeaths: 1, secretsFound: 1, rank: figures.rank })
+    const stampFrames = 50 // past the rank's stamp, so the capture shows it
+    await page.evaluate((frames) => window.__b45.step(frames), stampFrames)
     await capture('results', results)
     const hold = await page.evaluate(() => {
       const { step, scene } = window.__b45
@@ -302,7 +310,7 @@ export async function runBeatsFlowScenario(name, { outputDir, storyUrl, readStat
       return frames
     })
     evidence.resultsHoldFrames = hold
-    assert.ok(Math.abs(hold * FRAME_MS - 4000) <= 120, `the results hold about 4 s (${hold} frames)`)
+    assert.ok(Math.abs((hold + stampFrames) * FRAME_MS - 4000) <= 120, `the results hold about 4 s (${hold} + ${stampFrames} frames)`)
     const select = await waitForState(page, (state) => state.scene === 'StageSelect', 15000, 'the Stage Select return')
     assert.ok(select.save.storyFlags.includes('pyro_maw_defeat'))
 

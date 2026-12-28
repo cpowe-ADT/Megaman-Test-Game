@@ -213,12 +213,13 @@ export function withoutSlot(state: ProfilesState, slot: ProfileSlot): ProfilesSt
   return { ...state, slots }
 }
 
-export type StageRunResult = { timeMs: number; deaths: number; secretsFound: number; rank: string | null }
+/** A null time or death count leaves that best alone (a run that did not start at the stage's start). */
+export type StageRunResult = { timeMs: number | null; deaths: number | null; secretsFound: number; rank: string | null }
 
 /** Keeps the best of each field independently (fastest clear, fewest deaths, most secrets). */
 export function recordStageBest(meta: ProfileMeta, stageId: string, run: StageRunResult): ProfileMeta {
   const previous = meta.stageBests[stageId]
-  const better = (a: number | null, b: number) => (a == null ? b : Math.min(a, b))
+  const better = (a: number | null, b: number | null) => (a == null ? b : b == null ? a : Math.min(a, b))
   const rankOrder = ['S', 'A', 'B', 'C', 'D']
   const bestRank =
     previous?.rank && run.rank
@@ -277,7 +278,7 @@ export function parseProfileExport(text: string, slot: ProfileSlot, now: number)
   return { ok: true, meta: { ...meta, lastPlayedAt: now }, progression: value.progression, difficulty }
 }
 
-/** Stage Select's line under a cleared warden: `BEST 3:20`, or null before prompt 08 writes a best. */
+/** Stage Select's line under a cleared warden: `BEST 3:20`, or null when the stage has no timed clear. */
 export function formatBestTime(best: StageBest | undefined): string | null {
   if (!best || best.bestTimeMs == null) return null
   const totalSeconds = Math.floor(best.bestTimeMs / 1000)

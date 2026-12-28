@@ -1,5 +1,6 @@
 import { IDENTITY } from '../content/identity'
-import { pixelFont } from '../ui/menu/menuTheme'
+import { pixelFont, RANK_COLORS } from '../ui/menu/menuTheme'
+import { stageSecretLocationIds } from '../ui/beats/stageResults'
 import { showSaveNotice } from '../ui/menu/saveNotice'
 import { openNewCampaign } from './NewCampaignScene'
 import { installProgressionDebugHooks } from './game/ProgressionDebugHooks'
@@ -57,6 +58,8 @@ type SlotEntry = {
   portrait: Phaser.GameObjects.Rectangle
   portraitSprite: Phaser.GameObjects.Image
   weakness: Phaser.GameObjects.Text
+  rank: Phaser.GameObjects.Text
+  secrets: Phaser.GameObjects.Rectangle[]
   stageIndex: number | null
 }
 
@@ -337,12 +340,14 @@ export class StageSelect extends Phaser.Scene {
           .setOrigin(1, 0)
           .setVisible(false)
 
+        const rank = this.add.text(x + layout.slotWidth / 2 - 5, y - layout.slotHeight / 2 + 24, '', { font: pixelFont(2), fixedHeight: 16 }).setOrigin(1, 0)
+        const secrets = [0, 1].map((pip) => this.add.rectangle(x + layout.slotWidth / 2 - 15 + pip * 8, y - layout.slotHeight / 2 + 8, 5, 5).setVisible(false))
         const portrait = this.add.rectangle(x - layout.slotWidth / 2 + 20, y - layout.slotHeight / 2 + 20, 32, 32).setStrokeStyle(1, COLOR.borderMuted).setFillStyle(0x07142a, .5)
         const portraitSprite = this.add.image(portrait.x, portrait.y, 'px').setVisible(false)
         // A fixed 8px box: Linux's monospace fallback measures 9px and crossed the selection outline (CI run 36099719476).
         const weakness = this.add.text(x - layout.slotWidth / 2 + 4, y - layout.slotHeight / 2 + 37, '', { font: FONT.slotMeta, color: COLOR.textMuted, fixedHeight: 8 })
         this.slots.push(new Phaser.Math.Vector2(x, y))
-        this.slotEntries.push({ rect, name, meta, badge, portrait, portraitSprite, weakness, stageIndex: null })
+        this.slotEntries.push({ rect, name, meta, badge, portrait, portraitSprite, weakness, rank, secrets, stageIndex: null })
       }
     }
   }
@@ -413,6 +418,7 @@ export class StageSelect extends Phaser.Scene {
         slot.portraitSprite.setVisible(false)
         slot.meta.setVisible(false)
         slot.badge.setVisible(false)
+        this.showRecord(slot, '', false)
         return
       }
 
@@ -432,6 +438,7 @@ export class StageSelect extends Phaser.Scene {
       slot.weakness.setText(stage.id === FINAL_STAGE_ID ? `${IDENTITY.WARDEN_TERM_PLURAL} ${countClearedRobotMasters(this.saveData)}/8` : `WEAK: ${getBossWeaknessLabel(this.saveData, stage.bossId)}`)
       slot.meta.setColor(cleared ? '#8793ad' : '#9ec2ff')
       slot.badge.setVisible(false)
+      this.showRecord(slot, stageId, cleared)
       this.bindPortrait(slot.portraitSprite, stage.bossId, accessible, cleared)
 
       this.layoutSlotText(slot)
@@ -441,6 +448,17 @@ export class StageSelect extends Phaser.Scene {
     this.finalGateText = finalState
     this.footerStatus?.setText(finalState)
     this.updateSelectionVisuals()
+  }
+
+  /** V11-07: a cleared tile carries its rank letter and one pip per secret, filled once found. */
+  private showRecord(slot: SlotEntry, stageId: string, cleared: boolean): void {
+    const rank = cleared ? Profiles.active()?.stageBests[stageId]?.rank ?? '' : ''
+    slot.rank.setText(rank).setColor(RANK_COLORS[rank] ?? COLOR.text)
+    const ids = cleared ? stageSecretLocationIds(stageId) : []
+    slot.secrets.forEach((pip, index) => {
+      const found = Boolean(ids[index]) && this.saveData.collectedChecks.includes(ids[index])
+      pip.setVisible(index < ids.length).setFillStyle(0xf2a93b, found ? 1 : 0).setStrokeStyle(1, found ? 0xffd27a : 0x6f86a8, 1)
+    })
   }
 
   private layoutSlotText(slot: SlotEntry): void {
@@ -642,7 +660,7 @@ export class StageSelect extends Phaser.Scene {
   }
 
   getLayoutEvidence() {
-    return this.slotEntries.map(slot => ({ title: slot.name.text, stageId: slot.stageIndex == null ? null : this.stages[slot.stageIndex].id, difficultyRating: slot.stageIndex == null ? null : this.stages[slot.stageIndex].difficultyRating, nameBounds: slot.name.getBounds(), tileBounds: slot.rect.getBounds(), portraitBounds: slot.portrait.getBounds(), weaknessBounds: slot.weakness.getBounds() }))
+    return this.slotEntries.map(slot => ({ title: slot.name.text, stageId: slot.stageIndex == null ? null : this.stages[slot.stageIndex].id, difficultyRating: slot.stageIndex == null ? null : this.stages[slot.stageIndex].difficultyRating, nameBounds: slot.name.getBounds(), tileBounds: slot.rect.getBounds(), portraitBounds: slot.portrait.getBounds(), weaknessBounds: slot.weakness.getBounds(), rank: slot.rank.text, rankBounds: slot.rank.getBounds(), secrets: slot.secrets.filter(pip => pip.visible).map(pip => pip.fillAlpha === 1) }))
   }
 
   private updateDebugSelectionState(): void {

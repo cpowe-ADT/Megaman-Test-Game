@@ -105,7 +105,8 @@ test('12i results: time, secrets as the entry-to-clear delta of the stage tank c
     elapsedMs: 252_530.4
   })
   assert.deepEqual(results, {
-    stageId: 'pyro_maw', timeMs: 252_530, timeLabel: '04:12.53', secretsFound: 1, secretsTotal: 2, livesUsed: 2, difficulty: 'VETERAN'
+    stageId: 'pyro_maw', timeMs: 252_530, timeLabel: '04:12.53', secretsFound: 1, secretsTotal: 2, livesUsed: 2, difficulty: 'VETERAN',
+    secretsHeld: 2, damageTaken: 0, start: 'whole', rank: 'B', newBest: true, bestLine: 'FIRST RECORD'
   })
   const none = computeStageResults({ stageId: 'pyro_maw', entry, clear: { collectedChecks: entry.collectedChecks, stats: { deaths: 4 } }, elapsedMs: 1000 })
   assert.equal(none.secretsFound, 0, 'a tank collected before entry is not found again')
