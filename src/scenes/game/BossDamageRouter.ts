@@ -54,6 +54,7 @@ export interface BossDamageRouterHost {
   hud?: Pick<HUD, 'updateBossHp'>
   phaseLabel?: Pick<HudStatusLabel, 'setText'>
   bossDeathHandled: boolean
+  fallingToDeath: boolean
   victoryTriggered: boolean
   bossEncounterActive: boolean
   currentPhaseName: string
@@ -89,6 +90,8 @@ export class BossDamageRouter {
    */
   applyDamageToBoss(dmg: number, hitContext: BossHitContext = {}): boolean {
     const host = this.host
+    // The hero fell first in this frame: the boss stands, so a victory never lands on top of a Game Over.
+    if (host.fallingToDeath) return false
     const weaponId = hitContext.weaponId ?? host.getCurrentWeaponConfig().id
     const hitKind = hitContext.kind ?? 'direct'
     const save = host.progressionSave

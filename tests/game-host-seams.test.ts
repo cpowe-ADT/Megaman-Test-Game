@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { CameraDirector, type CameraDirectorHost } from '../src/scenes/game/CameraDirector'
 import { DeathSequence, type DeathSequenceHost } from '../src/scenes/game/DeathSequence'
 import { RunState, type RunStateHost } from '../src/scenes/game/RunState'
+import { HitWires } from '../src/scenes/game/HitWires'
+import { BossDamageRouter } from '../src/scenes/game/BossDamageRouter'
 import { OmegaActs } from '../src/scenes/game/OmegaActs'
 import { fadeOutThen } from '../src/scenes/sceneFades'
 import { AUTOMATION } from '../src/config/automation'
@@ -558,4 +560,16 @@ test('5.2-1 the boss-weakness hit-stop fires only when damage landed at 1.4x or 
   director.onBossHit(1.5, 3)
   assert.equal(host.hitstopRemainingFrames, 8)
   assert.deepEqual(director.contactHits.map((hit) => hit.kind), ['boss_weakness'])
+})
+
+test('V11-04 the hero and a boss cannot both fall: whoever falls first in a frame ends it', () => {
+  const taken: string[] = []
+  const hero = { player: { active: true }, playerLives: 1, combatDebugBus: { record: () => {} }, time: { now: 0 }, newPlayerRuntime: { receiveDamage: () => { taken.push('hero'); return { accepted: false, reason: 'iframes', amount: 0 } } } }
+  const blow = { amount: 9, sourceType: 'boss_contact', sourceId: 'boss' } as never
+  assert.equal(new HitWires({ ...hero, victoryTriggered: true } as never).requestPlayerDamage(blow).reason, 'inactive', 'the boss fell first')
+  assert.deepEqual(taken, [])
+  new HitWires({ ...hero, victoryTriggered: false } as never).requestPlayerDamage(blow)
+  assert.deepEqual(taken, ['hero'], 'a fight still going hurts')
+  // The dying hero's shot stops before the router reads anything else of the scene.
+  assert.equal(new BossDamageRouter({ fallingToDeath: true } as never).applyDamageToBoss(99), false)
 })
