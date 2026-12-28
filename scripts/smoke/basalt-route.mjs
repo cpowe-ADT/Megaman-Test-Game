@@ -237,10 +237,12 @@ export async function runBasaltRouteScenario(name, { outputDir, storyUrl, readSt
     mark('b')
 
     // (c) The gallery: crossing a trigger drops a boulder; its shadow shows on the floor until it breaks.
-    await place(1060, 214)
+    await place(930, 214)
     await standing('standing in the gallery')
+    // The placement itself crosses the 960 trigger (either direction counts), so let that drop finish first.
+    await waitForState(page, (next) => rockOf(next, 'basalt_rock_gallery_2')?.phase === 'waiting', 8000, 'the gallery boulder waits again')
     const rockBefore = rockOf(await readState(page), 'basalt_rock_gallery_2')
-    await drive({ targetX: 1100, maxFrames: 30, stallJumps: false })
+    await drive({ targetX: 968, maxFrames: 60, stallJumps: false })
     state = await waitForState(page, (next) => rockOf(next, 'basalt_rock_gallery_2')?.phase === 'falling', 4000, 'the gallery boulder falls')
     evidence.galleryRock = { before: rockBefore, falling: rockOf(state, 'basalt_rock_gallery_2') }
     assert.equal(rockOf(state, 'basalt_rock_gallery_2').shadow, true, 'the shadow marks the landing')

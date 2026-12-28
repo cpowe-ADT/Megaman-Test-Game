@@ -195,7 +195,10 @@ test('Public Archives gallery: walled by record stacks only a slide passes, ice 
   assert.equal(stacks[stacks.length - 1].right, ceiling.right, 'a stack closes each end of the gallery')
   // Bays: between each pair of stacks, ice lanes and grip patches cover the floor edge to edge, no pits.
   const ice = (arena.iceFloors ?? []).filter((entry) => entry.id.startsWith('glacier_gallery_ice_')).map(iceFloorBox)
-  const cover = [...ice.map((box) => ({ left: box.left, right: box.right, ice: true })), ...GLACIER_RONIN_SAFE_PATCHES.map((patch) => ({ ...patch, ice: false }))].sort((a, b) => a.left - b.left)
+  // V11-14: bay 2 has a 96px frozen pit in its middle lane; bay 3 is one unbroken lane with a single grip patch.
+  const pits = (arena.floorGaps ?? []).filter((gap) => gap.x >= GLACIER_RONIN_GALLERY.left && gap.x < GLACIER_RONIN_GALLERY.right)
+  assert.deepEqual(pits.map((gap) => [gap.x, gap.width]), [[3776, 96]])
+  const cover = [...ice.map((box) => ({ left: box.left, right: box.right, ice: true })), ...GLACIER_RONIN_SAFE_PATCHES.map((patch) => ({ ...patch, ice: false })), ...pits.map((gap) => ({ left: gap.x, right: gap.x + gap.width, ice: false, pit: true }))].sort((a, b) => a.left - b.left)
   const icicles = (arena.icicles ?? []).filter((entry) => entry.rhythm)
   for (let index = 0; index + 1 < stacks.length; index += 1) {
     const [from, to] = [stacks[index].right, stacks[index + 1].left]
@@ -203,8 +206,10 @@ test('Public Archives gallery: walled by record stacks only a slide passes, ice 
     assert.equal(bay[0].left, from)
     assert.equal(bay[bay.length - 1].right, to)
     bay.forEach((piece, at) => at > 0 && assert.equal(piece.left, bay[at - 1].right, `bay ${index + 1} floor is continuous`))
-    assert.ok(bay.filter((piece) => !piece.ice).length >= 2 && bay[0].ice, `bay ${index + 1}: ice under the slide, grip patches to stop on`)
-    assert.ok(!(arena.floorGaps ?? []).some((gap) => gap.x < to && gap.x + gap.width > from), `bay ${index + 1} has no pit`)
+    const patches = bay.filter((piece) => !piece.ice && !('pit' in piece))
+    assert.ok(patches.length >= (index === 2 ? 1 : 2) && bay[0].ice, `bay ${index + 1}: ice under the slide, grip patches to stop on (bay 3: one, after a 240px unbroken lane)`)
+    assert.equal(pits.some((gap) => gap.x < to && gap.x + gap.width > from), index === 1, `only bay 2 has a pit`)
+    if (index === 2) assert.ok(bay.some((piece) => piece.ice && piece.right - piece.left >= 240), 'bay 3: a 240px unbroken ice lane')
     const turrets = getCampaignStage(STAGE).enemyMarkers.filter((entry) => entry.typeKey === 'enemy_frost_turret' && entry.x > from && entry.x < to)
     assert.equal(turrets.length, 1, `bay ${index + 1}: one frost turret`)
     assert.ok(to - turrets[0].x <= 16 && turrets[0].y > ceiling.bottom + 16 && turrets[0].y < FLOOR - 40, `bay ${index + 1}: the turret sits on the far stack`)

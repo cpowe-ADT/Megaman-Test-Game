@@ -236,10 +236,10 @@ const SHAFT: [number, number] = [3584, 4032]
 
 export const BASALT_TITAN_ROCKFALLS: RockfallDefinition[] = [
   // Teach, the gallery: the first drop is triggered 260px ahead (it lands before a running hero arrives); the
-  // next two are close enough that a hero who stops under them is hit.
+  // next two (V11-14) are triggered about 1s of running ahead, so each lands on a constant runner.
   rock('basalt_rock_gallery_1', 1072, 107, FLOOR, { triggerX: 812 }),
-  rock('basalt_rock_gallery_2', 1168, 107, FLOOR, { triggerX: 1088 }),
-  rock('basalt_rock_gallery_3', 1248, 107, FLOOR, { triggerX: 1128 }),
+  rock('basalt_rock_gallery_2', 1168, 107, FLOOR, { triggerX: 960 }),
+  rock('basalt_rock_gallery_3', 1248, 107, FLOOR, { triggerX: 1040 }),
   // Escalate: a drop past the rubble pit's far edge, triggered mid-jump.
   rock('basalt_rock_p2', 1648, SKY_TOP, FLOOR, { triggerX: 1520 }),
   // Master: rain on the timer while the hero is in the room, each column clear of every ledge above its landing.
@@ -247,9 +247,10 @@ export const BASALT_TITAN_ROCKFALLS: RockfallDefinition[] = [
   rock('basalt_rock_shaft_1', 3740, -240, 20, { intervalMs: 2400, room: SHAFT }),
   rock('basalt_rock_shaft_2', 3848, -240, 100, { intervalMs: 2800, room: SHAFT }),
   rock('basalt_rock_shaft_3', 3932, -240, 170, { intervalMs: 3200, room: SHAFT }),
-  // Preboss, the lane: a running hero passes under during the dust puff; a hesitant one is hit.
-  rock('basalt_rock_lane_1', 4992, SKY_TOP, FLOOR, { triggerX: 4930 }),
-  rock('basalt_rock_lane_2', 5088, SKY_TOP, FLOOR, { triggerX: 5026 })
+  // Preboss, the lane (V11-14): each drop is triggered about 1s of running (205-215px) ahead, so a rock lands on a
+  // constant runner; the dust puff warns, and a slowing or dashing hero is clear. Gallery rock 1 stays the lesson.
+  rock('basalt_rock_lane_1', 4992, SKY_TOP, FLOOR, { triggerX: 4787 }),
+  rock('basalt_rock_lane_2', 5088, SKY_TOP, FLOOR, { triggerX: 4883 })
 ]
 
 export const BASALT_TITAN_BREAKABLE_WALLS: BreakableWallDefinition[] = [

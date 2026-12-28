@@ -95,7 +95,11 @@ test('Power District route: thirteen screens, four checkpoints clear of every me
   assert.equal(arena.checkpoints[1].radioSequenceId, 'volt_hopper_radio')
   const gaps = arena.floorGaps ?? []
   assert.ok(gaps.length >= 3)
-  for (const gap of gaps) assert.ok(gap.width + BODY_PX <= PLAIN_JUMP_PX - 48, `pit at ${gap.x} is ${gap.width}px`)
+  // V11-14: the master's bays 2 and 3 are pits under their swap pairs, wider than a plain jump on purpose.
+  const masterPits = gaps.filter((gap) => gap.x >= 3976 && gap.x < 4528)
+  assert.deepEqual(masterPits.map((gap) => [gap.x, gap.width]), [[3976, 264], [4264, 264]])
+  for (const gap of masterPits) assert.ok(gap.width > PLAIN_JUMP_PX, `the pit at ${gap.x} is wider than a running jump`)
+  for (const gap of gaps.filter((entry) => !masterPits.includes(entry))) assert.ok(gap.width + BODY_PX <= PLAIN_JUMP_PX - 48, `pit at ${gap.x} is ${gap.width}px`)
   const groups = (arena.timedRailGroups ?? []).map(resolveRailGroup)
   const pitRails = groups.filter((group) => !group.live).flatMap((group) => group.rails)
   for (const gap of gaps) {
@@ -112,7 +116,7 @@ test('Power District route: thirteen screens, four checkpoints clear of every me
   assert.ok(beltDefs.length >= 2 && beltDefs.some((entry) => (entry.speed ?? 0) > 0) && beltDefs.some((entry) => (entry.speed ?? 0) < 0))
   const swaps = arena.laneSwaps ?? []
   assert.ok(swaps.length >= 3)
-  for (const pair of swaps) assert.deepEqual(pair.timing, VOLT_SWAP_BEAT, `${pair.id} keeps the stage beat`)
+  for (const pair of swaps) assert.deepEqual({ ...pair.timing, phaseMs: 0 }, { ...VOLT_SWAP_BEAT, phaseMs: 0 }, `${pair.id} keeps the stage beat (bay 3 only shifts its phase)`)
   const solids = arena.midPlatforms.filter((platform) => platform.type === 'solid' || platform.type === 'wall')
   for (const entry of arena.checkpoints) {
     for (const x of [entry.x, entry.triggerX + 8]) {
@@ -143,14 +147,22 @@ test('Power District master: a walled corridor of insulated pylons; the rails ar
   assert.deepEqual([master.timing.onMs, master.timing.offMs], [VOLT_RAIL_BEAT.onMs, VOLT_RAIL_BEAT.offMs])
   const pairs = (arena.laneSwaps ?? []).filter((pair) => pair.id.startsWith('volt_master_swap_'))
   assert.equal(pairs.length, pylons.length - 1)
+  // V11-14: only bay 1 keeps rails (the lesson); its pair slides exactly while they arc. Bays 2 and 3 are pits.
   for (let ms = 0; ms < 12000; ms += 50) {
     const arcing = railCycleAt(master.timing, ms).phase === 'arcing'
-    for (const pair of pairs) assert.equal(laneSwapAt(pair, ms).phase === 'moving', arcing, `${pair.id} slides only while the rails arc (${ms}ms)`)
+    assert.equal(laneSwapAt(pairs[0], ms).phase === 'moving', arcing, `${pairs[0].id} slides only while the rails arc (${ms}ms)`)
   }
+  assert.equal(pairs[2].timing?.phaseMs, 1500, 'bay 3 runs half a beat behind')
+  assert.deepEqual(pairs[2].lanes.map((lane) => lane.top), [184, 140], 'bay 3 rides higher')
   pairs.forEach((pair, index) => {
     const left = surface(pylons[index])
     const right = surface(pylons[index + 1])
     const rails = master.rails.filter((rail) => rail.x > left.right && rail.x < right.left)
+    if (index > 0) {
+      assert.equal(rails.length, 0, `${pair.id}: no live rails over a pit`)
+      assert.ok(right.left - left.right > PLAIN_JUMP_PX, 'a pit bay is wider than a running jump')
+      return
+    }
     assert.equal(Math.min(...rails.map((rail) => rail.x - rail.width / 2)), left.right, `${pair.id}: rails from pylon to pylon`)
     assert.equal(Math.max(...rails.map((rail) => rail.x + rail.width / 2)), right.left)
     assert.equal(rails.reduce((sum, rail) => sum + rail.width, 0), right.left - left.right)
