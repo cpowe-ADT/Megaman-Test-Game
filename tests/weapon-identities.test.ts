@@ -30,6 +30,8 @@ import {
   shotAngleDeg,
   streamShouldFire,
   advanceStream,
+  NEW_STREAM_HOLD,
+  streamHeldFrames,
   streamChargeReady
 } from '../src/projectiles/weaponEffects'
 import { GAME_SCENE_ATLASES } from '../src/scenes/game/stageBackgroundLoading'
@@ -173,14 +175,14 @@ test('HydroLance tilts up or down with aim; level without', () => {
 
 test('V11-03 a held FlameSerpent stream fires, drains and charges at the same rate at 60, 120 and 144 Hz', () => {
   const run = (hz: number) => {
-    let held = 0
+    let hold = NEW_STREAM_HOLD
     let flames = 0
     let readyAtMs = 0
     for (let update = 1; update <= hz * 2; update += 1) {
-      const next = advanceStream(held, 1000 / hz)
-      held = next.heldFrames
+      const next = advanceStream(hold, 1000 / hz)
+      hold = next.hold
       if (next.fire) flames += 1
-      if (!readyAtMs && streamChargeReady(held)) readyAtMs = Math.round((update * 1000) / hz)
+      if (!readyAtMs && streamChargeReady(hold)) readyAtMs = Math.round((update * 1000) / hz)
     }
     return { flames, readyAtMs }
   }
@@ -188,9 +190,13 @@ test('V11-03 a held FlameSerpent stream fires, drains and charges at the same ra
   assert.deepEqual(run(120), run(60))
   assert.deepEqual(run(144), run(60))
   // A tap across slow frames still counts frames, not time.
-  let held = 0
-  for (let update = 0; update < 3; update += 1) held = advanceStream(held, 200).heldFrames
-  assert.equal(held, 3)
+  let slow = NEW_STREAM_HOLD
+  for (let update = 0; update < 3; update += 1) slow = advanceStream(slow, 200).hold
+  assert.equal(streamHeldFrames(slow), 3)
+  // Uneven frames (8 ms, 25 ms) lose no time.
+  let uneven = NEW_STREAM_HOLD
+  for (let update = 0; update < 60; update += 1) uneven = advanceStream(uneven, update % 2 ? 25.4 : 8).hold
+  assert.equal(streamChargeReady(uneven), true)
 })
 
 test('AeroDarts fires a three-dart fan for one energy cost, centre dart first', () => {

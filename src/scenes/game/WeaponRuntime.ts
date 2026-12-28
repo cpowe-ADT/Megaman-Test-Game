@@ -14,7 +14,7 @@ import type { SceneInputActions } from '../../input/InputActions'
 import { resolveUpgradeModifiers } from '../../progression/upgrades'
 import { busterSlotFree, firePlayerShot } from '../../projectiles/firePlayerShot'
 import type { ProjectileSystem } from '../../projectiles'
-import { advanceStream, streamChargeReady } from '../../projectiles/weaponEffects'
+import { advanceStream, NEW_STREAM_HOLD, streamChargeReady, type StreamHold } from '../../projectiles/weaponEffects'
 import type { Save } from '../../systems/Save'
 import type { HUD } from '../../ui/HUD'
 import { passiveRechargeTicks, wrapWeaponIndex } from './combatRules'
@@ -57,8 +57,8 @@ export interface WeaponRuntimeHost {
  * `currentWeaponIndex`, `weaponEnergyById`) because saves, the pause menu and smoke read it there.
  */
 export class WeaponRuntime {
-  /** FlameSerpent's held stream: 60 Hz frames held since the first flame, and whether this hold began with a real shot. */
-  private streamHeldFrames = 0
+  /** FlameSerpent's held stream: the hold since the first flame, and whether it began with a real shot. */
+  private streamHold: StreamHold = NEW_STREAM_HOLD
   private streamAnchored = false
 
   constructor(private readonly host: WeaponRuntimeHost) {}
@@ -79,15 +79,15 @@ export class WeaponRuntime {
     const weapon = this.getCurrentWeaponConfig()
     const held = weapon.behavior === 'hold_stream' && Boolean(this.host.actions.snapshot().shoot?.held)
     if (!held) {
-      if (this.streamAnchored && streamChargeReady(this.streamHeldFrames)) {
+      if (this.streamAnchored && streamChargeReady(this.streamHold)) {
         this.fire({ type: 'charge', chargeLevel: 0, facing: this.host.facing ?? 1 }, { forceCharge: true })
       }
       this.streamAnchored = false
       return
     }
     if (!this.streamAnchored) return
-    const stream = advanceStream(this.streamHeldFrames, deltaMs)
-    this.streamHeldFrames = stream.heldFrames
+    const stream = advanceStream(this.streamHold, deltaMs)
+    this.streamHold = stream.hold
     if (!stream.fire) return
     const fired = this.fire({ type: 'pellet', chargeLevel: 0, facing: this.host.facing ?? 1 }, { sustain: true })
     if (!fired) this.streamAnchored = false
@@ -181,7 +181,7 @@ export class WeaponRuntime {
     host.weaponEnergyById[currentWeapon.id] = fired.remainingEnergy
     fired.projectiles.forEach((projectile) => host.devRegister(projectile, 'bullet'))
     if (shot.behavior === 'hold_stream' && !config.weaponId && !options.sustain) {
-      this.streamHeldFrames = 0
+      this.streamHold = NEW_STREAM_HOLD
       this.streamAnchored = true
     }
     this.syncHud()

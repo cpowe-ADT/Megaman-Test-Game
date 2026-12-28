@@ -121,23 +121,34 @@ export function landsOnFreezeBlock(playerBottom: number, playerVelocityY: number
   return playerVelocityY >= 0 && playerBottom <= blockTop + tolerancePx
 }
 
-/**
- * FlameSerpent: one update of a held stream (V11-03, B3). `heldFrames` counts 60 Hz frames of real time, so the cadence
- * and the fuel drain are the same at any refresh rate; an update adds at most one frame, so a tap never streams on a
- * slow frame. `fire` is true on the update that reaches a cadence frame.
- */
-export function advanceStream(heldFrames: number, deltaMs: number): { heldFrames: number; fire: boolean } {
-  const next = heldFrames + Math.min(1, Math.max(0, deltaMs) / FEEL_FRAME_MS)
-  const whole = Math.floor(next + STREAM_FRAME_EPSILON)
-  const crossed = whole > Math.floor(heldFrames + STREAM_FRAME_EPSILON)
-  return { heldFrames: next, fire: crossed && streamShouldFire({ held: true, anchored: true, heldFrames: whole }) }
-}
+/** FlameSerpent: how long a stream has been held, in updates and in time. */
+export type StreamHold = { updates: number; elapsedMs: number }
+export const NEW_STREAM_HOLD: Readonly<StreamHold> = Object.freeze({ updates: 0, elapsedMs: 0 })
 /** Sums of 1/60 s steps land a hair under the whole frame. */
 const STREAM_FRAME_EPSILON = 1e-6
 
+/**
+ * The 60 Hz frames a stream has been held (V11-03, B3): time, so a fast display does not fire or drain faster, but never
+ * more than the updates it lasted, so a tap across a slow frame does not stream. The cap is on the total, so a long
+ * frame after a short one loses nothing.
+ */
+export function streamHeldFrames(hold: StreamHold): number {
+  return Math.floor(Math.min(hold.updates, hold.elapsedMs / FEEL_FRAME_MS) + STREAM_FRAME_EPSILON)
+}
+
+/** One update of a held stream; `fire` is true when it reached a cadence frame. */
+export function advanceStream(hold: StreamHold, deltaMs: number): { hold: StreamHold; fire: boolean } {
+  const next = { updates: hold.updates + 1, elapsedMs: hold.elapsedMs + Math.max(0, deltaMs) }
+  let fire = false
+  for (let frame = streamHeldFrames(hold) + 1; frame <= streamHeldFrames(next); frame += 1) {
+    fire ||= streamShouldFire({ held: true, anchored: true, heldFrames: frame })
+  }
+  return { hold: next, fire }
+}
+
 /** Whether releasing a stream held this long fires Inferno Coil. */
-export function streamChargeReady(heldFrames: number): boolean {
-  return heldFrames + STREAM_FRAME_EPSILON >= WEAPON_TUNING.flameStream.chargeReadyFrames
+export function streamChargeReady(hold: StreamHold): boolean {
+  return streamHeldFrames(hold) >= WEAPON_TUNING.flameStream.chargeReadyFrames
 }
 
 /** FlameSerpent: whether the trigger, held `heldFrames` frames since the first flame, fires the next one. */
