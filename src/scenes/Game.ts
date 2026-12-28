@@ -99,6 +99,7 @@ import { WeaponRuntime } from './game/WeaponRuntime'
 import { evaluatePauseState } from './game/pauseLogic'
 import GameOverScene from './GameOverScene'
 import type { SystemMenuAction } from './menu/systemMenuSelector'
+import { holdWorld } from './game/worldHold'
 import { EnemySpawner, resolveEnemyFeatureFlags } from '../enemy'
 import { CombatDebugBus } from '../tools/debug/CombatDebugBus'
 import { PlatformCollisionSystem, PlatformType } from '../physics'
@@ -975,12 +976,8 @@ export class Game extends Phaser.Scene {
     }
 
     this.paused = paused
-    if (paused) {
-      this.newPlayerRuntime?.cancelPendingCharge()
-      this.physics.world.pause()
-    } else {
-      this.physics.world?.resume() // already gone when a paused mission shuts down
-    }
+    if (paused) this.newPlayerRuntime?.cancelPendingCharge()
+    holdWorld(this, paused)
 
     this.pauseOverlay?.setVisible(paused)
   }
