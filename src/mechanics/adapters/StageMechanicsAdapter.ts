@@ -5,6 +5,7 @@ import type { PlayerDamageRequest } from '../../player/types'
 import { resolveStageHazardTexture, resolveStageVentFrame } from '../../ui/gameplay/GameplayTextures'
 import {
   applyBreakableWallHit,
+  isNearBreakableWall,
   breakableWallCrackStage,
   createBreakableWallState,
   isSaberReachingWall,
@@ -92,6 +93,8 @@ export type StageMechanicsDeps = {
   enemies?: () => readonly { id: string; typeKey: string; state: string; facing: 1 | -1; sprite: { x: number; body?: { bottom: number } | null } }[]
   /** Forwarded to `MotionMechanicsAdapter`'s `waterFlagged` (the Water District pilot, prompt 07 7.6 item 14). */
   waterFlagged?: () => boolean
+  /** A cracked wall came within reach (true) or none is (false): the tip to charge the shot (V11-16). Called on changes only. */
+  onBreakableWallNear?: (near: boolean) => void
 }
 
 type HazardEntry = { hazard: ResolvedHazard; body: Phaser.GameObjects.GameObject & { body: unknown } }
@@ -142,6 +145,7 @@ export class StageMechanicsAdapter {
   private wasDying = false
   private prevHeroX: number | null = null
   private prevSample: RoomLockVerbSample | null = null
+  private wallNear = false
   private readonly hazards: HazardEntry[] = []
   private readonly vents: VentEntry[] = []
   private readonly liquids: LiquidEntry[] = []
@@ -510,6 +514,11 @@ export class StageMechanicsAdapter {
     const cuts = sample ? detectRoomLockVerbs(this.prevSample, sample).filter((verb) => verb === 'saber').length : 0
     this.prevSample = sample
     const facing = runtime?.getFacing() ?? 1
+    const near = this.walls.some((wall) => wall.state.phase !== 'broken' && isNearBreakableWall(player.x, hero, wall.box))
+    if (near !== this.wallNear) {
+      this.wallNear = near
+      this.deps.onBreakableWallNear?.(near)
+    }
     for (let cut = 0; cut < cuts; cut += 1) {
       for (const wall of this.walls) {
         if (wall.state.phase !== 'broken' && isSaberReachingWall({ x: player.x, top: hero.top, bottom: hero.bottom }, facing, wall.box)) {

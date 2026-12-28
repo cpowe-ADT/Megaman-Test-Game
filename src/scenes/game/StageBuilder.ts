@@ -44,7 +44,7 @@ export interface StageBuilderHost {
   respawnPoint?: Phaser.Math.Vector2
   fallingToDeath: boolean
   newPlayerRuntime?: NewPlayerRuntime
-  storyDirector?: Pick<StoryDirector, 'onRoomLockArmed' | 'onMiniBossLock' | 'waterLevelFlagHeard'>
+  storyDirector?: Pick<StoryDirector, 'onRoomLockArmed' | 'onMiniBossLock' | 'waterLevelFlagHeard' | 'clearHint' | 'showHint' | 'onBreakableWallNear'>
   enemySpawner?: Pick<EnemySpawner, 'getClearedMarkerIds' | 'spawnFromLevelMarkers' | 'getEntities' | 'armDefeatMarkers'>
   readonly stageBackdrop: Pick<StageBackdrop, 'render'>
   applyStageCameraBounds(stageId: string): void
@@ -118,7 +118,9 @@ export class StageBuilder {
       stageId,
       player: () => host.player,
       runtime: () => host.newPlayerRuntime,
-      onArmed: (lockIndex, hint) => host.storyDirector?.onRoomLockArmed(lockIndex, hint),
+      onArmed: (lockIndex, hint, verb) => host.storyDirector?.onRoomLockArmed(lockIndex, hint, verb),
+      onHintDone: () => host.storyDirector?.clearHint('lock'),
+      onHintResume: (verb) => host.storyDirector?.showHint('lock', verb),
       onDefeatLockArmed: () => host.storyDirector?.onMiniBossLock(),
       armDefeatMarkers: (markerIds) => host.enemySpawner?.armDefeatMarkers(markerIds),
       clearedMarkers: () => host.enemySpawner?.getClearedMarkerIds() ?? [],
@@ -135,7 +137,8 @@ export class StageBuilder {
       isDying: () => host.fallingToDeath,
       damagePlayer: (request) => host.requestPlayerDamage(request),
       enemies: () => host.enemySpawner?.getEntities() ?? [],
-      waterFlagged: () => host.storyDirector?.waterLevelFlagHeard() ?? false
+      waterFlagged: () => host.storyDirector?.waterLevelFlagHeard() ?? false,
+      onBreakableWallNear: (near) => host.storyDirector?.onBreakableWallNear(near)
     })
   }
 
