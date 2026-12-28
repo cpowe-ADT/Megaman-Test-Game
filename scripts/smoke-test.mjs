@@ -2042,8 +2042,7 @@ async function runMovementFeelScenario(name) {
       body.onFloor = () => false
       body.blocked.down = false
       body.touching.down = false
-      body.blocked.right = false
-      body.touching.right = true
+      body.blocked.right = true // what a solid sets; `touching` alone is any overlap and is no wall
       body.setVelocity(0, 120)
       const snapshot = motor.update(
         {
