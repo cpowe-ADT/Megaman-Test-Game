@@ -40,6 +40,8 @@ type RuntimeHooks = {
   setAnimation: (key: string) => void
   spawnProjectile: (request: SpawnProjectileRequest) => ProjectileSpawnReceipt | null
   canChargeProjectile: () => boolean
+  /** False while the charged-shot cap is full: a released charge waits for a slot instead of being spent for nothing. */
+  hasChargedShotSlot?: () => boolean
   /** The equipped weapon's colour for the charge aura (13d, `EVAL-P13-008`); undefined keeps the aura's own per-level colours (the Buster). */
   chargeAuraTint?: () => number | undefined
   /** Called on every active sword frame; `claim` is true the first time a target is claimed in this combo hit. */
@@ -64,10 +66,10 @@ export class NewPlayerRuntime {
 
   private activeHitbox: ResolvedHitbox | undefined
   private readonly claimSwordHit = (target: unknown): boolean => this.combat.claimSwordHit(target)
-  private latchedPresses = { slash: false, jump: false }
+  private latchedPresses = { slash: false, jump: false, shoot: false }
 
   /**
-   * Hit-stop freezes the scene update, and a saber or jump press made during it used to vanish (a combo
+   * Hit-stop freezes the scene update, and a saber, jump or shoot press made during it used to vanish (a combo
    * press landing in hit 1's freeze never reached hit 2). Game calls this on frozen frames; the presses
    * are replayed on the first frame after.
    */
@@ -75,13 +77,19 @@ export class NewPlayerRuntime {
     const intent = this.controller.sampleIntent(this.motor.getFacing())
     this.latchedPresses.slash ||= intent.slashPressed
     this.latchedPresses.jump ||= intent.jumpPressed
+    this.latchedPresses.shoot ||= intent.shootPressed
   }
 
   private takeLatchedPresses(intent: PlayerIntent): PlayerIntent {
     const latched = this.latchedPresses
-    if (!latched.slash && !latched.jump) return intent
-    this.latchedPresses = { slash: false, jump: false }
-    return { ...intent, slashPressed: intent.slashPressed || latched.slash, jumpPressed: intent.jumpPressed || latched.jump }
+    if (!latched.slash && !latched.jump && !latched.shoot) return intent
+    this.latchedPresses = { slash: false, jump: false, shoot: false }
+    return {
+      ...intent,
+      slashPressed: intent.slashPressed || latched.slash,
+      jumpPressed: intent.jumpPressed || latched.jump,
+      shootPressed: intent.shootPressed || latched.shoot
+    }
   }
   private lastMotorSnapshot?: MotorSnapshot
   private lastCombatSnapshot?: CombatSnapshot
@@ -131,7 +139,8 @@ export class NewPlayerRuntime {
       {
         onDamageAccepted: (damage) => this.hooks.applyDamage(damage),
         onKnockback: (vx, vy) => this.applyKnockback(vx, vy)
-      }
+      },
+      PLAYER_GAMEPLAY_CONFIG.dash.dashCancelRules
     )
     this.stateMachine = new PlayerStateMachine()
     this.animator = new PlayerAnimator(AnimationManifest, {
@@ -180,7 +189,7 @@ export class NewPlayerRuntime {
       motorSnapshot.grounded,
       motorSnapshot.dashing,
       this.hooks.canChargeProjectile(),
-      { justJumped: motorSnapshot.justJumped }
+      { justJumped: motorSnapshot.justJumped, chargedSlotFree: this.hooks.hasChargedShotSlot }
     )
 
     this.consumeCombatEvents(combatResult.events)
@@ -322,6 +331,8 @@ export class NewPlayerRuntime {
 
   resetForRespawn(iFrameMs = PLAYER_GAMEPLAY_CONFIG.damage.iFramesMs): void {
     this.deathActive = false
+    // Presses mashed during the death freeze are not replayed at the respawn.
+    this.latchedPresses = { slash: false, jump: false, shoot: false }
     this.iFrameElapsedMs = 0
     this.controller.suppressJumpFor(120)
     this.motor.resetForRespawn()

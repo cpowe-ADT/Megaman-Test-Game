@@ -36,7 +36,7 @@ Flame Serpent's bar was 40, so a save with 38 banked now loads at 28, not over-f
 Every special but Flame Serpent gets `allowCharge: true` and shares the Buster's own charge timer
 (`PLAYER_GAMEPLAY_CONFIG.blaster.chargeThresholdsMs`, already generic across weapons via
 `Game.ts`'s `canChargeProjectile`) -- "two charge levels like the Buster" reads as *not yet full* versus
-*full*: releasing before chargeLevel 4 (1020 ms held, the Buster's own top level) fires the plain shot
+*full*: releasing before chargeLevel 4 (1100 ms held, the Buster's own top level) fires the plain shot
 (levels 1 to 3 still show the charge aura, tinted to the weapon's colour, but pay off nothing extra yet);
 releasing at chargeLevel 4 fires the charged form, its own move with its own `ProjectileDefinition`, not
 the plain shot rescaled. It costs twice the plain shot and deals triple on a boss instead of double

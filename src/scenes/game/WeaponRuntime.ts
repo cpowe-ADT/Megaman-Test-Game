@@ -12,7 +12,7 @@ import {
 } from '../../content/weaponEnergyEconomy'
 import type { SceneInputActions } from '../../input/InputActions'
 import { resolveUpgradeModifiers } from '../../progression/upgrades'
-import { firePlayerShot } from '../../projectiles/firePlayerShot'
+import { busterSlotFree, firePlayerShot } from '../../projectiles/firePlayerShot'
 import type { ProjectileSystem } from '../../projectiles'
 import { streamShouldFire } from '../../projectiles/weaponEffects'
 import type { Save } from '../../systems/Save'
@@ -167,8 +167,8 @@ export class WeaponRuntime {
       availableEnergy: host.weaponEnergyById[currentWeapon.id] ?? currentWeapon.maxEnergy,
       x: player.x + muzzle.x,
       y: player.y + muzzle.y,
-      // The three-on-screen rule counts Buster shots only (weapon shots and their puddles do not).
-      activeBusterCount: countActiveBusterShots(host.playerBullets),
+      // The on-screen caps count Buster shots only (weapon shots and their puddles do not).
+      activeBusterShots: countActiveBusterShots(host.playerBullets),
       modifiers: resolveUpgradeModifiers(host.progressionSave),
       aim,
       sustain: options.sustain,
@@ -216,6 +216,11 @@ export class WeaponRuntime {
     }
   }
 
+  /** Whether a charged release would leave the cannon now; the hero keeps the charge while the Buster's charged cap is full. */
+  hasChargedShotSlot(): boolean {
+    return this.getCurrentWeaponId() !== 'Buster' || busterSlotFree(1, countActiveBusterShots(this.host.playerBullets))
+  }
+
   changeWeapon(delta: number): void {
     this.host.currentWeaponIndex = wrapWeaponIndex(this.host.currentWeaponIndex, delta, this.host.weapons.length)
     AudioService.playSfx('ui_move')
@@ -247,11 +252,11 @@ export class WeaponRuntime {
   }
 }
 
-function countActiveBusterShots(group: Phaser.Physics.Arcade.Group): number {
-  let count = 0
+function countActiveBusterShots(group: Phaser.Physics.Arcade.Group): { pellets: number; charged: number } {
+  const count = { pellets: 0, charged: 0 }
   group.children?.iterate((child) => {
     const shot = child as Phaser.Physics.Arcade.Sprite | null
-    if (shot?.active && shot.data?.get?.('weaponId') === 'Buster') count += 1
+    if (shot?.active && shot.data?.get?.('weaponId') === 'Buster') count[Number(shot.data.get('chargeLevel') ?? 0) > 0 ? 'charged' : 'pellets'] += 1
     return true
   })
   return count

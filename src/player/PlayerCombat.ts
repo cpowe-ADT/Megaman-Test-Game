@@ -4,7 +4,7 @@ import { resolveUpgradeModifiers, type UpgradeModifiers } from '../progression/u
 import type { PlayerDamageRequest } from './types'
 import { shouldFlipPlayerSpriteForFacing } from './config'
 import type { PlayerFeatureFlags } from './featureFlags'
-import type { BlasterConfig, SwordConfig, DamageConfig, Direction8, HitboxShape, SwordHitConfig } from './config'
+import type { BlasterConfig, SwordConfig, DamageConfig, DashConfig, Direction8, HitboxShape, SwordHitConfig } from './config'
 import type {
   CombatSnapshot,
   HitTier,
@@ -25,8 +25,11 @@ const SLASH_SFX: Record<SlashMove, SfxAssetKey> = { combo1: 'saber_combo_1', com
 const LEGACY_SWORD_DAMAGE = 2
 const LEGACY_SWORD_KNOCKBACK = { x: 100, y: -60 }
 
-/** Motor facts the slash reads: a jump started this tick cancels recovery. */
-export type CombatMotionFacts = { justJumped?: boolean }
+/**
+ * Facts from outside the class: a jump started this tick cancels recovery, and `chargedSlotFree` says whether a
+ * charged shot would leave the cannon now (asked only on a charged release; absent means yes).
+ */
+export type CombatMotionFacts = { justJumped?: boolean; chargedSlotFree?: () => boolean }
 
 function isHorizontal(direction: Direction8): boolean {
   return direction === 'e' || direction === 'w'
@@ -81,7 +84,9 @@ export class PlayerCombat {
   private nextFireAt = 0
   private charging = false
   private chargeStartedAt = 0
-  /** A charged release that landed inside the fire-rate window fires at `nextFireAt` instead. */
+  /** A press the fire rate or the hurt lock held back, fired as soon as both allow; it ages only in the hurt lock. */
+  private shotBufferRemainingMs = 0
+  /** A charged release inside the fire-rate window, or with the charged cap full, fires once both are clear. */
   private deferredReleaseLevel: 0 | 1 | 2 | 3 | 4 = 0
   private chargeLevel: 0 | 1 | 2 | 3 | 4 = 0
 
@@ -121,7 +126,8 @@ export class PlayerCombat {
     private readonly blaster: BlasterConfig,
     private readonly sword: SwordConfig,
     private readonly damage: DamageConfig,
-    private readonly hooks: DamageHooks
+    private readonly hooks: DamageHooks,
+    private readonly dashRules: Pick<DashConfig['dashCancelRules'], 'canSlashDuringDash'> = { canSlashDuringDash: false }
   ) {}
 
   update(
@@ -158,23 +164,49 @@ export class PlayerCombat {
     const canAct = this.hitstunRemainingMs <= 0
     this.muzzlePose = dashing ? 'dash' : !grounded ? 'air' : intent.moveAxis !== 0 ? 'run' : 'stand'
 
+    if (intent.shootPressed) {
+      this.shotBufferRemainingMs = this.blaster.shotBufferMs
+    } else if (!canAct) {
+      this.shotBufferRemainingMs = Math.max(0, this.shotBufferRemainingMs - deltaMs)
+    }
+    if (!canAct && intent.shootPressed && canChargeShot && !this.charging) {
+      this.beginCharge(now)
+    }
+
     if (canAct) {
-      if (this.deferredReleaseLevel > 0 && now >= this.nextFireAt) {
+      const chargedShotReady = () => now >= this.nextFireAt && (motion.chargedSlotFree?.() ?? true)
+      if (this.deferredReleaseLevel > 0 && chargedShotReady()) {
         const level = this.deferredReleaseLevel
         this.deferredReleaseLevel = 0
         this.fireProjectile(events, level, facing, now)
       }
 
-      // The pellet fires on press and the charge starts on the same frame (prompt 05 §5.2 item 3).
-      if (intent.shootPressed) {
-        this.fireProjectile(events, 0, facing, now)
-        if (canChargeShot) {
-          this.charging = true
-          this.chargeStartedAt = now
-          this.chargeLevel = 0
-          this.chargeCueLevel = 0
-          this.chargeElapsedMs = 0
+      // A release during the hurt lock or a hit-stop is never sampled here: a trigger that is up, or pressed again,
+      // counts as released, so the kept charge fires instead of hanging on the hero.
+      if (this.charging && (intent.shootReleased || intent.shootPressed || !intent.shootHeld)) {
+        const level = canChargeShot ? this.resolveChargeLevel(this.chargeElapsedMs) : 0
+        this.charging = false
+        this.chargeLevel = 0
+        this.chargeCueLevel = 0
+        this.chargeElapsedMs = 0
+        if (level > 0) {
+          if (this.deferredReleaseLevel === 0 && chargedShotReady()) {
+            this.fireProjectile(events, level, facing, now)
+          } else {
+            this.deferredReleaseLevel = Math.max(this.deferredReleaseLevel, level) as 1 | 2 | 3 | 4
+          }
+          this.transientChargeReleased = true
+          this.transientReleasedChargeLevel = level
         }
+      }
+
+      // The pellet fires on press and the charge starts on the same frame (prompt 05 §5.2 item 3).
+      if (this.shotBufferRemainingMs > 0 && now >= this.nextFireAt) {
+        this.shotBufferRemainingMs = 0
+        this.fireProjectile(events, 0, facing, now)
+      }
+      if (intent.shootPressed && canChargeShot) {
+        this.beginCharge(now)
       }
 
       // The charge clock is accumulated frame time, so it stops in hit-stop and dialogue.
@@ -189,23 +221,6 @@ export class PlayerCombat {
         }
       }
 
-      if (this.charging && intent.shootReleased) {
-        const level = canChargeShot ? this.resolveChargeLevel(this.chargeElapsedMs) : 0
-        this.charging = false
-        this.chargeLevel = 0
-        this.chargeCueLevel = 0
-        this.chargeElapsedMs = 0
-        if (level > 0) {
-          if (now >= this.nextFireAt) {
-            this.fireProjectile(events, level, facing, now)
-          } else {
-            this.deferredReleaseLevel = level
-          }
-          this.transientChargeReleased = true
-          this.transientReleasedChargeLevel = level
-        }
-      }
-
       if (grounded) {
         this.airSlashUsed = false
       }
@@ -216,7 +231,7 @@ export class PlayerCombat {
         this.resetCombo()
       }
 
-      const canSlash = this.flags.enableSword && !dashing
+      const canSlash = this.flags.enableSword && (!dashing || this.dashRules.canSlashDuringDash)
       if (canSlash && intent.slashPressed) {
         if (this.slashPhase == null) {
           this.startSlash(intent, facing, grounded, events)
@@ -282,12 +297,21 @@ export class PlayerCombat {
 
   cancelPendingCharge(): void {
     this.saberReleaseArmed = false
+    this.shotBufferRemainingMs = 0
     this.clearCharge()
     this.chargeStartedAt = 0
   }
 
   getHitstunRemainingMs(): number {
     return this.hitstunRemainingMs
+  }
+
+  private beginCharge(now: number): void {
+    this.charging = true
+    this.chargeStartedAt = now
+    this.chargeLevel = 0
+    this.chargeCueLevel = 0
+    this.chargeElapsedMs = 0
   }
 
   private clearCharge(): void {
@@ -301,6 +325,7 @@ export class PlayerCombat {
   resetForRespawn(): void {
     this.saberReleaseArmed = false
     this.nextFireAt = 0
+    this.shotBufferRemainingMs = 0
     this.deferredReleaseLevel = 0
     this.charging = false
     this.chargeStartedAt = 0

@@ -35,6 +35,7 @@ export type DashConfig = {
   dashCooldownMs: number
   dashCancelRules: {
     canShootDuringDash: boolean
+    /** Combo hit 1 (or the air spin) comes out at once and the dash carries on under it. */
     canSlashDuringDash: boolean
   }
 }
@@ -49,6 +50,9 @@ export type ChargeProjectileConfig = {
 
 export type BlasterConfig = {
   fireRateMs: number
+  /** A shot pressed this late in the hurt lock still fires when it ends; one pressed inside the fire window always waits for it. */
+  shotBufferMs: number
+  /** The Buster's speed in `src/content/weapons.ts`, which the shot itself reads; a test keeps the two equal. */
   pelletSpeed: number
   pelletDamage: number
   chargeThresholdsMs: [number, number, number, number]
@@ -271,22 +275,23 @@ export const PLAYER_GAMEPLAY_CONFIG: PlayerGameplayConfig = {
     dashCooldownMs: 60,
     dashCancelRules: {
       canShootDuringDash: true,
-      canSlashDuringDash: false
+      canSlashDuringDash: true
     }
   },
   blaster: {
     fireRateMs: 120,
-    pelletSpeed: 260,
+    shotBufferMs: 120,
+    pelletSpeed: 370,
     pelletDamage: 1,
-    chargeThresholdsMs: [190, 390, 710, 1020],
+    chargeThresholdsMs: [350, 600, 850, 1100],
     perLevelProjectile: {
-      1: { size: 1.05, speed: 300, damage: 1, pierce: 0, impactFxKey: 'fx_impact_charge_lv1' },
-      2: { size: 1.2, speed: 330, damage: 2, pierce: 0, impactFxKey: 'fx_impact_charge_lv2' },
-      3: { size: 1.45, speed: 360, damage: 3, pierce: 1, impactFxKey: 'fx_impact_charge_lv3' },
-      4: { size: 1.8, speed: 390, damage: 4, pierce: 1, impactFxKey: 'fx_impact_charge_lv4' }
+      1: { size: 1.05, speed: 400, damage: 1, pierce: 0, impactFxKey: 'fx_impact_charge_lv1' },
+      2: { size: 1.2, speed: 430, damage: 2, pierce: 0, impactFxKey: 'fx_impact_charge_lv2' },
+      3: { size: 1.45, speed: 460, damage: 3, pierce: 1, impactFxKey: 'fx_impact_charge_lv3' },
+      4: { size: 1.8, speed: 500, damage: 4, pierce: 1, impactFxKey: 'fx_impact_charge_lv4' }
     },
-    chargeCancelOnHit: true,
-    chargeCancelOnSlash: true
+    chargeCancelOnHit: false,
+    chargeCancelOnSlash: false
   },
   sword: {
     comboEnabled: true,

@@ -177,7 +177,7 @@ test('AeroDarts fires a three-dart fan for one energy cost, centre dart first', 
   assert.equal(shot.spawnRequests.every((request) => request.metadata?.bouncesLeft === 1), true)
   const spawned: unknown[] = []
   const fired = firePlayerShot({
-    request: { type: 'pellet', chargeLevel: 0, facing: 1 }, equippedWeaponId: 'AeroDarts', availableEnergy: 10, x: 0, y: 0, activeBusterCount: 3,
+    request: { type: 'pellet', chargeLevel: 0, facing: 1 }, equippedWeaponId: 'AeroDarts', availableEnergy: 10, x: 0, y: 0, activeBusterShots: { pellets: 3, charged: 2 },
     modifiers: { specialEnergyDiscount: 0 } as any, spawn: (request) => (spawned.push(request), { request })
   })
   assert.equal(spawned.length, 3)
