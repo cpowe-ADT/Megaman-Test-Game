@@ -672,18 +672,16 @@ async function runVictoryReturnScenario(name, confirmMode) {
     }
 
     await advanceFrames(page, 8)
-    await tapKey(page, 'Enter')
-    const stageSelectAfterBlockedConfirm = await waitForState(
-      page,
-      (state) => state.scene === 'StageSelect' && state.stageSelect?.transitionPending === false
-    )
+    // V11-09: Stage Select points at the next stage, so one fresh press (released since the last card) deploys it.
+    const stageSelectAfterReturn = await readState(page)
+    assert.equal(stageSelectAfterReturn.stageSelect?.transitionPending, false, 'nothing deploys before the fresh press')
     await tapKey(page, 'Enter')
     const finalState = await waitForState(page, (state) => state.scene === 'Game')
 
     await page.screenshot({ path: path.join(scenarioDir, 'shot-0.png') })
     fs.writeFileSync(
       path.join(scenarioDir, 'state-0.json'),
-      JSON.stringify({ stageSelectAfterBlockedConfirm, finalState }, null, 2)
+      JSON.stringify({ stageSelectAfterReturn, finalState }, null, 2)
     )
 
     if (errors.length > 0) {
@@ -926,12 +924,23 @@ async function runTitleControlsScenario(name) {
     assert.ok(titleEvidence.title.y + titleEvidence.title.height < titleEvidence.subtitle.y, 'title and subtitle must not overlap')
     await page.locator('canvas').screenshot({ path: path.join(scenarioDir, 'shot-0.png') })
     // Part 12i (EVAL-P8-003): the drawn logo, and the attract cycle loading Heat Works one beat ahead and fading it in.
-    const attract = await page.evaluate(() => { const title = window.__phaserGame.scene.getScene('Title'); title.seekAttract(5450); return title.getDebugState() })
+    const attract = await page.evaluate(() => { const title = window.__phaserGame.scene.getScene('Title'); title.seekAttract(12450); return title.getDebugState() })
     assert.equal(attract.logo, true, 'the logo texture is resident from Preload')
     assert.equal(attract.attract.stageId, 'pyro_maw', 'the second attract beat is Heat Works')
     await waitForPageCheck(page, () => window.__phaserGame.scene.getScene('Title').getDebugState().attract.built.includes('pyro_maw'), 5000, 'Heat Works built for the attract cycle')
     await page.locator('canvas').screenshot({ path: path.join(scenarioDir, 'shot-0b-attract.png') })
-    await tapKey(page, 'c')
+    // V11-08: one list. A press brings the key art back; the arrows and a click reach the same rows, inside the frame.
+    await page.evaluate(() => window.__phaserGame.scene.getScene('Title').seekAttract(0))
+    const list = await page.evaluate(() => window.__phaserGame.scene.getScene('Title').getDebugState())
+    assert.deepEqual(list.rows.map((row) => row.id), ['new_game', 'options', 'controls'], 'no CONTINUE before a campaign')
+    assert.equal(list.attract.stageId, 'title_keyart')
+    assert.ok(list.rows.every((row) => row.bounds.x >= 0 && row.bounds.height >= 20 && row.bounds.y + row.bounds.height <= 230), 'every row is a finger tall and above the subtitle')
+    await page.locator('canvas').screenshot({ path: path.join(scenarioDir, 'shot-0c-keyart.png') })
+    await tapKey(page, 'ArrowDown')
+    await waitForPageCheck(page, () => window.__phaserGame.scene.getScene('Title').getDebugState().index === 1, 3000, 'the cursor on OPTIONS')
+    const canvasBox = await page.locator('canvas').boundingBox()
+    const controlsRow = list.rows[2].bounds
+    await page.mouse.click(canvasBox.x + ((controlsRow.x + 40) * canvasBox.width) / 448, canvasBox.y + ((controlsRow.y + 11) * canvasBox.height) / 252)
 
     const controlsState = await waitForState(
       page,

@@ -1,3 +1,4 @@
+import { stageVisits } from './stageVisits'
 import type Phaser from 'phaser'
 import { AUTOMATION } from '../../config/automation'
 import { getCampaignStage, resolveCheckpointRadioId, type CampaignStageId } from '../../content/campaign'
@@ -106,16 +107,18 @@ export class StoryDirector {
   }
 
   /**
-   * Stage entry. A resumed active run skips the card and briefing; a fresh entry shows the card,
-   * and the briefing only when the stage starts at its first checkpoint.
+   * Stage entry. A resumed active run skips the card and briefing; a fresh entry shows the card (a retry of the
+   * same stage does not), and the briefing only when the stage starts at its first checkpoint.
    */
   beginStage(options: { resumedFromRun: boolean; startCheckpointIndex: number }, onControl: () => void): void {
     const policy = currentStoryPolicy()
     const stage = getCampaignStage(this.deps.stageId)
     const briefingId = `${this.deps.stageId}_briefing`
-    const showCard = policy.enabled && !options.resumedFromRun
-    const showBriefing = showCard && options.startCheckpointIndex === 0 && shouldPlayStory(Save.load().storyFlags, briefingId, policy)
-    if (!showCard) {
+    // The same stage again (a game over, or back in from Stage Select) has shown its card: READY, then control.
+    const retry = stageVisits.enter(this.deps.stageId)
+    const showIntro = policy.enabled && !options.resumedFromRun
+    const showBriefing = showIntro && options.startCheckpointIndex === 0 && shouldPlayStory(Save.load().storyFlags, briefingId, policy)
+    if (!showIntro) {
       onControl()
       return
     }
@@ -126,7 +129,7 @@ export class StoryDirector {
     this.intro.start({
       callout: stage.introCallout,
       title: stage.title,
-      card: true,
+      card: !retry,
       briefingLines,
       overlay: this.deps.overlay(),
       onDone: () => {

@@ -977,7 +977,7 @@ export class Game extends Phaser.Scene {
       this.newPlayerRuntime?.cancelPendingCharge()
       this.physics.world.pause()
     } else {
-      this.physics.world.resume()
+      this.physics.world?.resume() // already gone when a paused mission shuts down
     }
 
     this.pauseOverlay?.setVisible(paused)
@@ -1137,7 +1137,6 @@ export class Game extends Phaser.Scene {
 
     if (action === 'stage_select') {
       Save.clearActiveRun()
-      this.setPaused(false)
       this.handleReturnToStageSelect('menu-exit')
     }
   }
@@ -1183,8 +1182,7 @@ export class Game extends Phaser.Scene {
     this.flushStatistics()
     this.victoryModal?.destroy()
     this.victoryModal = undefined
-    this.setPaused(false)
-    returnToStageSelect(this, {
+    returnToStageSelect(this, { // a paused mission stays paused through the fade: nothing in it may still count
       reason,
       toastMessage: options.toastMessage,
       focusBossId: options.focusBossId ?? null,

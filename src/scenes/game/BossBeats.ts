@@ -1,3 +1,5 @@
+import { BOSS_RETRY_BAR } from '../../boss/fightBeats'
+import { stageVisits } from './stageVisits'
 import type Phaser from 'phaser'
 import AudioService from '../../audio'
 import { BossProjectileController, resolveBossMuzzleY } from '../../boss/framework/BossProjectileController'
@@ -13,11 +15,11 @@ import { IDENTITY } from '../../content/identity'
 import { evaluateFinalGate, getLocationCheckId } from '../../progression'
 import type { CampaignSessionStatistics } from '../../progression/statistics'
 import type { ProjectileSystem } from '../../projectiles'
-import { Save } from '../../systems/Save'
+import { Profiles, Save } from '../../systems/Save'
 import type { HUD } from '../../ui/HUD'
 import type { HudStatusLabel } from '../../ui/HudStatusLabel'
 import { StageClearCards } from '../../ui/StageClearCards'
-import { clearRewardItemId, computeStageResults } from '../../ui/beats/stageResults'
+import { clearRewardItemId, clearRecord, computeStageResults } from '../../ui/beats/stageResults'
 import { buildWeaponGetView, isSpecialWeaponId, type WeaponGetView } from '../../ui/beats/weaponGet'
 import { BossBodies } from './BossBodies'
 import { BossHazards } from './BossHazards'
@@ -92,6 +94,8 @@ export class BossBeats {
   readonly hazards: BossHazards
   /** The hurtbox and contact hitbox beside the floor body (prompt 07 phase 7.0, EVAL-P7-010). */
   readonly bodies: BossBodies
+  /** Set by `bossDebug.forceVictory`: the next clear is a debug skip and sets no record. */
+  forcedClear = false
   private listening = false
 
   constructor(private readonly host: BossBeatsHost) {
@@ -283,6 +287,10 @@ export class BossBeats {
       element: `${String(blueprint?.element ?? 'Normal').toUpperCase()} TYPE`,
       color: blueprint?.theme.accent ?? 0xffffff
     }
+    if (stageVisits.meetBoss(blueprint?.id ?? card.name)) {
+      this.presentation.playShortIntro(() => this.fillBarThenFight(BOSS_RETRY_BAR))
+      return
+    }
     this.presentation.playIntro(card, () => {
       // A rematch in the Warden Archive has no intro dialogue (the Core's belongs to the Core).
       if (!host.storyDirector || omegaActsOf(host)?.isRematch()) {
@@ -294,14 +302,15 @@ export class BossBeats {
     })
   }
 
-  private fillBarThenFight(): void {
+  private fillBarThenFight(timing?: typeof BOSS_RETRY_BAR): void {
     const host = this.host
     this.presentation.fillBar(
       () => {
         host.bossUiBinder?.onFightStart()
         host.hud?.setBossBarVisible(Boolean(host.bossHp))
       },
-      () => this.beginBossCombat()
+      () => this.beginBossCombat(),
+      timing
     )
   }
 
@@ -315,6 +324,8 @@ export class BossBeats {
 
   onBossDefeated(): void {
     const host = this.host
+    const forced = this.forcedClear
+    this.forcedClear = false
     if (host.bossDeathHandled) {
       return
     }
@@ -355,7 +366,7 @@ export class BossBeats {
     const gate = evaluateFinalGate(Save.load())
     const milestoneCount = clearedCount !== previousClearedCount ? clearedCount : null
     host.registry.set('ui.stageSelect.milestoneCount', milestoneCount !== null && pendingMilestoneId(milestoneCount) ? milestoneCount : null)
-    const showVictory = () => this.showBossVictory(stage, bossName, gate.unlocked, rewardId)
+    const showVictory = () => this.showBossVictory(stage, bossName, gate.unlocked, rewardId, forced)
     // The boss stays for its defeat frames and chained explosion; the defeat dialogue follows the freeze. Iona's
     // registry line for the weapon is on the weapon-get card now (part 12i), not trailing the defeat dialogue.
     this.presentation.playDeath(
@@ -372,13 +383,24 @@ export class BossBeats {
   }
 
   /** The weapon-get card (what the claim gave, if anything), the stage results, then the victory return. */
-  private showBossVictory(stage: ReturnType<typeof getCampaignStage>, bossName: string, finalRouteUnlocked: boolean, rewardId: string | null): void {
+  private showBossVictory(stage: ReturnType<typeof getCampaignStage>, bossName: string, finalRouteUnlocked: boolean, rewardId: string | null, forced: boolean): void {
     const host = this.host
-    host.victoryModal ??= new StageClearCards(host, host.progressionSave)
-    host.victoryModal.show({
+    const cards = (host.victoryModal ??= new StageClearCards(host, host.progressionSave))
+    const results = computeStageResults({
+      stageId: stage.id,
+      entry: cards.entry,
+      clear: host.progressionSave,
+      elapsedMs: host.sessionStats?.stageElapsedMs ?? 0,
+      run: cards.runSoFar(),
+      previousBest: Profiles.active()?.stageBests[stage.id]
+    })
+    stageVisits.reset()
+    const record = clearRecord(results, forced)
+    if (record) Profiles.recordStageBest(stage.id, record)
+    cards.show({
       stageTitle: stage.district || stage.title,
       reward: rewardId ? this.rewardView(rewardId) : null,
-      results: computeStageResults({ stageId: stage.id, entry: host.victoryModal.entry, clear: host.progressionSave, elapsedMs: host.sessionStats?.stageElapsedMs ?? 0 }),
+      results,
       onNext: () => {
         if (stage.id === FINAL_STAGE_ID) {
           host.scene.start('EndingScene')

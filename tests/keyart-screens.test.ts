@@ -12,7 +12,7 @@ import {
   endingCardPanel, endingClosePanel, EPILOGUE_PANEL_IDS, PROLOGUE_PANEL_IDS, prologuePanel, STORY_PANEL_IDS, storyPanelPath
 } from '../src/ui/story/storyPanels'
 import {
-  ATTRACT_CYCLE_MS, ATTRACT_STAGE_IDS, attractFrame, attractKeysToEvict, districtLayerKeys, pressStartAlpha
+  ATTRACT_BEAT_IDS, ATTRACT_CYCLE_MS, attractFrame, attractKeysToEvict, attractLayerKeys, cursorAlpha, rooftopAlpha, TITLE_KEYART
 } from '../src/ui/title/titleAttract'
 
 /** Width, height, colour type and palette size from a PNG's IHDR and PLTE chunks. */
@@ -27,35 +27,47 @@ function pngInfo(path: string): { width: number; height: number; colourType: num
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20), colourType: bytes[25], paletteSize }
 }
 
-test('attract cycle: the relay district, then three districts, 20 s in all, each fading over the last', () => {
-  assert.equal(ATTRACT_CYCLE_MS, 20000)
-  assert.equal(ATTRACT_STAGE_IDS.length, 4)
-  assert.equal(ATTRACT_STAGE_IDS[0], TUTORIAL_STAGE_ID)
-  assert.deepEqual(districtLayerKeys(TUTORIAL_STAGE_ID), ['bg_relay_far', 'bg_relay_mid'])
-  assert.deepEqual(attractFrame(0), { beat: 0, stageId: TUTORIAL_STAGE_ID, previous: 0, fade: 1, resident: [TUTORIAL_STAGE_ID] })
-  assert.deepEqual(attractFrame(2999).resident, [TUTORIAL_STAGE_ID], 'nothing loads ahead before the load-ahead window')
-  assert.deepEqual(attractFrame(3000).resident, [TUTORIAL_STAGE_ID, 'pyro_maw'], 'Heat Works loads 2 s before its beat')
-  const fading = attractFrame(5450)
-  assert.equal(fading.stageId, 'pyro_maw')
-  assert.equal(fading.previous, 0)
-  assert.equal(fading.fade, 0.5)
-  assert.equal(attractFrame(5900).fade, 1)
+test('attract cycle: the key art holds 12 s, then three districts of 5 s, each fading over the last', () => {
+  assert.equal(ATTRACT_CYCLE_MS, 27000)
+  assert.deepEqual(ATTRACT_BEAT_IDS, [TITLE_KEYART.id, 'pyro_maw', 'tide_reaver', 'glacier_ronin'])
+  assert.deepEqual(attractLayerKeys(TITLE_KEYART.id), [TITLE_KEYART.key])
+  assert.deepEqual(attractLayerKeys('pyro_maw'), ['bg_pyro_far', 'bg_pyro_mid'])
+  assert.deepEqual(attractFrame(0), { beat: 0, stageId: TITLE_KEYART.id, previous: 0, fade: 1, resident: [TITLE_KEYART.id] })
+  assert.deepEqual(attractFrame(9999).resident, [TITLE_KEYART.id], 'nothing loads ahead before the load-ahead window')
+  assert.deepEqual(attractFrame(10000).resident, [TITLE_KEYART.id, 'pyro_maw'], 'Heat Works loads 2 s before its beat')
+  const fading = attractFrame(12450)
+  assert.deepEqual([fading.stageId, fading.previous, fading.fade], ['pyro_maw', 0, 0.5])
+  assert.equal(attractFrame(12900).fade, 1)
   const wrap = attractFrame(ATTRACT_CYCLE_MS + 450)
-  assert.deepEqual([wrap.beat, wrap.previous, wrap.fade], [0, 3, 0.5], 'the cycle wraps: the Archives fade back to the relay district')
+  assert.deepEqual([wrap.beat, wrap.previous, wrap.fade], [0, 3, 0.5], 'the cycle wraps: the Archives fade back to the key art')
   assert.ok(wrap.resident.includes('glacier_ronin'))
 })
 
-test('attract cycle drops a district once its beat has faded out, and never the relay district', () => {
-  const loaded = ['bg_relay_far', 'bg_relay_mid', 'bg_pyro_far', 'bg_pyro_mid', 'bg_tide_far', 'bg_tide_mid', 'atlas_player_main']
-  assert.deepEqual(attractKeysToEvict(loaded, 11000), ['bg_pyro_far', 'bg_pyro_mid'])
-  assert.deepEqual(attractKeysToEvict(loaded, 10400), [], 'Heat Works stays while it fades out under the Water District')
+test('attract cycle drops a district once its beat has faded out, and never the key art', () => {
+  const loaded = [TITLE_KEYART.key, 'bg_pyro_far', 'bg_pyro_mid', 'bg_tide_far', 'bg_tide_mid', 'atlas_player_main']
+  assert.deepEqual(attractKeysToEvict(loaded, 18000), ['bg_pyro_far', 'bg_pyro_mid'])
+  assert.deepEqual(attractKeysToEvict(loaded, 17400), [], 'Heat Works stays while it fades out under the Water District')
 })
 
-test('PRESS START blinks at 1 Hz; under Reduced Flashing it swells and never goes dark', () => {
-  assert.equal(pressStartAlpha(100, false), 1)
-  assert.equal(pressStartAlpha(700, false), 0)
-  assert.equal(pressStartAlpha(1100, false), 1)
-  for (let t = 0; t < 4000; t += 50) assert.ok(pressStartAlpha(t, true) >= 0.55 - 1e-9, `reduced at ${t} ms`)
+test('the rooftop hero shows only over the districts: the key art has its own', () => {
+  assert.equal(rooftopAlpha(attractFrame(5000)), 0)
+  assert.equal(rooftopAlpha(attractFrame(12450)), 0.5)
+  assert.equal(rooftopAlpha(attractFrame(19000)), 1)
+  assert.equal(rooftopAlpha(attractFrame(ATTRACT_CYCLE_MS + 450)), 0.5)
+})
+
+test('the Title cursor blinks at 1 Hz and never goes out; under Reduced Flashing it swells', () => {
+  assert.equal(cursorAlpha(100, false), 1)
+  assert.equal(cursorAlpha(700, false), 0.35)
+  assert.equal(cursorAlpha(1100, false), 1)
+  for (let t = 0; t < 4000; t += 50) assert.ok(cursorAlpha(t, true) >= 0.55 - 1e-9, `reduced at ${t} ms`)
+})
+
+test('the Title key art is one frame, at most 64 colours and 40 KB', () => {
+  const art = pngInfo(TITLE_KEYART.path)
+  assert.deepEqual([art.width, art.height], [448, 252])
+  assert.ok((art.paletteSize ?? 999) <= 64)
+  assert.ok(fs.statSync(TITLE_KEYART.path).size <= 40 * 1024)
 })
 
 test('loading screen: the first-visit note names each default key, and only a first visit shows it', () => {
@@ -86,10 +98,9 @@ test('story panels: eight 448x252 stills quantized to at most 48 colours', () =>
 })
 
 test('story panels: every prologue page and every epilogue page shows a panel its own scene loads', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((page) => prologuePanel(page)),
-    ['prologue_city', 'prologue_city', 'prologue_override', 'prologue_hangar', 'prologue_vale', 'prologue_vale', 'prologue_override'])
+  assert.deepEqual([0, 1, 2, 3].map((page) => prologuePanel(page)), ['prologue_city', 'prologue_override', 'prologue_hangar', 'prologue_vale'])
   assert.equal(prologuePanel(1, 'director_iona'), 'prologue_vale', "Vale's lines show her operations room")
-  assert.equal(prologuePanel(12), 'prologue_override', 'a longer prologue keeps its last panel')
+  assert.equal(prologuePanel(12), 'prologue_vale', 'a longer prologue keeps its last panel')
   const cards = ['pyro_maw', 'tide_reaver', 'volt_hopper', 'basalt_titan', 'ferro_blade', 'mire_wraith', 'gale_vixen', 'glacier_ronin', TUTORIAL_STAGE_ID]
   for (const stageId of cards) assert.ok(EPILOGUE_PANEL_IDS.includes(endingCardPanel(stageId)), stageId)
   assert.equal(endingCardPanel(TUTORIAL_STAGE_ID), 'epilogue_archive', 'the Drill Hangar secret is about the public record')

@@ -158,37 +158,44 @@ export async function runTouchModeScenario(name, deps) {
     assert.equal(titleMenuState.touch?.set, 'menu', 'Title shows the menu set')
     assert.deepEqual([...titleMenuState.touch.buttons].sort(), ['aimDown', 'aimUp', 'cancel', 'confirm', 'moveLeft', 'moveRight'], 'the menu set is the cross plus A/B (confirm/cancel also drive SELECT/START)')
 
-    // v2: the Title row "TOUCH CONTROLS: ON/OFF", tapped directly on the canvas (not the overlay),
-    // toggles the same setting off, then back on.
-    await tapCanvas(page, 319, 194)
-    await waitForState(page, (state) => state.settings?.touchControls === 'off', 4000, 'tapping the Title row to turn touch controls off')
+    // The Title list, tapped on the canvas itself: OPTIONS, then its TOUCH CONTROLS row off, a tap to bring them back, then BACK.
+    const titleRow = (id) => page.evaluate((rowId) => { const b = window.__phaserGame.scene.getScene('Title').getDebugState().rows.find((row) => row.id === rowId).bounds; return { x: b.x + 60, y: b.y + b.height / 2 } }, id)
+    const optionRow = (id, x) => page.evaluate(([rowId, at]) => { const scene = window.__phaserGame.scene.getScene('Options'); return { x: at, y: scene.labels[scene.rows.findIndex((row) => row.id === rowId)].y } }, [id, x])
+    const tapAt = async (point) => { await tapCanvas(page, point.x, point.y); await advanceFrames(page, 2) }
+    await tapAt(await titleRow('options'))
+    await waitForState(page, (state) => state.scene === 'Options', 8000, 'tapping OPTIONS on the Title')
+    const touchRow = await optionRow('touchControls', 330)
+    await tapAt(touchRow)
+    await waitForState(page, (state) => state.settings?.touchControls === 'off', 4000, 'tapping the touch row to turn touch controls off')
     assert.equal((await readState(page)).touch?.shown, false, 'the overlay hides once touch controls are off')
-    await tapCanvas(page, 319, 194)
-    await waitForState(page, (state) => state.settings?.touchControls === 'on', 4000, 'tapping the Title row again to turn touch controls back on')
+    // Leaving the mode the start card was last seen in raises it again (`TouchOverlay.maybeShowStartCard`), so the next
+    // tap anywhere lands on the card and turns touch back on: the same path a phone player gets.
+    await tapAt(touchRow)
+    await waitForState(page, (state) => state.settings?.touchControls === 'on' && state.touch?.shown === true, 4000, 'a tap turning touch controls back on')
+    await advanceFrames(page, 4)
+    await tapAt(await optionRow('back', 224))
+    await waitForState(page, (state) => state.scene === 'Title', 8000, 'tapping BACK on Options')
 
-    // 4. A return to the title through the menu: NEW GAME opens the slot picker; BACK returns to Title
-    // before any campaign exists, proving Title is reachable and leavable with the menu set alone.
+    // 4. NEW GAME on a first run goes straight to the difficulty; BACK returns to Title with every slot still empty.
+    // The cursor is still on OPTIONS, where the finger left it.
+    await tap(page, 'aimUp')
+    await advanceFrames(page, 4)
     await tap(page, 'confirm')
-    await waitForState(page, (state) => state.scene === 'Profiles', 8000, 'OK on Title to open the slot picker (Craig\'s "stuck on save")')
+    await waitForState(page, (state) => state.scene === 'NewCampaign', 8000, 'OK on NEW GAME to open the difficulty cards')
     await tap(page, 'cancel')
-    await waitForState(page, (state) => state.scene === 'Title', 8000, 'BACK on the slot picker to return to Title')
+    await waitForState(page, (state) => state.scene === 'Title', 8000, 'BACK on the difficulty cards to return to Title')
 
-    // 1 (continued), tapping the menu item directly (Title's own PRESS START button, not the overlay):
-    // NEW GAME, the save slot's default name, NEW CAMPAIGN, the first-run controls page and the
-    // prologue, each closed with OK alone.
-    await tapCanvas(page, 224, 151)
-    await waitForState(page, (state) => state.scene === 'Profiles', 8000)
-    await tap(page, 'confirm') // empty slot -> name entry
-    await waitForState(page, (state) => state.profiles?.screen?.mode === 'name', 8000, 'OK on an empty slot to open name entry')
-    await tap(page, 'confirm') // cursor starts on END: OK alone accepts the default pilot name
-    await waitForState(page, (state) => Array.isArray(state.activeScenes) && state.activeScenes.includes('NewCampaign'), 8000, 'OK on the default name to reach NEW CAMPAIGN')
-    await advanceFrames(page, 4)
-    await tap(page, 'confirm') // arms confirm
-    await advanceFrames(page, 4)
-    await tap(page, 'confirm') // starts the campaign
-    await waitForState(page, (state) => state.scene !== 'NewCampaign', 8000, 'OK twice on NEW CAMPAIGN to start it')
+    // 1 (continued): the same by finger alone. A tap chooses a card, a second tap on it starts the campaign.
+    await tapAt(await titleRow('new_game'))
+    await waitForState(page, (state) => state.scene === 'NewCampaign', 8000, 'tapping NEW GAME')
+    await waitForState(page, (state) => state.newCampaign?.confirmArmed === true, 8000, 'the difficulty cards listening')
+    await tapAt({ x: 84, y: 100 })
+    assert.equal(await page.evaluate(() => window.__phaserGame.scene.getScene('NewCampaign').model.difficulty), 'assist', 'a tap chooses a card')
+    await capture('0b-difficulty-cards')
+    await tapAt({ x: 84, y: 100 })
+    await waitForState(page, (state) => state.scene !== 'NewCampaign', 8000, 'a second tap on the card to start the campaign')
 
-    // The first-run controls page (if this profile has not seen it) and the Game-scene stage card and
+    // The Game-scene stage card and
     // tutorial briefing dialogue all close on OK; the prologue (its own paged dialogue) skips entirely
     // on BACK (`PrologueScene`: "Enter advances, Esc skips"). Loops until the overlay reports the play
     // set, i.e. `Game.isPlayInputActive()` is true and nothing is left to close.

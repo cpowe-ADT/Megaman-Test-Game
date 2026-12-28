@@ -41,6 +41,11 @@ export function installSceneFades(game: Phaser.Game): void {
 
 const leaving = new WeakSet<Phaser.Scene>()
 
+/** True while `scene` fades out: a press then must not open a menu or choose something else. */
+export function isLeaving(scene: Phaser.Scene): boolean {
+  return leaving.has(scene)
+}
+
 /** Fades `scene` out, then runs `go` once; at once without cosmetics or a running camera. A second call during the fade is ignored. */
 export function fadeOutThen(scene: Phaser.Scene, go: () => void): void {
   const camera = scene.cameras?.main

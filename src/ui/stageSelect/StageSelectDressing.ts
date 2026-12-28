@@ -172,6 +172,9 @@ export function revealPortraits(scene: Phaser.Scene, sprites: readonly Phaser.Ga
  * The district-restored flip on a cleared warden's tile: a card over the tile folds shut, turns to the restored
  * colour with the sting, opens with DISTRICT RESTORED, holds, and fades to the cleared tile beneath. No white flash.
  */
+/** From the first frame of the flip until its label has been read. */
+export const RESTORED_FLIP_MS = TILE_FLIP_MS + 700
+
 export function playRestoredFlip(scene: Phaser.Scene, tile: Phaser.GameObjects.Rectangle, fromColor: number, toColor: number): void {
   const card = scene.add.rectangle(tile.x, tile.y, tile.width, tile.height, fromColor, 0.96).setStrokeStyle(2, 0xf2a93b, 1).setDepth(40)
   const label = scene.add.text(tile.x, tile.y, 'DISTRICT RESTORED', { fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#f5f8ff' })
