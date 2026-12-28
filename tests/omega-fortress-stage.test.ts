@@ -159,12 +159,11 @@ test('central core: the climb steps within a jump, and the floor rails cross in 
   for (const zone of stage().arena.windZones ?? []) assert.ok((zone.timing?.offMs ?? 1800) >= 1200, `${zone.id} leaves a lull`)
 })
 
-test('central core: placements stream in ahead, and none is alive at the Core door where rematches start', () => {
+test('central core: no placement stands at the Core door where rematches start', () => {
   const { enemyMarkers, arena } = stage()
   const gate = arena.checkpoints[arena.checkpoints.length - 1]
   for (const marker of enemyMarkers) {
-    assert.ok((marker.spawnTriggerX ?? 0) <= marker.x - SCREEN, `${marker.id} spawns off screen`)
-    assert.ok((marker.retireTriggerX ?? Infinity) <= gate.triggerX, `${marker.id} retires before the Core door`)
+    assert.ok(marker.x + 200 <= gate.triggerX, `${marker.id} stands clear of the Core door`)
   }
   const liquids = arena.risingLiquids ?? []
   assert.ok(liquids.every((entry) => entry.topY < FLOOR), 'the coolant rises over the floor')

@@ -4,6 +4,7 @@ import { getCampaignStage } from '../content/campaign'
 import { EnemyEntity } from './EnemyEntity'
 import { EnemyCatalog } from './EnemyCatalog'
 import { EnemyDebugOverlay } from './EnemyDebugOverlay'
+import { EnemyClock } from './enemyClock'
 import { DamageEvent, EnemyDefinition, EnemyLevelMarker, EnemyRuntimeContext, EnemySpawnWave } from './types'
 import { getGeneratedEnemyDefinition, getPilotEnemyConfigById } from '../content/enemies'
 import { applyPilotEnemyOverride } from './EnemyDefinitionAdapters'
@@ -32,13 +33,14 @@ export class EnemySpawner {
   /** Mini-boss and `room_lock` wave marker ids (this stage's `roomLocks`): cleared for good, never respawn. */
   private readonly noRespawnMarkerIds: Set<string>
   private readonly debugOverlay?: EnemyDebugOverlay
+  private readonly clock = new EnemyClock()
   private readonly startedAt: number
   private idSeed = 1
 
-  constructor(context: EnemyRuntimeContext, options: EnemySpawnerOptions) {
-    this.context = context
+  constructor(context: Omit<EnemyRuntimeContext, 'now'>, options: EnemySpawnerOptions) {
+    this.context = { ...context, now: () => this.clock.read(context.scene.time.now) }
     this.options = options
-    this.startedAt = context.scene.time.now
+    this.startedAt = this.context.now()
     this.noRespawnMarkerIds = EnemySpawner.collectNoRespawnMarkerIds(context.stageId)
 
     if (options.enableDebug) {
@@ -155,7 +157,22 @@ export class EnemySpawner {
     this.waves.push({ ...wave })
   }
 
-  update(now: number, deltaMs: number): void {
+  /**
+   * The game is not live (pause menu, dialogue, a card): enemy time and animations stop until the next
+   * `update`, so attacks, cooldowns and stuns resume where they were (audit row B2). Idempotent.
+   */
+  hold(sceneNow: number): void {
+    if (this.clock.hold(sceneNow)) {
+      this.pauseAnimations()
+    }
+  }
+
+  update(sceneNow: number, deltaMs: number): void {
+    if (this.clock.release(sceneNow)) {
+      this.resumeAnimations()
+    }
+    this.clock.tick(sceneNow)
+    const now = this.clock.read(sceneNow)
     this.updateLevelMarkers()
     this.consumeTriggeredWaves(now)
 

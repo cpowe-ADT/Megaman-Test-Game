@@ -364,8 +364,6 @@ test('miniboss_lab: one defeat-locked room per archetype and skin, each mini-bos
     assert.equal(lock.gateX, lock.room.x + lock.room.width)
     assert.ok(marker.x >= lock.room.x && marker.x < lock.gateX, `${marker.id} stands in its room`)
     assert.ok((marker.patrolMinX ?? 0) >= lock.room.x && (marker.patrolMaxX ?? 0) <= lock.gateX, `${marker.id} is kept inside`)
-    assert.ok((marker.spawnTriggerX ?? Infinity) < lock.room.x, `${marker.id} spawns before the hero is in the room`)
-    assert.ok((marker.retireTriggerX ?? 0) > lock.gateX)
     if (index > 0) assert.ok(lock.room.x > (locks[index - 1].gateX ?? 0), 'rooms do not overlap')
   })
   assert.deepEqual([lab.arena.hazards.length, lab.arena.allowFallOff, lab.arena.floorGaps, lab.rewardEnabled], [0, false, undefined, false])

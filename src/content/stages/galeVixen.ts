@@ -122,11 +122,11 @@ function carriers(id: string, stations: readonly [number, number], lowTop: numbe
 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and turrets use their own y. */
 const standingOn = (top: number) => top - 51
-/** Brief and prompt 02: every placement spawns at least 448px before its x (camera-relative). */
-const SPAWN_AHEAD = 452
+/** A laser eye's own y so its lane crosses a hero standing on `top`: a jump clears it, a dash ducks under. */
+const laneOver = (top: number) => top - 26
 
-function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number], retireAfter = 200): EnemyLevelMarker {
-  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1], spawnTriggerX: x - SPAWN_AHEAD, retireTriggerX: x + retireAfter }
+function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -248,32 +248,31 @@ export const GALE_VIXEN_LOCATION_ANCHORS: LocationAnchors = {
 }
 
 /**
- * 19 placements of the brief's six types (drone 5, shock hopper 4, shield drone 3, laser eye 3, gunner 2,
- * rocket 2) and the mini-boss; each spawns once the hero is 452px short of it (off camera) and retires
- * behind; the mast's retire past the mast, where the ascent doubles back. The twins spawn while the hero is
+ * 18 placements of the brief's six types (drone 5, shock hopper 4, shield drone 3, laser eye 3, gunner 2,
+ * rocket 1) and the mini-boss; the camera streams each in a screen
+ * ahead (`markerStreaming.ts`). The twins spawn while the hero is
  * still on the dock and fight inside the locked room (twin 0 perches at the marker, twin 1 at the far end).
  */
 export const GALE_VIXEN_ENEMIES: EnemyLevelMarker[] = [
   enemy('gale_teach_drone', 'enemy_drone', 700, 140),
-  enemy('gale_teach_shield', 'enemy_shield_drone', 1190, 120),
-  enemy('gale_esc_drone', 'enemy_drone', 1640, 120),
-  enemy('gale_dock_eye', 'enemy_laser_eye', 2048, 150),
+  enemy('gale_teach_shield', 'enemy_shield_drone', 1170, 120, [1146, 1196]),
+  enemy('gale_esc_drone', 'enemy_drone', 1650, 120),
+  enemy('gale_dock_eye', 'enemy_laser_eye', 2048, laneOver(FLOOR)),
   enemy('gale_dock_hopper_1', 'enemy_shock_hopper', 2150, standingOn(FLOOR)),
   enemy('gale_dock_rocket', 'enemy_rocket_bot', 2300, standingOn(FLOOR), [2260, 2340]),
   enemy('gale_dock_gunner', 'enemy_gunner_bot', 2520, standingOn(FLOOR), [2490, 2560]),
   enemy('gale_dock_hopper_2', 'enemy_shock_hopper', 2590, standingOn(FLOOR)),
-  enemy('gale_mid_twins', 'sentry_twin_gale', 2808, 136, [2808, 3048], 420),
+  enemy('gale_mid_twins', 'sentry_twin_gale', 2808, 136, [2808, 3048]),
   enemy('gale_office_hopper', 'enemy_shock_hopper', 3408, standingOn(168)),
   enemy('gale_office_shield', 'enemy_shield_drone', 3530, 112),
-  enemy('gale_mast_shield', 'enemy_shield_drone', 3800, -110, undefined, 800),
-  enemy('gale_mast_drone', 'enemy_drone', 3860, 110, undefined, 740),
-  enemy('gale_mast_eye', 'enemy_laser_eye', 4250, -40, undefined, 350),
+  enemy('gale_mast_shield', 'enemy_shield_drone', 3800, -110),
+  enemy('gale_mast_drone', 'enemy_drone', 3860, 110),
+  enemy('gale_mast_eye', 'enemy_laser_eye', 4210, laneOver(-36)),
   enemy('gale_cable_drone', 'enemy_drone', 4900, 120),
-  enemy('gale_cable_eye', 'enemy_laser_eye', 5096, 150),
+  enemy('gale_cable_eye', 'enemy_laser_eye', 5096, laneOver(212)),
   enemy('gale_pre_hopper', 'enemy_shock_hopper', 5310, standingOn(FLOOR)),
   enemy('gale_pre_drone', 'enemy_drone', 5440, 130),
-  enemy('gale_pre_gunner', 'enemy_gunner_bot', 5460, standingOn(FLOOR), [5430, 5490]),
-  enemy('gale_pre_rocket', 'enemy_rocket_bot', 5690, standingOn(FLOOR), [5670, 5710])
+  enemy('gale_pre_gunner', 'enemy_gunner_bot', 5460, standingOn(FLOOR), [5430, 5490])
 ]
 
 /**

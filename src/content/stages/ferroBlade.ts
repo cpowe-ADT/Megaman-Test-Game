@@ -102,11 +102,11 @@ const FULL_SPEED: HazardTiming = { onMs: 800, offMs: 1000 }
 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and turrets use their own y. */
 const standingOn = (top: number) => top - 51
-/** Brief and prompt 02: every placement spawns at least 448px before its x (camera-relative). */
-const SPAWN_AHEAD = 452
+/** A laser eye's own y so its lane crosses a hero standing on `top`: a jump clears it, a dash ducks under. */
+const laneOver = (top: number) => top - 26
 
-function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, retireAfter = 200, patrol?: [number, number]): EnemyLevelMarker {
-  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1], spawnTriggerX: x - SPAWN_AHEAD, retireTriggerX: x + retireAfter }
+function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -245,31 +245,31 @@ export const FERRO_BLADE_LOCATION_ANCHORS: LocationAnchors = {
 }
 
 /**
- * 20 placements: the brief's six families (19) and the mini-boss. Each spawns 452px before its x (off
- * camera) and retires behind. The nest spawns while the hero is still in the heart room and fights from its
+ * 20 placements: the brief's six families (19) and the mini-boss. The camera streams each in a
+ * screen ahead (`markerStreaming.ts`). The nest spawns while the hero is still in the heart room and fights from its
  * housing inside the locked station. Walkers on a belt ride it like the hero does.
  */
 export const FERRO_BLADE_ENEMIES: EnemyLevelMarker[] = [
   enemy('ferro_teach_bouncer', 'enemy_bouncer', 880, standingOn(FLOOR)),
-  enemy('ferro_teach_slicer', 'enemy_slicer_bot', 1024, standingOn(FLOOR), 200, [1000, 1052]),
-  enemy('ferro_teach_gunner', 'enemy_gunner_bot', 1288, standingOn(FLOOR)),
-  enemy('ferro_teach_eye', 'enemy_laser_eye', 1320, 150),
+  enemy('ferro_teach_slicer', 'enemy_slicer_bot', 1024, standingOn(FLOOR), [1000, 1052]),
+  enemy('ferro_teach_gunner', 'enemy_gunner_bot', 1208, standingOn(124), [1188, 1228]),
   enemy('ferro_escalate_drone', 'enemy_shield_drone', 1704, 124),
-  enemy('ferro_escalate_slicer', 'enemy_slicer_bot', 1784, standingOn(FLOOR), 200, [1768, 1800]),
+  enemy('ferro_escalate_slicer', 'enemy_slicer_bot', 1784, standingOn(FLOOR), [1768, 1800]),
   enemy('ferro_escalate_nozzle', 'enemy_frost_turret', 1832, 150),
+  enemy('ferro_escalate_eye', 'enemy_laser_eye', 2172, laneOver(148)),
   enemy('ferro_escalate_gunner', 'enemy_gunner_bot', 2192, standingOn(FLOOR)),
-  enemy('ferro_heart_slicer', 'enemy_slicer_bot', 2464, standingOn(FLOOR), 200, [2420, 2520]),
+  enemy('ferro_heart_slicer', 'enemy_slicer_bot', 2464, standingOn(FLOOR), [2420, 2520]),
   enemy('ferro_heart_bouncer', 'enemy_bouncer', 2576, standingOn(FLOOR)),
-  enemy('ferro_mid_nest', 'relay_turret_nest_ferro', 3048, standingOn(204), 200, [3028, 3068]),
-  enemy('ferro_secret_drone', 'enemy_shield_drone', 3336, 120),
-  enemy('ferro_hall_slicer_1', 'enemy_slicer_bot', 3760, standingOn(FLOOR), 200, [3700, 3860]),
-  enemy('ferro_hall_eye_1', 'enemy_laser_eye', 4048, 130),
+  enemy('ferro_mid_nest', 'relay_turret_nest_ferro', 3048, standingOn(204), [3028, 3068]),
+  enemy('ferro_secret_drone', 'enemy_shield_drone', 3424, 120, [3374, 3474]),
+  enemy('ferro_hall_slicer_1', 'enemy_slicer_bot', 3760, standingOn(FLOOR), [3700, 3860]),
+  enemy('ferro_hall_eye_1', 'enemy_laser_eye', 4034, laneOver(168)),
   enemy('ferro_hall_drone', 'enemy_shield_drone', 4288, 112),
-  enemy('ferro_hall_eye_2', 'enemy_laser_eye', 4496, 130),
+  enemy('ferro_hall_eye_2', 'enemy_laser_eye', 4510, laneOver(168)),
   enemy('ferro_hall_nozzle', 'enemy_frost_turret', 4880, 130),
-  enemy('ferro_pre_slicer', 'enemy_slicer_bot', 5072, standingOn(FLOOR), 200, [5040, 5100]),
+  enemy('ferro_pre_slicer', 'enemy_slicer_bot', 5072, standingOn(FLOOR), [5040, 5100]),
   enemy('ferro_pre_bouncer', 'enemy_bouncer', 5480, standingOn(FLOOR)),
-  enemy('ferro_pre_gunner', 'enemy_gunner_bot', 5560, standingOn(FLOOR))
+  enemy('ferro_pre_gunner', 'enemy_gunner_bot', 5500, standingOn(FLOOR), [5450, 5550])
 ]
 
 /**

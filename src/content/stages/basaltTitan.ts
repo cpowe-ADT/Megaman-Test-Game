@@ -89,24 +89,16 @@ const SKY_TOP = 70
 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and turrets use their own y. */
 const standingOn = (top: number) => top - 51
-/** Brief and prompt 02: every placement spawns at least 448px before its x (camera-relative). */
-const SPAWN_AHEAD = 452
+/** A laser eye's own y so its lane crosses a hero standing on `top`: a jump clears it, a dash ducks under. */
+const laneOver = (top: number) => top - 26
 
-function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, extra: { retireTriggerX?: number; patrol?: [number, number] } = {}): EnemyLevelMarker {
-  return {
-    id,
-    typeKey,
-    x,
-    y,
-    ...(extra.patrol ? { patrolMinX: extra.patrol[0], patrolMaxX: extra.patrol[1] } : {}),
-    spawnTriggerX: x - SPAWN_AHEAD,
-    retireTriggerX: extra.retireTriggerX ?? x + 200
-  }
+function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 /** A later wave of a support pad: it spawns inside the locked room (dropping in from under the HUD band). */
-function waveEnemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, room: RoomLockDefinition['room'], gateX: number): EnemyLevelMarker {
-  return { id, typeKey, x, y: 80, spawnTriggerX: room.x, retireTriggerX: gateX + 120 }
+function waveEnemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number): EnemyLevelMarker {
+  return { id, typeKey, x, y: 80 }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -278,7 +270,7 @@ export const BASALT_TITAN_ROOM_LOCKS: RoomLockDefinition[] = [
     room: PAD_A_ROOM,
     gateX: 2240,
     defeatMarkers: ['basalt_pad_a_hopper_1', 'basalt_pad_a_hauler', 'basalt_pad_a_hopper_2'],
-    waves: [[waveEnemy('basalt_pad_a_wave_bouncer', 'enemy_bouncer', 1840, PAD_A_ROOM, 2240), waveEnemy('basalt_pad_a_wave_hopper', 'enemy_shock_hopper', 2200, PAD_A_ROOM, 2240)]]
+    waves: [[waveEnemy('basalt_pad_a_wave_bouncer', 'enemy_bouncer', 1840), waveEnemy('basalt_pad_a_wave_hopper', 'enemy_shock_hopper', 2200)]]
   },
   { id: 'basalt_midboss_lock', room: { x: 2688, y: 0, width: 448, height: 252 }, gateX: 3136, defeatMarkers: BASALT_TITAN_MIDBOSS_MARKERS },
   {
@@ -286,7 +278,7 @@ export const BASALT_TITAN_ROOM_LOCKS: RoomLockDefinition[] = [
     room: PAD_B_ROOM,
     gateX: 4480,
     defeatMarkers: ['basalt_pad_b_hauler', 'basalt_pad_b_hopper'],
-    waves: [[waveEnemy('basalt_pad_b_wave_bouncer', 'enemy_bouncer', 4096, PAD_B_ROOM, 4480), waveEnemy('basalt_pad_b_wave_mine', 'enemy_mine_bot', 4440, PAD_B_ROOM, 4480)]]
+    waves: [[waveEnemy('basalt_pad_b_wave_bouncer', 'enemy_bouncer', 4096), waveEnemy('basalt_pad_b_wave_mine', 'enemy_mine_bot', 4440)]]
   }
 ]
 
@@ -303,30 +295,28 @@ export const BASALT_TITAN_LOCATION_ANCHORS: LocationAnchors = {
 }
 
 /**
- * 20 placements of the brief's five families and the mini-boss, plus four more in the pads' second waves.
- * Each spawns 452px before its x (off camera) and retires behind; the pads' first waves and the walker retire
- * only past their gates, so walking deep into a locked room never clears one.
+ * 19 placements of the brief's five families and the mini-boss, plus four more in the pads' second waves.
+ * The camera streams each in a screen ahead (`markerStreaming.ts`).
  */
 export const BASALT_TITAN_ENEMIES: EnemyLevelMarker[] = [
   enemy('basalt_teach_mine', 'enemy_mine_bot', 752, standingOn(196)),
   enemy('basalt_teach_bouncer', 'enemy_bouncer', 1000, standingOn(FLOOR)),
-  enemy('basalt_esc_mine', 'enemy_mine_bot', 1448, standingOn(FLOOR)),
   enemy('basalt_esc_bouncer', 'enemy_bouncer', 1680, standingOn(FLOOR)),
-  enemy('basalt_support_eye_a', 'enemy_laser_eye', 1716, 176),
-  enemy('basalt_pad_a_hopper_1', 'enemy_shock_hopper', 1928, standingOn(212), { retireTriggerX: 2360 }),
-  enemy('basalt_pad_a_hauler', 'enemy_armored_bot', 2016, standingOn(212), { retireTriggerX: 2360, patrol: [1960, 2080] }),
-  enemy('basalt_pad_a_hopper_2', 'enemy_shock_hopper', 2104, standingOn(212), { retireTriggerX: 2360 }),
+  enemy('basalt_support_eye_a', 'enemy_laser_eye', 1716, laneOver(FLOOR)),
+  enemy('basalt_pad_a_hopper_1', 'enemy_shock_hopper', 1928, standingOn(212)),
+  enemy('basalt_pad_a_hauler', 'enemy_armored_bot', 2016, standingOn(212), [1960, 2080]),
+  enemy('basalt_pad_a_hopper_2', 'enemy_shock_hopper', 2104, standingOn(212)),
   enemy('basalt_roof_mine', 'enemy_mine_bot', 2380, standingOn(168)),
-  enemy('basalt_bulkhead_eye', 'enemy_laser_eye', 2624, 150),
-  enemy('basalt_mid_custodian', 'custodian_walker_basalt', 2960, standingOn(204), { retireTriggerX: 3336, patrol: [2888, 2968] }),
-  enemy('basalt_climb_eye', 'enemy_laser_eye', 3512, 60),
+  enemy('basalt_bulkhead_eye', 'enemy_laser_eye', 2624, laneOver(168)),
+  enemy('basalt_mid_custodian', 'custodian_walker_basalt', 2960, standingOn(204), [2888, 2968]),
+  enemy('basalt_climb_eye', 'enemy_laser_eye', 3512, laneOver(68)),
   enemy('basalt_climb_mine', 'enemy_mine_bot', 3512, standingOn(-68)),
   enemy('basalt_shaft_mine', 'enemy_mine_bot', 3640, standingOn(190)),
   enemy('basalt_shaft_bouncer', 'enemy_bouncer', 3720, standingOn(FLOOR)),
   enemy('basalt_shaft_hopper', 'enemy_shock_hopper', 3880, standingOn(FLOOR)),
-  enemy('basalt_pad_b_hauler', 'enemy_armored_bot', 4256, standingOn(212), { retireTriggerX: 4600, patrol: [4200, 4320] }),
-  enemy('basalt_pad_b_hopper', 'enemy_shock_hopper', 4400, standingOn(FLOOR), { retireTriggerX: 4600 }),
-  enemy('basalt_pre_hauler', 'enemy_armored_bot', 4680, standingOn(FLOOR), { patrol: [4640, 4720] }),
+  enemy('basalt_pad_b_hauler', 'enemy_armored_bot', 4256, standingOn(212), [4200, 4320]),
+  enemy('basalt_pad_b_hopper', 'enemy_shock_hopper', 4400, standingOn(FLOOR)),
+  enemy('basalt_pre_hauler', 'enemy_armored_bot', 4680, standingOn(FLOOR), [4640, 4720]),
   enemy('basalt_lane_hopper', 'enemy_shock_hopper', 5090, standingOn(FLOOR))
 ]
 

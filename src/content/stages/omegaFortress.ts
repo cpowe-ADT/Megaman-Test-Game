@@ -92,19 +92,11 @@ function gust(id: string, left: number, right: number, direction: 1 | -1, height
 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and turrets use their own y. */
 const standingOn = (top: number) => top - 51
-/** Every placement spawns 452px before its x (off camera) and retires 200px behind. */
-const SPAWN_AHEAD = 452
+/** A laser eye's own y so its lane crosses a hero standing on `top`: a jump clears it, a dash ducks under. */
+const laneOver = (top: number) => top - 26
 
 function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
-  return {
-    id,
-    typeKey,
-    x,
-    y,
-    ...(patrol ? { patrolMinX: patrol[0], patrolMaxX: patrol[1] } : {}),
-    spawnTriggerX: x - SPAWN_AHEAD,
-    retireTriggerX: x + 200
-  }
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -254,26 +246,26 @@ export const OMEGA_ENEMIES: EnemyLevelMarker[] = [
   enemy('omega_belt_drone', 'enemy_drone', 600, 150),
   enemy('omega_belt_trimmer', 'enemy_slicer_bot', 872, standingOn(FLOOR), [840, 890]),
   enemy('omega_yard_mine', 'enemy_mine_bot', 960, standingOn(FLOOR)),
-  enemy('omega_yard_eye', 'enemy_laser_eye', 1156, 150),
+  enemy('omega_yard_eye', 'enemy_laser_eye', 1146, laneOver(204)),
   enemy('omega_yard_tender', 'enemy_shock_hopper', 1350, standingOn(FLOOR)),
   enemy('omega_feed_drone', 'enemy_drone', 1480, 140),
-  enemy('omega_feed_compactor', 'enemy_bouncer', 1760, standingOn(FLOOR)),
-  enemy('omega_gust_courier', 'enemy_shield_drone', 2020, 120),
-  enemy('omega_gust_eye', 'enemy_laser_eye', 2160, 150),
+  enemy('omega_feed_compactor', 'enemy_bouncer', 1704, standingOn(FLOOR), [1690, 1718]),
+  enemy('omega_gust_courier', 'enemy_shield_drone', 2076, 120, [2030, 2122]),
+  enemy('omega_gust_eye', 'enemy_laser_eye', 2150, laneOver(FLOOR)),
   enemy('omega_climb_drone', 'enemy_drone', 2512, -40),
   enemy('omega_climb_mine', 'enemy_mine_bot', 2616, standingOn(-68)),
-  enemy('omega_shaft_drone', 'enemy_drone', 2900, -100),
+  enemy('omega_shaft_drone', 'enemy_drone', 2984, -100, [2944, 3034]),
   enemy('omega_shaft_mine', 'enemy_mine_bot', 2832, standingOn(20)),
   enemy('omega_shaft_tender', 'enemy_shock_hopper', 3080, standingOn(FLOOR)),
   enemy('omega_master_scraper', 'enemy_armored_bot', 3156, standingOn(FLOOR), [3140, 3170]),
-  enemy('omega_master_eye', 'enemy_laser_eye', 3440, 130),
+  enemy('omega_master_eye', 'enemy_laser_eye', 3440, laneOver(FLOOR)),
   enemy('omega_master_trimmer', 'enemy_slicer_bot', 3610, standingOn(FLOOR), [3592, 3640]),
   enemy('omega_chasm_drone', 'enemy_drone', 3808, 110),
-  enemy('omega_chasm_courier', 'enemy_shield_drone', 3990, 120),
-  enemy('omega_flood_eye', 'enemy_laser_eye', 4300, 100),
+  enemy('omega_chasm_courier', 'enemy_shield_drone', 3982, 120),
+  enemy('omega_flood_eye', 'enemy_laser_eye', 4390, laneOver(164)),
   enemy('omega_flood_mine', 'enemy_mine_bot', 4368, standingOn(188)),
-  // Act 3 (8); the last retires at x 7040, before the Core's door.
-  enemy('omega_core_eye', 'enemy_laser_eye', 5760, 150),
+  // Act 3 (8); the last stands 200px and more short of the Core's door.
+  enemy('omega_core_eye', 'enemy_laser_eye', 5760, laneOver(FLOOR)),
   enemy('omega_core_hauler', 'enemy_armored_bot', 5776, standingOn(FLOOR), [5740, 5812]),
   enemy('omega_core_drone', 'enemy_drone', 6050, 120),
   enemy('omega_core_tender', 'enemy_shock_hopper', 6180, standingOn(FLOOR)),

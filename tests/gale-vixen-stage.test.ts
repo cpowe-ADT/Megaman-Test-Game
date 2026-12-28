@@ -297,19 +297,17 @@ test('Weather District pickups sit on their anchors with the usual ids', () => {
   }
 })
 
-test('Weather District enemies: 18+ of the six brief families and the Gale twins in the wind, spawning 448px ahead, the locked room', () => {
+test('Weather District enemies: 18+ of the six brief families and the Gale twins in the wind, the locked room', () => {
   const stage = getCampaignStage(STAGE)
   const markers = stage.enemyMarkers
   const route = markers.filter((entry) => !GALE_VIXEN_MIDBOSS_MARKERS.includes(entry.id))
   assert.ok(route.length >= 18, `${route.length} placements`)
   assert.deepEqual([...new Set(route.map((entry) => entry.typeKey))].sort(), FAMILIES)
   for (const entry of markers) {
-    assert.ok((entry.spawnTriggerX ?? 0) <= entry.x - 448, `${entry.id} spawns a screen ahead`)
-    assert.ok((entry.retireTriggerX ?? 0) > entry.x, `${entry.id} retires behind`)
     assert.ok(stage.arena.checkpoints.every((checkpoint) => Math.abs(checkpoint.x - entry.x) > 48), `${entry.id} is not on a checkpoint`)
   }
   const mastEnemies = route.filter((entry) => entry.x > GALE_VIXEN_MAST.left && entry.x < GALE_VIXEN_MAST.right)
-  assert.ok(mastEnemies.length >= 3 && mastEnemies.every((entry) => (entry.retireTriggerX ?? 0) > GALE_VIXEN_MAST.right), 'the mast keeps its enemies until the hero is out of it')
+  assert.ok(mastEnemies.length >= 3, 'the mast has its own enemies')
   const lock = (stage.arena.roomLocks ?? []).find((entry) => isDefeatLock(entry))
   assert.ok(lock)
   assert.deepEqual(lock.defeatMarkers, GALE_VIXEN_MIDBOSS_MARKERS)
@@ -317,7 +315,7 @@ test('Weather District enemies: 18+ of the six brief families and the Gale twins
   for (const id of GALE_VIXEN_MIDBOSS_MARKERS) {
     const entry = markers.find((marker) => marker.id === id)
     assert.ok(entry && entry.typeKey === 'sentry_twin_gale', `${id} is the Gale skin`)
-    assert.ok(entry.x > lock.room.x && entry.x < lock.gateX && (entry.retireTriggerX ?? 0) > lock.gateX, `${id} fights inside the room`)
+    assert.ok(entry.x > lock.room.x && entry.x < lock.gateX, `${id} fights inside the room`)
     assert.ok((entry.patrolMinX ?? 0) > lock.room.x && (entry.patrolMaxX ?? Infinity) < lock.gateX, `${id} perches between the room's walls`)
     assert.ok(entry.y < FLOOR - SENTRY_TWINS_TUNING.floorClearance - SENTRY_TWINS_TUNING.perchClearance && entry.y > GAMEPLAY_ACTOR_CEILING, `${id} perches under the ceiling, over the dash line`)
   }

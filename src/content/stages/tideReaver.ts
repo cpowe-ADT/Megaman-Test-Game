@@ -84,11 +84,9 @@ function pool(gap: FloorGap): WaterLevelGateDefinition {
 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and turrets use their own y. */
 const standingOn = (top: number) => top - 51
-/** Brief and prompt 02: every placement spawns at least 448px before its x (camera-relative). */
-const SPAWN_AHEAD = 452
 
-function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, retireAfter = 200): EnemyLevelMarker {
-  return { id, typeKey, x, y, spawnTriggerX: x - SPAWN_AHEAD, retireTriggerX: x + retireAfter }
+function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -263,14 +261,14 @@ export const TIDE_REAVER_LOCATION_ANCHORS: LocationAnchors = {
 }
 
 /**
- * 19 placements: the brief's five families and the mini-boss. Each spawns 452px before its x (off
- * camera) and retires behind. The nest spawns while the hero is still in the escalate segment and
+ * 19 placements: the brief's five families and the mini-boss. The camera streams each in a
+ * screen ahead (`markerStreaming.ts`). The nest spawns while the hero is still in the escalate segment and
  * fights from the intake housing, inside the locked room.
  */
 export const TIDE_REAVER_ENEMIES: EnemyLevelMarker[] = [
-  enemy('tide_teach_gunner', 'enemy_gunner_bot', 940, standingOn(196)),
-  enemy('tide_lock_mine', 'enemy_mine_bot', 1216, standingOn(FLOOR)),
-  enemy('tide_lock_drone', 'enemy_drone', 1320, 124),
+  enemy('tide_teach_gunner', 'enemy_gunner_bot', 904, standingOn(196), [892, 916]),
+  enemy('tide_lock_mine', 'enemy_mine_bot', 1228, standingOn(FLOOR), [1216, 1240]),
+  enemy('tide_lock_drone', 'enemy_drone', 1152, 124, [1116, 1188]),
   enemy('tide_valve_gunner', 'enemy_gunner_bot', 1712, standingOn(196)),
   enemy('tide_escalate_drone', 'enemy_drone', 1880, 116),
   enemy('tide_grate_trap', 'enemy_fly_trap', 1968, 200),
@@ -278,7 +276,7 @@ export const TIDE_REAVER_ENEMIES: EnemyLevelMarker[] = [
   // 12c: "a rotating shield with one gap per beat" (the brief's mini-boss line) — the Tide skin's shield variant.
   { ...enemy('tide_mid_nest', 'relay_turret_nest', 2608, standingOn(196)), variant: 'tide_shield' },
   enemy('tide_shallows_mine', 'enemy_mine_bot', 2912, standingOn(FLOOR)),
-  enemy('tide_secret_drone', 'enemy_drone', 3080, 128),
+  enemy('tide_secret_drone', 'enemy_drone', 3056, 128),
   enemy('tide_shaft_trap', 'enemy_fly_trap', 3232, 8),
   enemy('tide_shaft_mine', 'enemy_mine_bot', 3448, standingOn(108)),
   enemy('tide_shaft_drone', 'enemy_drone', 3440, -48),
@@ -287,7 +285,7 @@ export const TIDE_REAVER_ENEMIES: EnemyLevelMarker[] = [
   enemy('tide_lower_trap', 'enemy_fly_trap', 4160, 200),
   enemy('tide_pre_gunner', 'enemy_gunner_bot', 4832, standingOn(FLOOR)),
   enemy('tide_pre_hopper', 'enemy_shock_hopper', 5040, standingOn(FLOOR)),
-  enemy('tide_pre_drone', 'enemy_drone', 5150, 120)
+  enemy('tide_pre_drone', 'enemy_drone', 5030, 120, [4990, 5070])
 ]
 
 /**

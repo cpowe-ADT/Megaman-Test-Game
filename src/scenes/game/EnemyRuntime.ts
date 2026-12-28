@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import { AUTOMATION } from '../../config/automation'
+import { getCampaignStage } from '../../content/campaign'
 import { ENEMY_GLOBAL_TUNING, EnemySpawner, resolveLevelEnemyMarkers, type resolveEnemyFeatureFlags } from '../../enemy'
 import type { PlayerDamageRequest, PlayerDamageResult } from '../../player/types'
 import type { ProjectileSystem } from '../../projectiles'
@@ -18,6 +19,7 @@ export interface EnemyRuntimeHost {
   bossBullets?: Phaser.Physics.Arcade.Group
   projectileSystem?: ProjectileSystem
   stagePlatforms?: Phaser.Physics.Arcade.StaticGroup
+  stageOneWayPlatforms?: Phaser.Physics.Arcade.StaticGroup
   enemySpawner?: EnemySpawner
   readonly enemyFeatureFlags: EnemyFeatureFlags
   requestPlayerDamage(request: PlayerDamageRequest): PlayerDamageResult
@@ -54,6 +56,8 @@ export class EnemyRuntime {
         projectileGroup: host.bossBullets,
         projectileSystem: host.projectileSystem as ProjectileSystem,
         worldPlatforms: host.stagePlatforms,
+        oneWayPlatforms: host.stageOneWayPlatforms,
+        belts: getCampaignStage(stageId).arena.conveyors,
         applyDamageToPlayer: (request) => host.requestPlayerDamage(request),
         onEnemyDefeated: (sprite: Phaser.Physics.Arcade.Sprite) => {
           if (host.enemyFeatureFlags.enableEnemyDrops) {

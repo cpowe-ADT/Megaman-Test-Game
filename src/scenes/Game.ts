@@ -885,6 +885,7 @@ export class Game extends Phaser.Scene {
     const pauseState = evaluatePauseState(this.paused, false)
     this.setPaused(pauseState.paused)
     const now = this.time.now
+    if (!this.isPlayInputActive()) this.enemySpawner?.hold(now)
 
     this.bossUiBinder?.update()
     this.devUx.updateOverlay()
@@ -910,7 +911,6 @@ export class Game extends Phaser.Scene {
 
     if (pauseState.skipUpdate) {
       this.bossBeats.update()
-      this.enemySpawner?.update(now, delta)
       this.devUpdate()
       return
     }

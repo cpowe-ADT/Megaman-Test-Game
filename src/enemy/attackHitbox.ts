@@ -26,7 +26,7 @@ export function resolveAttackPhase(
 }
 
 /**
- * The named hitbox a type's active phase hits with: `beam` (laser_eye's timed line, its own 48x6 box) for
+ * The named hitbox a type's active phase hits with: `beam` (laser_eye's timed line, its own box) for
  * a `beam` attack when the family defines one, `melee` for everything else (a charge's contact box, a
  * true melee swing, or a beam family with no dedicated box yet).
  */

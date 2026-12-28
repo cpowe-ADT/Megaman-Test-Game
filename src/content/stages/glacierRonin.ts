@@ -115,11 +115,11 @@ function shelves(id: string, left: number, count: number, width: number): Crumbl
 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and turrets use their own y. */
 const standingOn = (top: number) => top - 51
-/** Brief and prompt 02: every placement spawns at least 448px before its x (camera-relative). */
-const SPAWN_AHEAD = 452
+/** A laser eye's own y so its lane crosses a hero standing on `top`: a jump clears it, a dash ducks under. */
+const laneOver = (top: number) => top - 26
 
-function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number], retireAfter = 200): EnemyLevelMarker {
-  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1], spawnTriggerX: x - SPAWN_AHEAD, retireTriggerX: x + retireAfter }
+function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -258,21 +258,22 @@ export const GLACIER_RONIN_LOCATION_ANCHORS: LocationAnchors = {
 
 /**
  * 20 placements of the brief's seven types (armored bot 4, frost turret 4, drone 3, gunner 3, laser eye 2,
- * bouncer 2, mine bot 2) and the mini-boss; each spawns once the hero is 452px short of it (off camera)
- * and retires behind. The gallery's turrets sit on each bay's far stack, one lane each. The custodian stands
+ * bouncer 2, mine bot 2) and the mini-boss; the camera streams each in a screen
+ * ahead (`markerStreaming.ts`). The gallery's turrets sit on each bay's far stack, one lane each. The custodian stands
  * 368px into its room, so it wakes as the hero enters (its reach is 360px).
  */
 export const GLACIER_RONIN_ENEMIES: EnemyLevelMarker[] = [
   enemy('glacier_teach_scraper', 'enemy_armored_bot', 700, standingOn(FLOOR), [632, 768]),
   enemy('glacier_teach_drone', 'enemy_drone', 900, 140),
-  enemy('glacier_teach_eye', 'enemy_laser_eye', 1296, 206),
-  enemy('glacier_esc_scraper', 'enemy_armored_bot', 1560, standingOn(FLOOR), [1470, 1604]),
-  enemy('glacier_esc_mine', 'enemy_mine_bot', 1752, standingOn(196)),
-  enemy('glacier_store_drone', 'enemy_drone', 1880, 40, undefined, 300),
+  enemy('glacier_teach_eye', 'enemy_laser_eye', 1140, laneOver(FLOOR)),
+  enemy('glacier_esc_scraper', 'enemy_armored_bot', 1608, standingOn(FLOOR), [1588, 1622]),
+  enemy('glacier_esc_mine', 'enemy_mine_bot', 1752, standingOn(196), [1736, 1760]),
+  // Low under the ice ledge: at launch height its patrol crossed the dash jump from the ice ledge to the sub tank.
+  enemy('glacier_store_drone', 'enemy_drone', 1810, 180, [1790, 1830]),
   enemy('glacier_store_gunner', 'enemy_gunner_bot', 2150, standingOn(FLOOR), [2096, 2190]),
   enemy('glacier_store_turret', 'enemy_frost_turret', 2228, 180),
   enemy('glacier_secret_bouncer', 'enemy_bouncer', 2470, standingOn(168)),
-  enemy('glacier_secret_eye', 'enemy_laser_eye', 2580, 120),
+  enemy('glacier_secret_eye', 'enemy_laser_eye', 2580, laneOver(168)),
   // 12c: "it slides further than it means to" (the brief's mini-boss line) — the Glacier skin's ice-slide variant.
   { ...enemy('glacier_mid_custodian', 'custodian_walker_glacier', 3056, standingOn(FLOOR), [2768, 3104]), variant: 'glacier_slide' },
   enemy('glacier_gallery_mine', 'enemy_mine_bot', 3440, standingOn(FLOOR)),
@@ -284,7 +285,7 @@ export const GLACIER_RONIN_ENEMIES: EnemyLevelMarker[] = [
   enemy('glacier_pre_bouncer', 'enemy_bouncer', 4640, standingOn(FLOOR)),
   enemy('glacier_pre_drone', 'enemy_drone', 4900, 140),
   enemy('glacier_pre_gunner', 'enemy_gunner_bot', 5000, standingOn(FLOOR), [4960, 5030]),
-  enemy('glacier_pre_armored', 'enemy_armored_bot', 5220, standingOn(FLOOR), [5150, 5240])
+  enemy('glacier_pre_armored', 'enemy_armored_bot', 4816, standingOn(FLOOR), [4770, 4870])
 ]
 
 /**

@@ -40,10 +40,9 @@ function marker(
   x: number,
   y: number,
   patrolMinX?: number,
-  patrolMaxX?: number,
-  runtime?: Partial<Pick<EnemyLevelMarker, 'spawnTriggerX' | 'spawnLeadX' | 'retireTriggerX' | 'persistent'>>
+  patrolMaxX?: number
 ): EnemyLevelMarker {
-  return { id, typeKey, x, y, patrolMinX, patrolMaxX, ...runtime }
+  return { id, typeKey, x, y, patrolMinX, patrolMaxX }
 }
 
 /** One tutorial screen whose exit gate opens on `requiredInput`; the shaft passes a taller room. */
@@ -119,32 +118,15 @@ export const TUTORIAL_SENTINEL_PATCH: StageExtensionPatch = {
     { id: 'tutorial_check_spike_2', x: 2584, y: 230 }
   ],
   midPlatforms: TUTORIAL_MID_PLATFORMS,
-  // Brief roster (8 placements, 5 types) plus the charge target; spawn triggers keep one arrival at a time.
+  // The brief's roster (8 placements, 5 types; three stand in `campaign.ts`) plus the charge target. One arrival at a time (V11-06): walking right, each
+  // notices the hero at least 48px after the one before (`tests/enemy-placement.test.ts`).
   enemyMarkers: [
-    marker('tutorial_armored', 'enemy_armored_bot', 1600, 185, 1540, 1700, {
-      spawnTriggerX: 1400,
-      retireTriggerX: 1760
-    }),
-    marker('tutorial_drone_2', 'enemy_drone', 1740, 112, undefined, undefined, {
-      spawnTriggerX: 1640,
-      retireTriggerX: 1840
-    }),
-    marker('tutorial_gunner_2', 'enemy_gunner_bot', 2040, 185, 2010, 2080, {
-      spawnTriggerX: 1980,
-      retireTriggerX: 2150
-    }),
-    marker('tutorial_hopper_2', 'enemy_shock_hopper', 2150, 185, undefined, undefined, {
-      spawnTriggerX: 2080,
-      retireTriggerX: 2250
-    }),
-    marker('tutorial_shield', 'enemy_shield_drone', 2296, 128, undefined, undefined, {
-      spawnTriggerX: 2240,
-      retireTriggerX: 2420
-    }),
-    marker('tutorial_rocket', 'enemy_rocket_bot', 2368, 145, undefined, undefined, {
-      spawnTriggerX: 2260,
-      retireTriggerX: 2440
-    })
+    marker('tutorial_armored', 'enemy_armored_bot', 1662, 185, 1626, 1700),
+    marker('tutorial_drone_2', 'enemy_drone', 1750, 112),
+    marker('tutorial_gunner_2', 'enemy_gunner_bot', 2032, 185, 2016, 2048),
+    marker('tutorial_hopper_2', 'enemy_shock_hopper', 2150, 185),
+    marker('tutorial_shield', 'enemy_shield_drone', 2296, 128),
+    marker('tutorial_rocket', 'enemy_rocket_bot', 2368, 145, 2352, 2384)
   ],
   roomLocks: [
     teachRoom(0, 'jump'),

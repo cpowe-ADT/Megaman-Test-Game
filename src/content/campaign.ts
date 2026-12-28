@@ -158,12 +158,9 @@ function marker(
   x: number,
   y: number,
   patrolMinX?: number,
-  patrolMaxX?: number,
-  runtime?: Partial<
-    Pick<EnemyLevelMarker, 'spawnTriggerX' | 'spawnLeadX' | 'retireTriggerX' | 'persistent'>
-  >
+  patrolMaxX?: number
 ): EnemyLevelMarker {
-  return { id, typeKey, x, y, patrolMinX, patrolMaxX, ...runtime }
+  return { id, typeKey, x, y, patrolMinX, patrolMaxX }
 }
 
 const EMPTY_BACKGROUND: StageBackgroundDefinition = {
@@ -211,19 +208,10 @@ export const CAMPAIGN_STAGES: Record<CampaignStageId, CampaignStageDefinition> =
     arenaLabel: 'Drill Hangar',
     rewardEnabled: false,
     enemyMarkers: [
-      marker('tutorial_gunner', 'enemy_gunner_bot', 136, 185, 110, 176, {
-        spawnTriggerX: 52,
-        retireTriggerX: 204
-      }),
+      marker('tutorial_gunner', 'enemy_gunner_bot', 312, 185, 294, 330),
       // 06.P: the hopper moved from the jump screen to the saber room (one threat at a time on screen one).
-      marker('tutorial_hopper', 'enemy_shock_hopper', 1860, 185, undefined, undefined, {
-        spawnTriggerX: 1800,
-        retireTriggerX: 1980
-      }),
-      marker('tutorial_drone', 'enemy_drone', 1480, 126, undefined, undefined, {
-        spawnTriggerX: 1360,
-        retireTriggerX: 1560
-      })
+      marker('tutorial_hopper', 'enemy_shock_hopper', 1860, 185),
+      marker('tutorial_drone', 'enemy_drone', 1611, 126, 1596, 1626)
     ],
     arena: {
       allowFallOff: false,

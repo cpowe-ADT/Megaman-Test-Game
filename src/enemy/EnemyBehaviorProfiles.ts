@@ -77,28 +77,35 @@ const DEFAULT_PROFILE_BY_MOVEMENT: Record<
   }
 }
 
+/**
+ * Heights (V11-05): a standing hero is noticed from where each family is normally placed. Ground shooters
+ * see and aim down from a crate or deck (tops 40 to 56px over the floor), hovering drones see the floor from
+ * under the HUD band and then come down to fire, a shield drone sees a little less far down than a plain one,
+ * a wall nozzle aims within 56px, and a laser eye watches the hero but fires only along its own level lane.
+ * Bruisers and ambushers keep short limits: height is how a player slips past them.
+ */
 const PROFILE_OVERRIDES: Record<string, EnemyBehaviorProfileOverride> = {
   enemy_gunner_bot: {
     role: 'suppressor',
     preferredMinRange: 74,
     preferredMaxRange: 148,
-    verticalAggroTolerance: 40,
-    verticalAttackTolerance: 22,
+    verticalAggroTolerance: 56,
+    verticalAttackTolerance: 44,
     backoffSpeedScale: 0.65
   },
   enemy_rocket_bot: {
     role: 'artillery',
     preferredMinRange: 96,
     preferredMaxRange: 178,
-    verticalAggroTolerance: 52,
-    verticalAttackTolerance: 34,
+    verticalAggroTolerance: 64,
+    verticalAttackTolerance: 60,
     backoffSpeedScale: 0.5
   },
   enemy_slicer_bot: {
     role: 'ambusher',
     preferredMinRange: 0,
     preferredMaxRange: 42,
-    verticalAggroTolerance: 34,
+    verticalAggroTolerance: 48,
     verticalAttackTolerance: 26,
     backoffSpeedScale: 0.12
   },
@@ -106,8 +113,8 @@ const PROFILE_OVERRIDES: Record<string, EnemyBehaviorProfileOverride> = {
     role: 'bruiser',
     preferredMinRange: 48,
     preferredMaxRange: 112,
-    verticalAggroTolerance: 30,
-    verticalAttackTolerance: 24,
+    verticalAggroTolerance: 44,
+    verticalAttackTolerance: 28,
     backoffSpeedScale: 0.28
   },
   enemy_shock_hopper: {
@@ -130,29 +137,29 @@ const PROFILE_OVERRIDES: Record<string, EnemyBehaviorProfileOverride> = {
     role: 'hazard',
     preferredMinRange: 54,
     preferredMaxRange: 98,
-    verticalAggroTolerance: 26,
-    verticalAttackTolerance: 20,
+    verticalAggroTolerance: 56,
+    verticalAttackTolerance: 44,
     backoffSpeedScale: 0.22
   },
   enemy_frost_turret: {
     role: 'suppressor',
     preferredMinRange: 122,
     preferredMaxRange: 210,
-    verticalAggroTolerance: 48,
-    verticalAttackTolerance: 30
+    verticalAggroTolerance: 72,
+    verticalAttackTolerance: 56
   },
   enemy_laser_eye: {
     role: 'sentinel',
     preferredMinRange: 138,
     preferredMaxRange: 236,
-    verticalAggroTolerance: 26,
+    verticalAggroTolerance: 72,
     verticalAttackTolerance: 16
   },
   enemy_drone: {
     role: 'harrier',
     preferredMinRange: 82,
     preferredMaxRange: 148,
-    verticalAggroTolerance: 88,
+    verticalAggroTolerance: 112,
     verticalAttackTolerance: 50,
     hoverAnchorOffsetY: -18,
     backoffSpeedScale: 0.46
@@ -161,7 +168,7 @@ const PROFILE_OVERRIDES: Record<string, EnemyBehaviorProfileOverride> = {
     role: 'harrier',
     preferredMinRange: 90,
     preferredMaxRange: 162,
-    verticalAggroTolerance: 72,
+    verticalAggroTolerance: 100,
     verticalAttackTolerance: 44,
     hoverAnchorOffsetY: -14,
     backoffSpeedScale: 0.42

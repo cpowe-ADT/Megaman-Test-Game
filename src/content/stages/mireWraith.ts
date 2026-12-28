@@ -81,16 +81,8 @@ function walkway(id: string, left: number, count: number, width: number) {
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and the fly traps use their own y. */
 const standingOn = (top: number) => top - 51
 
-function enemy(
-  id: string,
-  typeKey: EnemyLevelMarker['typeKey'],
-  x: number,
-  y: number,
-  spawnTriggerX: number,
-  retireTriggerX: number,
-  patrol?: [number, number]
-): EnemyLevelMarker {
-  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1], spawnTriggerX, retireTriggerX }
+function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -224,30 +216,30 @@ export const MIRE_WRAITH_LOCATION_ANCHORS: LocationAnchors = {
 
 /**
  * 18 placements of the brief's five types (mine bot 5, drone 4, fly trap 3, shield drone 3, bouncer 3)
- * and the mini-boss; each spawns once the hero is 448px short of it (off camera) and retires behind. The
+ * and the mini-boss; the camera streams each in a screen ahead (`markerStreaming.ts`). The
  * serpent spawns while the hero is still on the escalate floor, wakes as the hero enters (its reach is
  * 360px), and tunnels and lunges between the room's walls.
  */
 export const MIRE_WRAITH_ENEMIES: EnemyLevelMarker[] = [
-  enemy('mire_teach_mine', 'enemy_mine_bot', 688, standingOn(196), 240, 880),
-  enemy('mire_teach_fly', 'enemy_fly_trap', 1160, 194, 712, 1330),
-  enemy('mire_teach_drone', 'enemy_drone', 1300, 150, 852, 1480),
-  enemy('mire_esc_shield', 'enemy_shield_drone', 1650, 130, 1200, 1820),
-  enemy('mire_esc_mine', 'enemy_mine_bot', 1690, standingOn(FLOOR), 1240, 1830),
-  enemy('mire_esc_bouncer', 'enemy_bouncer', 1750, standingOn(FLOOR), 1300, 1880),
-  enemy('mire_esc_fly', 'enemy_fly_trap', 1840, 186, 1392, 1990),
-  enemy('mire_esc_drone', 'enemy_drone', 2040, 140, 1590, 2200),
-  enemy('mire_mid_serpent', 'drill_serpent', 2600, standingOn(FLOOR), 2150, 2800, [2280, 2648]),
-  enemy('mire_secret_mine', 'enemy_mine_bot', 2960, standingOn(168), 2510, 3100),
-  enemy('mire_secret_shield', 'enemy_shield_drone', 3080, 120, 2630, 3180),
-  enemy('mire_tower_fly', 'enemy_fly_trap', 3310, 225, 2860, 3480),
-  enemy('mire_tower_drone', 'enemy_drone', 3720, -40, 3270, 3980),
-  enemy('mire_tower_mine', 'enemy_mine_bot', 3824, standingOn(-68), 3370, 3980),
-  enemy('mire_works_bouncer', 'enemy_bouncer', 4280, standingOn(FLOOR), 3830, 4420),
-  enemy('mire_works_shield', 'enemy_shield_drone', 4400, 130, 3950, 4560),
-  enemy('mire_pre_mine', 'enemy_mine_bot', 4700, standingOn(FLOOR), 4250, 4840),
-  enemy('mire_pre_drone', 'enemy_drone', 4960, 140, 4510, 5100),
-  enemy('mire_pre_bouncer', 'enemy_bouncer', 5080, standingOn(FLOOR), 4630, 5160)
+  enemy('mire_teach_mine', 'enemy_mine_bot', 688, standingOn(196)),
+  enemy('mire_teach_fly', 'enemy_fly_trap', 1160, 194),
+  enemy('mire_teach_drone', 'enemy_drone', 1140, 150, [1100, 1176]),
+  enemy('mire_esc_shield', 'enemy_shield_drone', 1650, 130),
+  enemy('mire_esc_mine', 'enemy_mine_bot', 1660, standingOn(FLOOR), [1640, 1670]),
+  enemy('mire_esc_fly', 'enemy_fly_trap', 1840, 186),
+  enemy('mire_esc_drone', 'enemy_drone', 2040, 140, [2010, 2084]),
+  enemy('mire_esc_bouncer', 'enemy_bouncer', 2050, standingOn(FLOOR), [2010, 2090]),
+  enemy('mire_mid_serpent', 'drill_serpent', 2600, standingOn(FLOOR), [2280, 2648]),
+  enemy('mire_secret_mine', 'enemy_mine_bot', 2960, standingOn(168)),
+  enemy('mire_secret_shield', 'enemy_shield_drone', 3080, 120),
+  enemy('mire_tower_fly', 'enemy_fly_trap', 3310, 225),
+  enemy('mire_tower_drone', 'enemy_drone', 3720, -40),
+  enemy('mire_tower_mine', 'enemy_mine_bot', 3824, standingOn(-68)),
+  enemy('mire_works_bouncer', 'enemy_bouncer', 4280, standingOn(FLOOR)),
+  enemy('mire_works_shield', 'enemy_shield_drone', 4400, 130),
+  enemy('mire_pre_mine', 'enemy_mine_bot', 4700, standingOn(FLOOR)),
+  enemy('mire_pre_drone', 'enemy_drone', 4960, 140),
+  enemy('mire_pre_bouncer', 'enemy_bouncer', 5080, standingOn(FLOOR))
 ]
 
 /**

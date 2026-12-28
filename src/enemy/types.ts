@@ -1,4 +1,5 @@
 /** Enemy types: the config shapes for movement, stats, AI, attacks and death that enemy definitions and the runtime share. */
+import type { ConveyorDefinition } from '../mechanics/conveyor'
 import Phaser from 'phaser'
 import type { ProjectileSystem } from '../projectiles'
 import type { PlayerDamageRequest, PlayerDamageResult } from '../player/types'
@@ -146,12 +147,18 @@ export interface DamageEvent {
 
 export interface EnemyRuntimeContext {
   scene: Phaser.Scene
+  /** Enemy time (`enemyClock.ts`): scene time that stands still while the game is paused or in dialogue. */
+  now: () => number
   player: Phaser.Physics.Arcade.Sprite
   stageId: string
   enemyGroup: Phaser.Physics.Arcade.Group
   projectileGroup: Phaser.Physics.Arcade.Group
   projectileSystem: ProjectileSystem
   worldPlatforms?: Phaser.Physics.Arcade.StaticGroup
+  /** One-way ledges: floor for whoever stands on one, never a wall. */
+  oneWayPlatforms?: Phaser.Physics.Arcade.StaticGroup
+  /** The stage's conveyors: a walker keeps off one it could not walk back over. */
+  belts?: readonly ConveyorDefinition[]
   applyDamageToPlayer: (request: PlayerDamageRequest) => PlayerDamageResult
   onEnemyDefeated: (sprite: Phaser.Physics.Arcade.Sprite) => void
   playAnimationSafe: (
@@ -168,12 +175,6 @@ export interface EnemyLevelMarker {
   y: number
   patrolMinX?: number
   patrolMaxX?: number
-  /** Unread since 13h.3a (`EVAL-P6-006`): `EnemySpawner` now spawns camera-relatively (`markerStreaming.ts`),
-   * one screen ahead of the camera's edge, regardless of these three. Kept on the type for stage data that
-   * still sets them; a later lane can drop them stage file by stage file. */
-  spawnTriggerX?: number
-  spawnLeadX?: number
-  retireTriggerX?: number
   /** `false` opts this marker out of the camera-relative respawn (13h.3a): once retired it stays gone, the
    * way a mini-boss or `room_lock` wave marker always does. Unset (the default) respawns. */
   persistent?: boolean

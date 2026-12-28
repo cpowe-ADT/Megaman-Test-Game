@@ -54,7 +54,7 @@ let smokeFromMatched = smokeFromScenario == null
 const smokeFailFast = String(process.env.SMOKE_FAIL_FAST ?? '') === '1'
 const smokeScenarioTimeoutMs = Number(process.env.SMOKE_SCENARIO_TIMEOUT_MS ?? 120000) || 120000
 // Route walks that cross a whole stage get more room (50-pyro-route: six steps, about 100s on a quiet machine).
-const SMOKE_LONG_SCENARIO_TIMEOUT_MS = { '50-pyro-route': 300000, '54-mire-route': 300000, '55-tide-route': 480000, '56-volt-route': 480000, '57-basalt-route': 480000, '58-glacier-route': 300000, '59-ferro-route': 480000, '60-gale-route': 480000, '61-omega-three-acts': 600000, '47-full-campaign': 2400000 }
+const SMOKE_LONG_SCENARIO_TIMEOUT_MS = { '50-pyro-route': 300000, '54-mire-route': 300000, '55-tide-route': 480000, '56-volt-route': 480000, '57-basalt-route': 480000, '58-glacier-route': 300000, '59-ferro-route': 480000, '60-gale-route': 480000, '61-omega-three-acts': 600000, '64-enemy-behavior-lab': 240000, '47-full-campaign': 2400000 }
 const smokeForceFailScenario = String(process.env.SMOKE_FORCE_FAIL ?? '').trim() || null
 // 13h.2 (EVAL-P8-008): SMOKE_LONG=1 opts in to scenarios that play the whole campaign end to end (twice, for
 // 47-full-campaign). These stay out of an ordinary SMOKE_TIER=full run (npm run verify, nightly CI) even though
@@ -1436,14 +1436,21 @@ async function runEnemyStreamingScenario(name) {
 
     // 13h.3a (EVAL-P6-006): markers now stream camera-relatively (one screen, 448px), a wider window than
     // the old per-marker retire triggers, so the camera needs to clear the intro marker by a full screen
-    // before it retires; 700 no longer does that.
+    // before it retires; 700 no longer does that. A marker the camera merely leaves goes back to pending and
+    // is not counted in `retiredMarkers` (only a defeat or a fall out of the stage is), so the proof is the
+    // enemies themselves: the intro mine (x 440) and the teach slicer (x 620) are gone, later ones are live.
+    const streamedIn = (state, limitX) => (state.enemies ?? []).filter((enemy) => Number(enemy.x) < limitX).length
+    if (streamedIn(midState, 700) < 2) {
+      throw new Error('Expected the intro mine and the teach slicer to be live near the stage start.')
+    }
     await page.evaluate(() => window.stageDebug?.setPlayerX?.(1300))
 
     const finalState = await waitForState(
       page,
       (state) =>
         state.scene === 'Game' &&
-        Number(state.enemySpawner?.retiredMarkers ?? 0) >= 1 &&
+        streamedIn(state, 700) === 0 &&
+        (state.enemies ?? []).some((enemy) => Number(enemy.x) > 1000) &&
         Number(state.enemySpawner?.activeMarkers ?? 0) >= 1,
       6000
     )

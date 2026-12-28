@@ -162,15 +162,13 @@ test('Medicine District pickups sit on their anchors with the usual ids', () => 
   }
 })
 
-test('Medicine District enemies: 18+ of the five brief families and the drill serpent, spawning 448px ahead, the locked room', () => {
+test('Medicine District enemies: 18+ of the five brief families and the drill serpent, the locked room', () => {
   const stage = getCampaignStage(STAGE)
   const markers = stage.enemyMarkers
   const route = markers.filter((entry) => entry.typeKey !== 'drill_serpent')
   assert.ok(route.length >= 18, `${route.length} placements`)
   assert.deepEqual([...new Set(route.map((entry) => entry.typeKey))].sort(), FAMILIES)
   for (const entry of markers) {
-    assert.ok((entry.spawnTriggerX ?? 0) <= entry.x - 448, `${entry.id} spawns a screen ahead`)
-    assert.ok((entry.retireTriggerX ?? 0) > entry.x, `${entry.id} retires behind`)
     assert.ok(stage.arena.checkpoints.every((checkpoint) => Math.abs(checkpoint.x - entry.x) > 48), `${entry.id} is not on a checkpoint`)
   }
   const lock = (stage.arena.roomLocks ?? []).find((entry) => isDefeatLock(entry))
@@ -179,7 +177,7 @@ test('Medicine District enemies: 18+ of the five brief families and the drill se
   for (const id of MIRE_WRAITH_MIDBOSS_MARKERS) {
     const entry = markers.find((marker) => marker.id === id)
     assert.ok(entry && entry.typeKey === 'drill_serpent')
-    assert.ok(entry.x > lock.room.x && entry.x < lock.gateX && (entry.retireTriggerX ?? 0) > lock.gateX, `${id} fights inside the room`)
+    assert.ok(entry.x > lock.room.x && entry.x < lock.gateX, `${id} fights inside the room`)
     assert.ok((entry.patrolMinX ?? 0) > lock.room.x && (entry.patrolMaxX ?? Infinity) < lock.gateX, `${id} tunnels between the room's walls`)
     assert.ok(entry.x - lock.room.x >= DRILL_SERPENT_TUNING.aggroRangeX, `${id} wakes as the hero enters, not before`)
   }
