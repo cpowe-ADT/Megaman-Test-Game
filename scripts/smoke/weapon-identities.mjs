@@ -198,15 +198,27 @@ export async function runWeaponIdentityMatrix(page, scenarioDir, { advanceFrames
     await advanceFrames(page, 20)
   }
 
+  // The stream counts game time, so a hold is measured in it too: 70 slow frames can be two seconds and run the weapon dry.
+  const holdShoot = async (frames) => {
+    await page.evaluate(() => {
+      const scene = window.__w12.scene()
+      window.__w12.heldMs = 0
+      window.__w12.onHeld = (_time, delta) => { window.__w12.heldMs += delta }
+      scene.events.on('update', window.__w12.onHeld)
+    })
+    await page.keyboard.down('x')
+    await page.waitForFunction((ms) => window.__w12.heldMs >= ms, (frames * 1000) / 60, { polling: 'raf', timeout: 30000 })
+    await page.keyboard.up('x')
+    return page.evaluate(() => { window.__w12.scene().events.off('update', window.__w12.onHeld); return Math.round(window.__w12.heldMs) })
+  }
+
   // FlameSerpent held: the first flame at the authored (13d) cost of 2, then a sustain-cost flame per interval.
   await page.evaluate(() => window.__w12.equip('FlameSerpent'))
   const before = await page.evaluate(() => window.__w12.scene().weaponEnergyById.FlameSerpent)
-  await page.keyboard.down('x')
-  await advanceFrames(page, 40)
-  await page.keyboard.up('x')
+  const heldMs = await holdShoot(40)
   const after = await page.evaluate(() => window.__w12.scene().weaponEnergyById.FlameSerpent)
   const spent = before - after
-  evidence.flameStream = { before, after, spent, flames: spent > 0 ? spent - 2 : 0 }
+  evidence.flameStream = { heldMs, before, after, spent, flames: spent > 0 ? spent - 2 : 0 }
   assert.ok(spent >= 2 + 2 && spent < 15, `a held FlameSerpent streams at the sustain cost (${JSON.stringify(evidence.flameStream)})`)
   await advanceFrames(page, 20)
 
@@ -216,9 +228,7 @@ export async function runWeaponIdentityMatrix(page, scenarioDir, { advanceFrames
   // WeaponRuntime directly (not through NewPlayerRuntime's spawnProjectile hook, the way a keyboard pellet
   // does), so `combatDebug.player.lastProjectile` never sees it -- read the live bullet instead.
   const beforeCharged = await page.evaluate(() => window.__w12.scene().weaponEnergyById.FlameSerpent)
-  await page.keyboard.down('x')
-  await advanceFrames(page, 70)
-  await page.keyboard.up('x')
+  const chargedHeldMs = await holdShoot(70)
   await advanceFrames(page, 2)
   const chargedShot = await page.evaluate(() => {
     const shot = window.__w12.latest('player_weapon_FlameSerpent_charged')
@@ -226,8 +236,8 @@ export async function runWeaponIdentityMatrix(page, scenarioDir, { advanceFrames
     return { weaponId: shot.data.get('weaponId'), chargeLevel: shot.data.get('chargeLevel'), onHitTag: shot.data.get('onHitTag'), textureKey: shot.texture?.key, frame: shot.frame?.name }
   })
   const afterCharged = await page.evaluate(() => window.__w12.scene().weaponEnergyById.FlameSerpent)
-  evidence.flameChargedRelease = { ...chargedShot, spent: beforeCharged - afterCharged }
-  assert.equal(chargedShot?.weaponId, 'FlameSerpent', 'Inferno Coil keeps the FlameSerpent identity')
+  evidence.flameChargedRelease = { ...chargedShot, heldMs: chargedHeldMs, before: beforeCharged, spent: beforeCharged - afterCharged }
+  assert.equal(chargedShot?.weaponId, 'FlameSerpent', `Inferno Coil keeps the FlameSerpent identity (${JSON.stringify(evidence.flameChargedRelease)})`)
   assert.equal(chargedShot?.textureKey, 'atlas_weapons_charged_v1', 'Inferno Coil draws weapons_charged_v1')
   assert.ok(String(chargedShot?.frame ?? '').startsWith('weapons_charged_v1/flame_serpent_charged/'), `Inferno Coil frame ${chargedShot?.frame}`)
   await page.screenshot({ path: path.join(scenarioDir, 'weapon-charged-FlameSerpent.png') })
