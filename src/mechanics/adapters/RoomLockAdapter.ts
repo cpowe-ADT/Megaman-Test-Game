@@ -24,7 +24,7 @@ import {
   type RoomRect,
   type VerticalSegmentDefinition
 } from '../roomLock'
-import { GAMEPLAY_VIEWPORT_TOP } from '../../config/gameplayLayout'
+import { HUD_LABELS_BOTTOM } from '../../config/gameplayLayout'
 import { MAIN_GROUND_HEIGHT } from '../../stage/stageGeometry'
 import type { EnemyLevelMarker } from '../../enemy/types'
 import {
@@ -214,7 +214,7 @@ export class RoomLockAdapter {
         signWidth: sign.panel.width,
         signHeight: SIGN_HEIGHT,
         view: { x: view.x, y: view.y, width: view.width, height: view.height },
-        hudBandPx: GAMEPLAY_VIEWPORT_TOP
+        hudBandPx: HUD_LABELS_BOTTOM
       })
       sign.container.setPosition(position.x, position.y)
     })

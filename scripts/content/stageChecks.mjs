@@ -7,6 +7,7 @@
 // call `runAllChecks` and `summarizeStage`.
 import {
   backdropCoverageTop,
+  backdropHorizonY,
   backdropLayerSpans,
   mainGroundPlatforms,
   stageVerticalTop
@@ -16,7 +17,6 @@ import fs from 'node:fs'
 import { auditPickupPlacements } from '../../src/content/pickupPlacementRule.ts'
 import { PICKUPS_ATLAS, PICKUP_ART_GROUPS } from '../../src/ui/pickups/pickupArt.ts'
 import { GAME_HEIGHT, GAME_WIDTH } from '../../src/config/renderPolicy.ts'
-import { GAMEPLAY_VIEWPORT_TOP } from '../../src/config/gameplayLayout.ts'
 
 // Measured on the real build and repeated verbatim in every rebuilt stage file's header comment
 // (heatWorks.ts, basaltTitan.ts, omegaFortress.ts, glacierRonin.ts, mireWraith.ts, ferroBlade.ts,
@@ -202,8 +202,8 @@ export function checkHazardsOnSolid(stageId, arena, routeWidth) {
   return { ok: offenders.length === 0, offenders }
 }
 
-/** The backdrop covers every vertical segment: `backdropLayerSpans` (reused from `StageBackdrop`'s own
- *  render call, not reimplemented) must reach the stage's highest point for every parallax layer. */
+/** The backdrop covers every vertical segment: the farthest layer, the one with the opaque sky, must reach the
+ *  stage's highest point (`backdropLayerSpans`, reused from `StageBackdrop`'s own render call, not reimplemented). */
 export function checkBackdropCoversVertical(arena) {
   const top = stageVerticalTop(arena, GAME_HEIGHT)
   if (top >= 0) return { ok: true, offenders: [] }
@@ -211,8 +211,9 @@ export function checkBackdropCoversVertical(arena) {
   if (layers.length === 0) {
     return { ok: false, offenders: [{ reason: 'no background layers for a stage with a vertical segment or room lock' }] }
   }
+  const horizonY = backdropHorizonY(layers)
   const offenders = layers
-    .filter((layer) => backdropCoverageTop(backdropLayerSpans(layer.y, top, GAME_HEIGHT, GAMEPLAY_VIEWPORT_TOP)) > top)
+    .filter((layer) => layer.y === horizonY && backdropCoverageTop(backdropLayerSpans(layer.y, top, GAME_HEIGHT, horizonY)) > top)
     .map((layer) => ({ key: layer.key, reason: 'layer spans stop short of the stage top' }))
   return { ok: offenders.length === 0, offenders }
 }

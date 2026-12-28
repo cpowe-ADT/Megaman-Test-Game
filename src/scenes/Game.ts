@@ -64,7 +64,8 @@ import { SwordHitRouter } from '../combat/SwordHitRouter'
 import type { PlayerDamageRequest, PlayerDamageResult } from '../player/types'
 import { ActiveRunSaveData, Save } from '../systems/Save'
 import { queueStageAssets, resolveGameStageAndBoss } from './game/stageBackgroundLoading'
-import { HUD, formatDistrictLabel } from '../ui/HUD'
+import { HUD } from '../ui/HUD'
+import { HudStatusLabel } from '../ui/HudStatusLabel'
 import { StageClearCards } from '../ui/StageClearCards'
 import { DialogueOverlayController } from '../ui/DialogueOverlayController'
 import { applyExtraLifePickup } from '../ui/pickups/extraLife'
@@ -150,7 +151,7 @@ export class Game extends Phaser.Scene {
   private bossController?: BossController
   private bossLabel!: Phaser.GameObjects.Text
   private weaponLabel!: Phaser.GameObjects.Text
-  private phaseLabel!: Phaser.GameObjects.Text
+  private phaseLabel!: HudStatusLabel
   // ======================= [BOSS-HITBOX-BEGIN]
   private bossBody?: Phaser.Physics.Arcade.Sprite
   private bossArt?: Phaser.GameObjects.Sprite
@@ -642,20 +643,7 @@ export class Game extends Phaser.Scene {
     this.weaponLabel = makeOverlayLabel(10, 18, '')
     this.weaponLabel.setVisible(false)
 
-    this.phaseLabel = this.add
-      .text(width / 2, 8, 'PHASE --', {
-        fontFamily: 'OmegaPixel, monospace',
-        fontSize: '8px',
-        color: '#d4e7ff',
-        align: 'center'
-      })
-      .setScrollFactor(0)
-      .setOrigin(0.5, 0)
-      .setDepth(1000)
-    // 66px inside the 68px centre panel; OmegaPixel spaces its own glyphs, so 'MAGMA GEYSER' (62px) and 'WEAKNESS HIT' fit.
-    this.phaseLabel.setFixedSize(66, 24)
-    this.phaseLabel.setShadow(0, 1, '#041224', 0, false, true)
-    this.phaseLabel.setStroke('#0a2137', 2)
+    this.phaseLabel = new HudStatusLabel(this)
 
     this.events.on('player.hitstop', this.onHitstop)
     this.events.on('camera.shake', this.onCameraShake)
@@ -841,7 +829,7 @@ export class Game extends Phaser.Scene {
     this.flushPendingProgressionItems()
     if (!activeRun) this.autosaveActiveRun()
     this.currentPhaseName = this.bossController.currentPhase.name.toUpperCase()
-    this.phaseLabel.setText(formatDistrictLabel(getCampaignStage(this.activeStageId).district))
+    this.phaseLabel.announceDistrict(getCampaignStage(this.activeStageId).district)
     this.bossSceneEvents?.destroy()
     this.bossSceneEvents = new BossSceneEventBindings({
       events: this.events,

@@ -13,6 +13,7 @@ import type { CampaignSessionStatistics } from '../../progression/statistics'
 import type { ProjectileSystem } from '../../projectiles'
 import { Save } from '../../systems/Save'
 import type { HUD } from '../../ui/HUD'
+import type { HudStatusLabel } from '../../ui/HudStatusLabel'
 import { StageClearCards } from '../../ui/StageClearCards'
 import { clearRewardItemId, computeStageResults } from '../../ui/beats/stageResults'
 import { buildWeaponGetView, isSpecialWeaponId, type WeaponGetView } from '../../ui/beats/weaponGet'
@@ -24,8 +25,8 @@ import type { CameraDirector } from './CameraDirector'
 import { omegaActsOf } from './OmegaActs'
 import { currentStoryPolicy, pendingMilestoneId, type StoryDirector } from './StoryDirector'
 
-/** Icicles hang from this far below the camera's top: under the HUD panels, not over them. */
-const HAZARD_CEILING_BELOW_VIEW_TOP = 66
+/** Icicles hang from this far below the camera's top: near the frame's edge, clear of the boss's name. */
+const HAZARD_CEILING_BELOW_VIEW_TOP = 24
 
 /** The Game scene state the boss beats read and write (the scene itself supplies add, tweens, time and the rest). */
 export interface BossBeatsState {
@@ -45,7 +46,7 @@ export interface BossBeatsState {
   bossName?: string
   stageId?: string
   currentPhaseName: string
-  phaseLabel?: Phaser.GameObjects.Text
+  phaseLabel?: Pick<HudStatusLabel, 'setText'>
   hud?: Pick<HUD, 'setBossBarVisible' | 'updateBossHp' | 'setBossBarFill'>
   activeBossRoom?: { x: number; width: number }
   hitstopRemainingFrames: number

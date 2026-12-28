@@ -56,48 +56,67 @@ export function stageVerticalTop(
   return Math.min(0, ...segmentTops, ...lockTops)
 }
 
+/** A piece of a parallax layer: world y, height and texture offset; `storey` 0 is the first screen, 1 and up repeat it above. */
+export type BackdropSpan = { y: number; height: number; tileY: number; storey: number }
+
 /**
- * The world-y spans a parallax layer tiles across (`StageBackdrop`, EVAL-P13-003): the first-screen
- * copy from the layer's authored y down to the floor, plus, in a room taller than one screen, an
- * upward copy that joins it with no gap below the gameplay viewport top. The first screen's look stays
- * exactly as authored (that strip sits under the HUD there); a tall room repeats it going up.
+ * The world-y spans a parallax layer tiles across (`StageBackdrop`, EVAL-P13-003): the first-screen copy
+ * from the layer's authored y down to the floor and, in a room taller than one screen, a copy per storey
+ * above it. A storey is the whole picture, `horizonY` (the farthest layer's top) down to the floor, so
+ * the layers keep their places against each other all the way up.
  */
-export function backdropLayerSpans(
-  layerY: number,
-  top: number,
-  height: number,
-  gameplayViewportTop: number
-): Array<{ y: number; height: number; tileY: number }> {
-  const spans = [{ y: layerY, height: Math.max(16, height - layerY), tileY: 0 }]
-  if (top < 0) {
-    spans.push({ y: top, height: Math.min(layerY, gameplayViewportTop) - top, tileY: top - layerY })
+export function backdropLayerSpans(layerY: number, top: number, height: number, horizonY: number): BackdropSpan[] {
+  const spans: BackdropSpan[] = [{ y: layerY, height: Math.max(16, height - layerY), tileY: 0, storey: 0 }]
+  const period = height - horizonY
+  for (let storey = 1; period > 0 && height - storey * period > top; storey += 1) {
+    const artTop = layerY - storey * period
+    const y = Math.max(top, artTop)
+    const bottom = height - storey * period
+    if (bottom > y) spans.push({ y, height: bottom - y, tileY: y - artTop, storey })
   }
   return spans
+}
+
+/** The farthest layer's top: the skyline's picture starts here and flat sky fills the rows above it. */
+export function backdropHorizonY(layers: readonly { y: number }[]): number {
+  return layers.length > 0 ? Math.min(...layers.map((layer) => layer.y)) : 0
+}
+
+/** Camera climb, game px, over which the storeys above fade in. */
+export const STOREY_FADE_IN_PX = 48
+
+/**
+ * Alpha of the storeys above the first screen. At rest they are off: the rows over the skyline are open
+ * sky, not the feet of the next copy. They fade in as a tall room's camera climbs, so a climb never runs
+ * into a blank band ("graphics disappear at the top of the stage", 13b.2).
+ */
+export function upperStoreyAlpha(scrollY: number): number {
+  return Math.min(1, Math.max(0, -scrollY / STOREY_FADE_IN_PX))
+}
+
+const SKY_BAND_PX = 12
+/** The top of the frame is this much darker than the sky at the skyline, which also seats the HUD. */
+const SKY_TOP_SHADE = 0.35
+
+/** Flat steps of sky from the frame's top (darkest) down to the skyline, where the last step is the art's own sky colour. */
+export function skyBands(horizonY: number, skyColor: number): Array<{ y: number; height: number; color: number }> {
+  const count = Math.ceil(Math.max(0, horizonY) / SKY_BAND_PX)
+  return Array.from({ length: count }, (_, index) => ({
+    y: index * SKY_BAND_PX,
+    height: Math.min(SKY_BAND_PX, horizonY - index * SKY_BAND_PX),
+    color: blendOpaqueColor(skyColor, 0x000000, SKY_TOP_SHADE * (1 - (index + 1) / count))
+  }))
+}
+
+/** A texture colour as the renderer shows it under a multiply tint. */
+export function tintColor(color: number, tint = 0xffffff): number {
+  const channel = (shift: number) => Math.round((((color >> shift) & 0xff) * ((tint >> shift) & 0xff)) / 255)
+  return (channel(16) << 16) | (channel(8) << 8) | channel(0)
 }
 
 /** The highest world-y these spans reach: for "the backdrop covers the camera's full vertical bounds". */
 export function backdropCoverageTop(spans: readonly { y: number }[]): number {
   return Math.min(...spans.map((span) => span.y))
-}
-
-/**
- * The plain, opaque strip `StageBackdrop` repaints under the HUD (see its `hudMask`): a screen-fixed
- * band (`scrollFactor` 0), x and y in screen game px, an `margin` wider than the view each side so a
- * camera shake never shows its edge. It must be screen-fixed: the final-fixes lane (2026-10-01) found it
- * painted in world rows 0 to 58, which in a tall room slid a flat, layer-less band across the screen
- * whenever the camera scrolled up, even a jump's 20 px (Heat Works, the tutorial shaft): "the screen
- * disappears when jumping".
- */
-export type FixedBackdropBand = { x: number; y: number; width: number; height: number; scrollFactor: 0 | 1 }
-
-export function hudMaskBand(viewWidth: number, gameplayViewportTop: number, margin = 8): FixedBackdropBand {
-  return { x: -margin, y: 0, width: viewWidth + 2 * margin, height: gameplayViewportTop, scrollFactor: 0 }
-}
-
-/** The world rows a band hides for a camera scroll: a screen-fixed band follows the camera, a world band stays put. */
-export function bandWorldRows(band: FixedBackdropBand, scrollY: number): { top: number; bottom: number } {
-  const offset = band.scrollFactor === 0 ? scrollY : 0
-  return { top: offset + band.y, bottom: offset + band.y + band.height }
 }
 
 /** The camera's reachable vertical scroll, world px: from the stage's tallest room top down to the first screen (0). */
@@ -106,12 +125,9 @@ export function cameraScrollRange(top: number): { min: number; max: number } {
 }
 
 /**
- * Alpha-composites `overlay` over `base` (both 0xRRGGBB) at `alpha` and returns an opaque 0xRRGGBB
- * result (`StageBackdrop.drawBand`, EVAL-P13-003 fix). The accent band's upward copy now joins the
- * first screen's band at the gameplay viewport top instead of world y 0 (13b.2), so it covers the strip
- * that sits under the HUD at rest; left as a live alpha fill there, Phaser's Canvas and WebGL renderers
- * round the blend a channel or two apart, which 40-hd-render reads as a 1x/2x pixel mismatch. Blending
- * once, here, in plain arithmetic, and filling opaque removes the renderer from the rounding.
+ * Alpha-composites `overlay` over `base` (both 0xRRGGBB) at `alpha` and returns an opaque 0xRRGGBB result.
+ * Phaser's Canvas and WebGL renderers round a live alpha fill a channel or two apart, which 40-hd-render
+ * reads as a 1x/2x pixel mismatch; blending once, here, and filling opaque removes the renderer from it.
  */
 export function blendOpaqueColor(base: number, overlay: number, alpha: number): number {
   const mix = (shift: number) =>
