@@ -1,4 +1,6 @@
 import Phaser from 'phaser'
+import AudioService from '../audio'
+import { enemyAttackSfx } from '../audio/combatSfx'
 import { EnemyAttackConfig, EnemyDefinition, EnemyRuntimeContext, DamageEvent } from './types'
 import { EnemyProjectileCatalog, spawnEnemyProjectile } from './EnemyProjectiles'
 import { EnemyMotor } from './EnemyMotor'
@@ -15,6 +17,8 @@ export class EnemyCombat {
   private readonly motor: EnemyMotor
   private hp: number
   private maxHp: number
+  /** The swing that already made its sound: a melee attack is active for several frames. */
+  private soundedAttackAt = -1
   private invulnerableUntil = 0
   private stunnedUntil = 0
   private attackStartedAt = -1
@@ -93,6 +97,10 @@ export class EnemyCombat {
         }
         this.fireProjectilePattern(now, facing, attack)
       } else {
+        if (this.soundedAttackAt !== this.attackStartedAt) {
+          this.soundedAttackAt = this.attackStartedAt
+          AudioService.playSfx(enemyAttackSfx(attack.type), { x: this.sprite.x })
+        }
         this.applyMeleeHitIfNeeded(attack, facing)
       }
     }
@@ -229,6 +237,7 @@ export class EnemyCombat {
   }
 
   private spawnProjectile(facing: 1 | -1, projectile: (typeof EnemyProjectileCatalog)[string]): void {
+    AudioService.playSfx(enemyAttackSfx(this.definition.attack.type), { x: this.sprite.x })
     const origin = new Phaser.Math.Vector2(this.sprite.x + facing * 10, this.sprite.y - 4)
     const aim = new Phaser.Math.Vector2(this.context.player.x, this.context.player.y)
     spawnEnemyProjectile(

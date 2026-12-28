@@ -13,7 +13,7 @@ export type DropRewardEffects = {
   addLife: () => number
 }
 
-export type DropRewardOutcome = { sfx: 'pickup_health' | 'pickup_ammo' | 'pickup_bonus'; message: string }
+export type DropRewardOutcome = { sfx: 'pickup_health' | 'pickup_ammo' | 'pickup_bonus' | 'extra_life'; message: string }
 
 function energyMessage(ammo: { weaponId: string | null; restored: number }): string {
   return `${getWeaponDisplayName(ammo.weaponId ?? 'Buster').toUpperCase()} +${ammo.restored}`
@@ -26,7 +26,7 @@ function energyMessage(ammo: { weaponId: string | null; restored: number }): str
 export function applyDropReward(dropType: EnemyDropType, effects: DropRewardEffects): DropRewardOutcome {
   if (dropType === 'life') {
     const granted = effects.addLife()
-    return granted > 0 ? { sfx: 'pickup_bonus', message: '1UP' } : { sfx: 'pickup_bonus', message: 'LIFE MAX' }
+    return granted > 0 ? { sfx: 'extra_life', message: '1UP' } : { sfx: 'pickup_bonus', message: 'LIFE MAX' }
   }
   if (dropType === 'health' || dropType === 'health_large') {
     const healed = effects.heal(DROP_HEAL[dropType])

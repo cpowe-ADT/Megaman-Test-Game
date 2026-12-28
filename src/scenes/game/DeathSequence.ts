@@ -129,6 +129,7 @@ export class DeathSequence {
     host.currentCheckpointIndex += 1
     host.respawnPoint = { x: nextCheckpoint.x, y: nextCheckpoint.y }
     host.currentCheckpointId = nextCheckpoint.id
+    AudioService.playSfx('checkpoint')
     host.flushStatistics()
     Save.unlockCheckpoint(host.activeStageId, nextCheckpoint.id)
     host.autosaveActiveRun()
@@ -231,8 +232,8 @@ export class DeathSequence {
     host.bossProjectileController?.stop()
     // From the Warden Archive on, the run stays at its checkpoint so a continue keeps the rematch clears (12e).
     if (!omegaActsOf(host)?.keepRunAtGameOver()) Save.clearActiveRun()
+    // The Game Over scene brings its own song; a sting here played over its first bar.
     AudioService.stopMusic()
-    AudioService.playSfx('game_over')
     const stageId = host.activeStageId ?? 'unknown'
     if (host.scene.manager.keys['GameOver']) {
       host.scene.start('GameOver', { stageId, checkpointId: host.currentCheckpointId ?? null })

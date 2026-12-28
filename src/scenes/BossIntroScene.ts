@@ -119,7 +119,7 @@ export class BossIntroScene extends Phaser.Scene {
   }
 
   private applySnapshot(snapshot: BossIntroSnapshot): void {
-    if (typewriterBlipTicked(this.previousVisibleChars, snapshot.visibleChars)) AudioService.playSfx('ui_move')
+    if (typewriterBlipTicked(this.previousVisibleChars, snapshot.visibleChars)) AudioService.playSfx('dialogue_blip', { rate: 0.75 })
     this.previousVisibleChars = snapshot.visibleChars
     this.nameText?.setText(this.codename.slice(0, snapshot.visibleChars))
   }

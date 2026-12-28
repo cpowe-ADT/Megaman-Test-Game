@@ -12,10 +12,11 @@ import { PORTRAIT_ATLAS_KEY, PORTRAIT_FRAME_SIZE, portraitForSpeaker } from './d
 import { ensurePortraitAtlas } from './portraitAtlasLoader'
 import { typewriterBlipTicked, typewriterConfirmAction, typewriterVisibleChars } from './dialogueTypewriter'
 import AudioService from '../audio'
+import { speakerBlipRate } from '../audio/combatSfx'
 import { Settings } from '../systems/Settings'
 
-/** An existing, quiet, short UI tick (already used for menu cursor moves): the typewriter's blip. */
-const TYPEWRITER_BLIP_SFX = 'ui_move'
+/** The typewriter's blip, pitched per speaker so each voice is its own (V11-13). */
+const TYPEWRITER_BLIP_SFX = 'dialogue_blip'
 
 /** Left margin shared by the portrait slot and the text column (matches the panel's accent bar). */
 const TEXT_LEFT = 27
@@ -113,6 +114,7 @@ export class DialogueOverlayController {
     this.playback.start(lines)
     this.nextAdvanceAtMs = this.scene.time.now + 160
     this.container.setVisible(true)
+    AudioService.setMusicDuck('dialogue', true)
     this.render()
   }
 
@@ -156,6 +158,7 @@ export class DialogueOverlayController {
 
   destroy(): void {
     this.onComplete = null
+    AudioService.setMusicDuck('dialogue', false)
     this.container.destroy(true)
   }
 
@@ -165,6 +168,7 @@ export class DialogueOverlayController {
       return
     }
     this.container.setVisible(false)
+    AudioService.setMusicDuck('dialogue', false)
     if (this.completing) return
     this.completing = true
     const complete = this.onComplete
@@ -190,7 +194,7 @@ export class DialogueOverlayController {
     if (!this.isActive() || this.visibleChars >= this.currentText.length) return
     const next = typewriterVisibleChars(this.currentText.length, time - this.lineStartedAtMs)
     if (next === this.visibleChars) return
-    if (typewriterBlipTicked(this.visibleChars, next)) AudioService.playSfx(TYPEWRITER_BLIP_SFX)
+    if (typewriterBlipTicked(this.visibleChars, next)) AudioService.playSfx(TYPEWRITER_BLIP_SFX, { rate: speakerBlipRate(this.playback.snapshot().speakerId) })
     this.visibleChars = next
     this.bodyText.setText(this.currentText.slice(0, this.visibleChars))
   }

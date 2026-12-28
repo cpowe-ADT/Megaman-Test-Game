@@ -38,6 +38,7 @@ This repository uses an authority-based documentation structure. Start here when
 | Know what each persona owns and how it reviews | `docs/prompts/seats/README.md` |
 | See every question waiting on Craig | `docs/prompts/DECISIONS.md` |
 | Understand rendering, scale and HD text | `docs/architecture/rendering.md` |
+| Change a tune, a sound or the mix | `docs/audio/score-v2.md` |
 | Load time, memory, disk | `docs/prompts/09-footprint-and-performance.md`, `tests/perf-budget.json` |
 | Understand working refactor plans and audits | `docs/working/` |
 | Read historical planning artifacts | `docs/archive/` |

@@ -103,3 +103,4 @@ Evidence paths are in the lane worktrees' `output/`; the exit run on the merged 
 | EVAL-P14-007 | gate + review | V11-14 to V11-16: levels, lift, hints and story | PENDING | | |
 | EVAL-P14-008 | gate | browser gates stop on a taken port; 13f covers the touch overlay again | PASS | `tests/port-guard.test.ts`; 13f, 50, 23, 40 pass (`output/smoke-runs/2026-12-28T08-23-56-715Z`) | 362895e |
 | EVAL-P14-009 | gate | exit: `verify`, sweep and `perf:footprint` on the merged branch | PENDING | | |
+| EVAL-P14-010 | audit | budgets raised for the score (D-025): dist 9.8 -> 17 MB (28 songs of 60 to 90 s, not 32 s loops), boot audio 16 -> 20, stage audio 16 -> 28; boss audio lowered 64 -> 40 | PENDING | lane F: dist 16.19, boot 19.34, stage 24.66 (Mire about 27.5 by calculation), boss 20.57; `jsGzipKB` 552 is over by about 2 KB and is settled once after all lanes merge | |
