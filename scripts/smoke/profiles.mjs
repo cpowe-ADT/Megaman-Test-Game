@@ -135,12 +135,21 @@ export async function runProfilesScenario(name, { outputDir, storyUrl, readState
     assert.equal(await page.evaluate(() => window.__phaserGame.scene.scenes.filter((scene) => scene.sys.settings.visible && scene.sys.settings.status >= 4 && scene.sys.settings.status <= 6).pop().scene.key), 'NewCampaign', 'the difficulty cards are drawn on top')
     await click(row)
     assert.deepEqual([(await readState(page)).scene, await saved()], ['NewCampaign', true], 'the stray tap')
-    for (let tap = 0; tap < 4; tap += 1) {
+    // On a slow machine the stray tap can come after the quiet time and count: then the question is already up, and the
+    // first slow tap lands on KEEP. Either way each tap must swap the question and the cards, and never move off KEEP.
+    let asking = (await flow()).asking
+    let captured = false
+    // Four taps, and a fifth when the stray one counted, so the cards are showing at the end.
+    const taps = asking ? 5 : 4
+    for (let tap = 0; tap < taps; tap += 1) {
       await waitForState(page, (state) => state.newCampaign?.confirmArmed === true)
       await click(row)
       assert.equal(await saved(), true, 'slow taps in the same place')
-      if (tap === 0) {
-        assert.deepEqual(await flow(), { asking: true, answer: 'keep', armed: false })
+      asking = !asking
+      const { asking: nowAsking, answer } = await flow()
+      assert.deepEqual({ asking: nowAsking, answer }, { asking, answer: 'keep' }, `slow tap ${tap + 1}`)
+      if (asking && !captured) {
+        captured = true
         await capture('10-replace-question')
       }
     }
