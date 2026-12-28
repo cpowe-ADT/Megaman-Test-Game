@@ -42,6 +42,7 @@ const hop = (overrides: Partial<HopPlan>): HopPlan => ({
   direction: 1,
   speed: hopper.stats.speed,
   airMs: AIR_MS,
+  rise: 250 ** 2 / (2 * 1600),
   range: { minX: 0, maxX: 1000 },
   ...overrides
 })
@@ -115,6 +116,25 @@ test('attacks, cooldowns and stuns resume where they were after a pause', () => 
   assert.equal(timer.phase(clock.read(65399)), 'windup')
   assert.equal(timer.phase(clock.read(65400)), 'active', 'the last 100 ms still had to pass')
   assert.equal(clock.release(65400), false)
+})
+
+test('a hitch cannot skip a windup: one update moves enemy time by at most 100 ms', () => {
+  const clock = new EnemyClock()
+  const timer = new AttackTimer(EnemyCatalog.enemy_laser_eye.attack)
+  clock.tick(5000)
+  timer.begin(clock.read(5000))
+  clock.tick(5016)
+  assert.equal(clock.read(5016), 5016, 'an ordinary frame counts in full')
+  assert.equal(clock.read(7016), 5116, 'a read before the update is capped too')
+  clock.tick(7016)
+  assert.equal(clock.read(7016), 5116)
+  assert.equal(timer.phase(clock.read(7016)), 'windup')
+  clock.tick(7032)
+  assert.equal(clock.read(7032), 5132, 'and time runs on from there')
+  clock.hold(7032)
+  clock.release(20000)
+  clock.tick(20016)
+  assert.equal(clock.read(20016), 5148, 'a pause is still taken out whole')
 })
 
 test('a standing hero is noticed from each family’s normal height', () => {

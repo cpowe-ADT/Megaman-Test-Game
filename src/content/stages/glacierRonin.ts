@@ -266,7 +266,7 @@ export const GLACIER_RONIN_ENEMIES: EnemyLevelMarker[] = [
   enemy('glacier_teach_scraper', 'enemy_armored_bot', 700, standingOn(FLOOR), [632, 768]),
   enemy('glacier_teach_drone', 'enemy_drone', 900, 140),
   enemy('glacier_teach_eye', 'enemy_laser_eye', 1140, laneOver(FLOOR)),
-  enemy('glacier_esc_scraper', 'enemy_armored_bot', 1560, standingOn(FLOOR), [1524, 1604]),
+  enemy('glacier_esc_scraper', 'enemy_armored_bot', 1608, standingOn(FLOOR), [1588, 1622]),
   enemy('glacier_esc_mine', 'enemy_mine_bot', 1752, standingOn(196), [1736, 1760]),
   enemy('glacier_store_drone', 'enemy_drone', 1880, 40),
   enemy('glacier_store_gunner', 'enemy_gunner_bot', 2150, standingOn(FLOOR), [2096, 2190]),

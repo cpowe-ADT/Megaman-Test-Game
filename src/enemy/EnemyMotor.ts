@@ -55,13 +55,14 @@ export class EnemyMotor {
     }
     const gravityY = body.gravity.y + this.context.scene.physics.world.gravity.y
     this.hopVelocityX = planHopVelocityX({
-      solids: this.readSolids(),
+      solids: this.readLiveSolids(),
       x: body.center.x,
       halfWidth: body.halfWidth,
       floorTop: body.bottom,
       direction,
       speed: Math.max(this.definition.stats.speed, 60),
       airMs: gravityY > 0 ? (2000 * Math.abs(impulseY)) / gravityY : 0,
+      rise: gravityY > 0 ? (impulseY * impulseY) / (2 * gravityY) : 0,
       range
     })
     body.setVelocity(this.hopVelocityX, impulseY)
@@ -109,8 +110,8 @@ export class EnemyMotor {
       }
       this.hopVelocityX = null
     }
-    if (movementType === 'hopper' && this.currentIntentX !== 0 && this.isGrounded() && this.blockedOnGround(this.currentIntentX)) {
-      // A bouncer's charge stops at the edge of its floor instead of running into the pit.
+    if (this.currentIntentX !== 0 && this.isGrounded() && this.blockedOnGround(this.currentIntentX)) {
+      // A chase, a retreat or a charge stops at the edge of its floor: nobody walks off a crate or into a pit.
       body.setVelocityX(0)
       return
     }

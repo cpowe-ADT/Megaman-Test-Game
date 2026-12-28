@@ -140,7 +140,7 @@ index.ts 12: (no header)
 basaltTitan.ts 356: (no header)
 ferroBlade.ts 310: (no header)
 galeVixen.ts 317: (no header)
-glacierRonin.ts 319: (no header)
+glacierRonin.ts 318: (no header)
 heatWorks.ts 258: (no header)
 index.ts 31: (no header)
 minibossLab.ts 140: (no header)
@@ -156,7 +156,7 @@ navigation.ts 112: (no header)
 ### src/enemy
 CustodianWalkerBrain.ts 304: (no header)
 DrillSerpentBrain.ts 202: (no header)
-EnemyAI.ts 335: (no header)
+EnemyAI.ts 330: (no header)
 EnemyAnimationManifest.ts 151: (no header)
 EnemyAnimator.ts 170: (no header)
 EnemyBeamView.ts 36: (no header)
@@ -167,9 +167,9 @@ EnemyDebugOverlay.ts 73: (no header)
 EnemyDefinitionAdapters.ts 49: (no header)
 EnemyEntity.ts 224: (no header)
 EnemyLevelData.ts 43: (no header)
-EnemyMotor.ts 190: (no header)
+EnemyMotor.ts 191: (no header)
 EnemyProjectiles.ts 53: (no header)
-EnemySpawner.ts 384: (no header)
+EnemySpawner.ts 385: (no header)
 RelayTurretNestBrain.ts 315: (no header)
 SentryTwinsBrain.ts 305: (no header)
 attackHitbox.ts 52: (no header)
@@ -180,9 +180,9 @@ custodianWalker.ts 171: (no header)
 drillSerpent.ts 236: (no header)
 enemyBeam.ts 41: (no header)
 enemyBrains.ts 22: (no header)
-enemyClock.ts 40: The enemies' own clock...
+enemyClock.ts 61: The enemies' own clock...
 enemyDamage.ts 16: (no header)
-enemyMotion.ts 121: (no header)
+enemyMotion.ts 155: (no header)
 featureFlags.ts 51: (no header)
 floorProbe.ts 52: Floor and wall probes over the...
 groundShockwave.ts 120: (no header)
@@ -465,7 +465,7 @@ master-music.mjs 56: Masters the three CC0 music...
 sfx-synth.mjs 143: Procedural sound-effect...
 ### scripts/content
 audit-levels.mjs 70: Content audit...
-enemyThreat.mjs 109: Which enemies can fire at a...
+enemyThreat.mjs 152: Which enemies can fire at a...
 heatmap.mjs 99: Part 13c (EVAL-P6-012)...
 lint-levels.mjs 42: Content lint...
 stageChecks.mjs 253: Pure content-lint rules over...
@@ -520,12 +520,12 @@ build-script.mjs 105: Generates docs/story/script.m...
 Data only: scripts/smoke/ (1 json), scripts/smoke/inputs/ (11 json), scripts/sprites/ (11 json), scripts/sprites/derive_specs/ (3 json).
 
 ## tests/
-163 `tests/*.test.ts` files; names drop `.test.ts` and the area prefix. Run one: `node --import ./tools/register-ts-loader.mjs --test tests/<name>.test.ts`. Also here: agent-budget.json, fixtures/, perf-baseline.json, perf-budget.json.
+164 `tests/*.test.ts` files; names drop `.test.ts` and the area prefix. Run one: `node --import ./tools/register-ts-loader.mjs --test tests/<name>.test.ts`. Also here: agent-budget.json, fixtures/, perf-baseline.json, perf-budget.json.
 audio (2): cue-map, sfx-keys
 boss (15): bodies, body-alignment, break, bullet-spawn, combat-profiles, hazard-spawners, hit-feel, intro-logic, phase-kits, projectile-controller, room-layout, roster, runtime-config, scene-event-bindings, telegraphs
 camera (2): director, follow
 dialogue (4): content, playback, portraits, typewriter
-enemy (11): animation-manifest, attack-hitbox, beam, behavior-profiles, charge-attack, ice-slide, ledge-probe, motion, placement, shield-arc, spawner-respawn
+enemy (12): animation-manifest, attack-hitbox, beam, behavior-profiles, charge-attack, chase, ice-slide, ledge-probe, motion, placement, shield-arc, spawner-respawn
 hit (4): contract, resolver, wires-boss-damage, hitFeel
 input (3): actions, automation-held, blur
 mechanics (14): breakable-wall, conveyor, crumble-group, current-zone, ice-floor, icicle, lab, lab-12b, rising-liquid, rockfall, timed-rail-group, vent, visuals, wind-zone

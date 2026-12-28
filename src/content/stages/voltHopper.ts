@@ -228,7 +228,7 @@ export const VOLT_HOPPER_ENEMIES: EnemyLevelMarker[] = [
   enemy('volt_teach_drone', 'enemy_shield_drone', 960, 132),
   enemy('volt_ferry_eye', 'enemy_laser_eye', 1250, laneOver(212)),
   enemy('volt_ferry_hopper', 'enemy_shock_hopper', 1240, standingOn(FLOOR), [1210, 1270]),
-  enemy('volt_bay_drone', 'enemy_shield_drone', 1600, 124, [1550, 1650]),
+  enemy('volt_bay_drone', 'enemy_shield_drone', 1632, 124, [1582, 1682]),
   enemy('volt_bay_eye', 'enemy_laser_eye', 1732, laneOver(164)),
   enemy('volt_yard_bouncer_a', 'enemy_bouncer', 1880, standingOn(FLOOR)),
   enemy('volt_yard_hopper', 'enemy_shock_hopper', 2140, standingOn(FLOOR)),
@@ -236,14 +236,14 @@ export const VOLT_HOPPER_ENEMIES: EnemyLevelMarker[] = [
   enemy('volt_yard_rocket_a', 'enemy_rocket_bot', 2600, standingOn(204)),
   enemy('volt_yard_rocket_b', 'enemy_rocket_bot', 2664, standingOn(FLOOR)),
   enemy('volt_mid_twins', 'sentry_twin', 2808, 136, [2808, 3048]),
-  enemy('volt_secret_drone', 'enemy_shield_drone', 3400, 120, [3350, 3450]),
+  enemy('volt_secret_drone', 'enemy_shield_drone', 3424, 120, [3374, 3474]),
   enemy('volt_master_eye_1', 'enemy_laser_eye', 3964, laneOver(164)),
   enemy('volt_master_drone', 'enemy_shield_drone', 4110, 112),
   enemy('volt_master_eye_2', 'enemy_laser_eye', 4252, laneOver(164)),
   enemy('volt_master_hopper', 'enemy_shock_hopper', 4820, standingOn(FLOOR)),
   enemy('volt_pre_hopper', 'enemy_shock_hopper', 4990, standingOn(FLOOR)),
   enemy('volt_pre_bouncer', 'enemy_bouncer', 5304, standingOn(212)),
-  enemy('volt_pre_rocket', 'enemy_rocket_bot', 5500, standingOn(FLOOR), [5450, 5550])
+  enemy('volt_pre_rocket', 'enemy_rocket_bot', 5512, standingOn(FLOOR), [5500, 5524])
 ]
 
 /**

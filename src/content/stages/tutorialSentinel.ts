@@ -121,9 +121,9 @@ export const TUTORIAL_SENTINEL_PATCH: StageExtensionPatch = {
   // The brief's roster (8 placements, 5 types; three stand in `campaign.ts`) plus the charge target. One arrival at a time (V11-06): walking right, each
   // notices the hero at least 48px after the one before (`tests/enemy-placement.test.ts`).
   enemyMarkers: [
-    marker('tutorial_armored', 'enemy_armored_bot', 1600, 185, 1540, 1700),
-    marker('tutorial_drone_2', 'enemy_drone', 1740, 112),
-    marker('tutorial_gunner_2', 'enemy_gunner_bot', 2004, 185, 1980, 2024),
+    marker('tutorial_armored', 'enemy_armored_bot', 1662, 185, 1626, 1700),
+    marker('tutorial_drone_2', 'enemy_drone', 1750, 112),
+    marker('tutorial_gunner_2', 'enemy_gunner_bot', 2032, 185, 2016, 2048),
     marker('tutorial_hopper_2', 'enemy_shock_hopper', 2150, 185),
     marker('tutorial_shield', 'enemy_shield_drone', 2296, 128),
     marker('tutorial_rocket', 'enemy_rocket_bot', 2368, 145, 2352, 2384)

@@ -171,6 +171,7 @@ export class EnemySpawner {
     if (this.clock.release(sceneNow)) {
       this.resumeAnimations()
     }
+    this.clock.tick(sceneNow)
     const now = this.clock.read(sceneNow)
     this.updateLevelMarkers()
     this.consumeTriggeredWaves(now)

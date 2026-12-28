@@ -266,9 +266,9 @@ export const TIDE_REAVER_LOCATION_ANCHORS: LocationAnchors = {
  * fights from the intake housing, inside the locked room.
  */
 export const TIDE_REAVER_ENEMIES: EnemyLevelMarker[] = [
-  enemy('tide_teach_gunner', 'enemy_gunner_bot', 940, standingOn(196), [916, 950]),
-  enemy('tide_lock_mine', 'enemy_mine_bot', 1216, standingOn(FLOOR), [1200, 1248]),
-  enemy('tide_lock_drone', 'enemy_drone', 1180, 124, [1140, 1212]),
+  enemy('tide_teach_gunner', 'enemy_gunner_bot', 908, standingOn(196), [896, 920]),
+  enemy('tide_lock_mine', 'enemy_mine_bot', 1228, standingOn(FLOOR), [1216, 1240]),
+  enemy('tide_lock_drone', 'enemy_drone', 1152, 124, [1116, 1188]),
   enemy('tide_valve_gunner', 'enemy_gunner_bot', 1712, standingOn(196)),
   enemy('tide_escalate_drone', 'enemy_drone', 1880, 116),
   enemy('tide_grate_trap', 'enemy_fly_trap', 1968, 200),

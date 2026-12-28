@@ -255,8 +255,8 @@ export const GALE_VIXEN_LOCATION_ANCHORS: LocationAnchors = {
  */
 export const GALE_VIXEN_ENEMIES: EnemyLevelMarker[] = [
   enemy('gale_teach_drone', 'enemy_drone', 700, 140),
-  enemy('gale_teach_shield', 'enemy_shield_drone', 1190, 120),
-  enemy('gale_esc_drone', 'enemy_drone', 1640, 120),
+  enemy('gale_teach_shield', 'enemy_shield_drone', 1170, 120, [1146, 1196]),
+  enemy('gale_esc_drone', 'enemy_drone', 1650, 120),
   enemy('gale_dock_eye', 'enemy_laser_eye', 2048, laneOver(FLOOR)),
   enemy('gale_dock_hopper_1', 'enemy_shock_hopper', 2150, standingOn(FLOOR)),
   enemy('gale_dock_rocket', 'enemy_rocket_bot', 2300, standingOn(FLOOR), [2260, 2340]),

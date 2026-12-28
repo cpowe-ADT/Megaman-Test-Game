@@ -261,7 +261,7 @@ export const FERRO_BLADE_ENEMIES: EnemyLevelMarker[] = [
   enemy('ferro_heart_slicer', 'enemy_slicer_bot', 2464, standingOn(FLOOR), [2420, 2520]),
   enemy('ferro_heart_bouncer', 'enemy_bouncer', 2576, standingOn(FLOOR)),
   enemy('ferro_mid_nest', 'relay_turret_nest_ferro', 3048, standingOn(204), [3028, 3068]),
-  enemy('ferro_secret_drone', 'enemy_shield_drone', 3400, 120, [3350, 3450]),
+  enemy('ferro_secret_drone', 'enemy_shield_drone', 3424, 120, [3374, 3474]),
   enemy('ferro_hall_slicer_1', 'enemy_slicer_bot', 3760, standingOn(FLOOR), [3700, 3860]),
   enemy('ferro_hall_eye_1', 'enemy_laser_eye', 4034, laneOver(168)),
   enemy('ferro_hall_drone', 'enemy_shield_drone', 4288, 112),

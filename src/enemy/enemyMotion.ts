@@ -1,5 +1,5 @@
 import type { SolidRect } from './floorProbe'
-import type { EnemyMovementType, EnemyPatrolBounds } from './types'
+import type { EnemyAttackType, EnemyDefinition, EnemyMovementType, EnemyPatrolBounds } from './types'
 
 /** Movement rules the generic enemies share (V11-05). Pure: `EnemyMotor` and `EnemyAI` are the adapter edge. */
 
@@ -38,6 +38,37 @@ export function resolvePatrolRange(
   return { minX: spawnX - half, maxX: spawnX + half }
 }
 
+/** How far past its beat a walker or crawler follows the hero: a shooter a step or two, a close fighter further. */
+const CHASE_REACH_SHOOTER = 24
+const CHASE_REACH_CLOSE = 96
+const CLOSE_ATTACKS: ReadonlySet<EnemyAttackType> = new Set<EnemyAttackType>(['melee', 'charge'])
+
+/**
+ * Where a ground enemy may go once it has noticed the hero. Walkers and crawlers keep near their beat;
+ * a hopper keeps to an authored patrol, else to its leash. `scripts/content/enemyThreat.mjs` reads the same.
+ */
+export function resolveChaseRange(
+  definition: Pick<EnemyDefinition, 'movementType' | 'attack' | 'ai'>,
+  spawnX: number,
+  bounds?: EnemyPatrolBounds
+): EnemyPatrolBounds {
+  const { movementType, attack, ai } = definition
+  if (movementType === 'hopper') {
+    return bounds ?? { minX: spawnX - ai.leashRange, maxX: spawnX + ai.leashRange }
+  }
+  const beat = resolvePatrolRange(movementType, spawnX, bounds)
+  if (movementType === 'turret') {
+    return beat
+  }
+  const reach = CLOSE_ATTACKS.has(attack.type) ? CHASE_REACH_CLOSE : CHASE_REACH_SHOOTER
+  return { minX: beat.minX - reach, maxX: beat.maxX + reach }
+}
+
+/** `intentX`, or 0 once it would carry an enemy at `x` further out of `range`. */
+export function intentInsideRange(x: number, intentX: number, range: EnemyPatrolBounds): number {
+  return (intentX > 0 && x >= range.maxX) || (intentX < 0 && x <= range.minX) ? 0 : intentX
+}
+
 /**
  * The patrol heading for the next step: back inside once a limit is reached (from outside it always heads
  * in, so an enemy knocked past a limit walks home instead of flipping every frame), round at an obstacle.
@@ -67,6 +98,8 @@ export interface HopPlan {
   direction: 1 | -1
   speed: number
   airMs: number
+  /** How high the hop carries its feet: a top above that is a wall, not a landing. */
+  rise: number
   range: EnemyPatrolBounds
 }
 
@@ -75,10 +108,11 @@ const HOP_MAX_DROP = 48
 /** Extra ground wanted past the landing when it is lower: the fall lasts longer than the planned arc. */
 const HOP_DROP_SLACK = 16
 const HOP_MIN_TRAVEL = 6
+const HOP_RISE_MARGIN = 2
 const HOP_STEP = 4
 
-/** The highest walkable top under `x` from a hop off `floorTop`, or `null` over a pit. */
-function landingTopAt(solids: readonly SolidRect[], x: number, floorTop: number): number | null {
+/** The highest top under `x` from a hop off `floorTop`, or `null` over a pit and at a wall it cannot rise over. */
+function landingTopAt(solids: readonly SolidRect[], x: number, floorTop: number, rise: number): number | null {
   let best: number | null = null
   for (const rect of solids) {
     if (x < rect.left || x > rect.right || rect.bottom <= floorTop - 2 || rect.top > floorTop + HOP_MAX_DROP) {
@@ -86,7 +120,7 @@ function landingTopAt(solids: readonly SolidRect[], x: number, floorTop: number)
     }
     best = best === null ? rect.top : Math.min(best, rect.top)
   }
-  return best
+  return best !== null && best < floorTop - rise + HOP_RISE_MARGIN ? null : best
 }
 
 /**
@@ -95,7 +129,7 @@ function landingTopAt(solids: readonly SolidRect[], x: number, floorTop: number)
  * is no room at all. Signed by direction.
  */
 export function planHopVelocityX(plan: HopPlan): number {
-  const { solids, x, halfWidth, floorTop, direction, speed, airMs, range } = plan
+  const { solids, x, halfWidth, floorTop, direction, speed, airMs, rise, range } = plan
   const airSeconds = airMs / 1000
   if (airSeconds <= 0) {
     return 0
@@ -107,11 +141,11 @@ export function planHopVelocityX(plan: HopPlan): number {
     travel = 0
     for (let step = Math.min(HOP_STEP, wanted); step > 0; step = step >= wanted ? 0 : Math.min(wanted, step + HOP_STEP)) {
       const lead = x + direction * (step + halfWidth)
-      const top = landingTopAt(solids, lead, floorTop)
+      const top = landingTopAt(solids, lead, floorTop, rise)
       if (top === null) {
         break
       }
-      if (top > floorTop + 2 && landingTopAt(solids, lead + direction * HOP_DROP_SLACK, floorTop) === null) {
+      if (top > floorTop + 2 && landingTopAt(solids, lead + direction * HOP_DROP_SLACK, floorTop, rise) === null) {
         break
       }
       travel = step

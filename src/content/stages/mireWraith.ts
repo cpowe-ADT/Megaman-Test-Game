@@ -223,9 +223,9 @@ export const MIRE_WRAITH_LOCATION_ANCHORS: LocationAnchors = {
 export const MIRE_WRAITH_ENEMIES: EnemyLevelMarker[] = [
   enemy('mire_teach_mine', 'enemy_mine_bot', 688, standingOn(196)),
   enemy('mire_teach_fly', 'enemy_fly_trap', 1160, 194),
-  enemy('mire_teach_drone', 'enemy_drone', 1180, 150, [1140, 1216]),
+  enemy('mire_teach_drone', 'enemy_drone', 1140, 150, [1100, 1176]),
   enemy('mire_esc_shield', 'enemy_shield_drone', 1650, 130),
-  enemy('mire_esc_mine', 'enemy_mine_bot', 1690, standingOn(FLOOR)),
+  enemy('mire_esc_mine', 'enemy_mine_bot', 1660, standingOn(FLOOR), [1640, 1670]),
   enemy('mire_esc_fly', 'enemy_fly_trap', 1840, 186),
   enemy('mire_esc_drone', 'enemy_drone', 2040, 140, [2010, 2084]),
   enemy('mire_esc_bouncer', 'enemy_bouncer', 2050, standingOn(FLOOR), [2010, 2090]),

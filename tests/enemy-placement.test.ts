@@ -16,6 +16,17 @@ test('the respawn rule can fail: the gunner that stood 92px from the tutorial sp
   assert.deepEqual(respawnThreats({ ...tutorial, enemyMarkers }), [{ checkpoint: 'tutorial_start', x: 44, enemy: 'tutorial_gunner' }])
 })
 
+test('the respawn rule counts the chase: an enemy that has to step off its beat to fire is reported', () => {
+  const tutorial = CAMPAIGN_STAGES.tutorial_sentinel
+  const [checkpoint] = tutorial.arena.checkpoints
+  // 164px away: too far to fire from the beat (148), near enough to notice the hero (200) and close in.
+  const x = checkpoint.x + 184
+  const enemyMarkers = tutorial.enemyMarkers.map((marker) =>
+    marker.id === 'tutorial_gunner' ? { ...marker, x, patrolMinX: x - 20, patrolMaxX: x + 20 } : marker
+  )
+  assert.deepEqual(respawnThreats({ ...tutorial, enemyMarkers }).map((threat) => threat.enemy), ['tutorial_gunner'])
+})
+
 for (const stage of STAGES) {
   test(`${stage.id}: no enemy can fire on a respawn point from its patrol`, () => {
     assert.deepEqual(respawnThreats(stage), [])
@@ -64,7 +75,7 @@ test('the tutorial keeps one arrival at a time: each enemy notices the hero afte
   const arrivals = routeThreats(stage)
     .map((threat) => {
       const dy = Math.abs(214 - threat.y)
-      return { id: threat.id, x: threat.range.minX - Math.sqrt(Math.max(0, threat.definition.ai.sightRange ** 2 - dy ** 2)) }
+      return { id: threat.id, x: threat.range.minX - Math.sqrt(Math.max(0, Math.max(threat.definition.ai.sightRange, threat.definition.ai.aggroRange) ** 2 - dy ** 2)) }
     })
     .sort((a, b) => a.x - b.x)
   assert.equal(arrivals.length, 9)

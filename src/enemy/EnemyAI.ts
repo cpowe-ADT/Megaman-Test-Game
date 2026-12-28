@@ -7,7 +7,7 @@ import {
 } from './EnemyBehaviorProfiles'
 import { resolveChargeVelocityX } from './chargeAttack'
 import { EnemyCombat } from './EnemyCombat'
-import { nextPatrolDirection } from './enemyMotion'
+import { intentInsideRange, nextPatrolDirection, resolveChaseRange } from './enemyMotion'
 import { EnemyMotor } from './EnemyMotor'
 import { EnemyDefinition, EnemyPatrolBounds, EnemyState } from './types'
 import type { EnemyEntity } from './EnemyEntity'
@@ -19,6 +19,7 @@ export class EnemyAI {
   private readonly combat: EnemyCombat
   private readonly enabled: boolean
   private readonly profile: ReturnType<typeof resolveEnemyBehaviorProfile>
+  private readonly chaseRange: EnemyPatrolBounds
 
   private stateEnteredAt = 0
   private lastScanAt = 0
@@ -37,6 +38,7 @@ export class EnemyAI {
     this.combat = combat
     this.enabled = enabled
     this.profile = resolveEnemyBehaviorProfile(definition)
+    this.chaseRange = resolveChaseRange(definition, entity.spawnPosition.x, entity.patrolBounds)
   }
 
   update(now: number, _deltaMs: number): void {
@@ -206,7 +208,7 @@ export class EnemyAI {
           Math.abs(deltaY) <= this.profile.verticalAggroTolerance
         ) {
           const hopDirection = horizontalIntent === 0 ? towardPlayer : (Math.sign(horizontalIntent) as 1 | -1)
-          this.motor.hop(hopDirection, -250, this.chaseRange())
+          this.motor.hop(hopDirection, -250, this.chaseRange)
           this.stateEnteredAt = now
         }
         break
@@ -226,7 +228,7 @@ export class EnemyAI {
         this.motor.setIntent(0, 0)
         break
       default:
-        this.motor.setIntent(horizontalIntent * speed, 0)
+        this.motor.setIntent(intentInsideRange(sprite.x, horizontalIntent * speed, this.chaseRange), 0)
         if (horizontalIntent === 0 && this.definition.attack.type === 'melee' && Math.abs(deltaX) < 24) {
           this.motor.setIntent(0, 0)
         }
@@ -262,13 +264,6 @@ export class EnemyAI {
     }
 
     this.motor.setIntent(towardSpawn * speed * 0.7, 0)
-  }
-
-  /** How far a chase may hop: the authored patrol when the marker names one, else the leash. */
-  private chaseRange(): EnemyPatrolBounds {
-    const { leashRange } = this.definition.ai
-    const { x } = this.entity.spawnPosition
-    return this.entity.patrolBounds ?? { minX: x - leashRange, maxX: x + leashRange }
   }
 
   private canSeePlayer(distance: number, deltaX: number, deltaY: number, now: number): boolean {
