@@ -1,458 +1,1153 @@
 {
-  "generator": "scripts/audio/compose.mjs",
-  "sampleRate": 22050,
-  "oggQuality": 0,
-  "loudnessTargetLufs": -16,
-  "tracks": {
-    "stage_tutorial_sentinel": {
-      "file": "assets/audio/music/generated/stage_tutorial_sentinel.ogg",
-      "kind": "stage",
-      "owner": "tutorial_sentinel",
-      "seed": 1201,
-      "feel": "drill hangar, bright and upbeat",
-      "bpm": 138,
-      "bars": 18,
-      "seconds": 31.304,
-      "loudnessLufs": -15.92,
-      "truePeakDbtp": -1.99,
-      "seamDb": 0.81,
-      "decodedSamplesMatch": true,
-      "bytes": 109401
-    },
-    "stage_pyro_maw": {
-      "file": "assets/audio/music/generated/stage_pyro_maw.ogg",
-      "kind": "stage",
-      "owner": "pyro_maw",
-      "seed": 1202,
-      "feel": "smelter, driving phrygian heat",
-      "bpm": 152,
-      "bars": 20,
-      "seconds": 31.579,
-      "loudnessLufs": -15.9,
-      "truePeakDbtp": -2.13,
-      "seamDb": 1.77,
-      "decodedSamplesMatch": true,
-      "bytes": 109453
-    },
-    "stage_tide_reaver": {
-      "file": "assets/audio/music/generated/stage_tide_reaver.ogg",
-      "kind": "stage",
-      "owner": "tide_reaver",
-      "seed": 1203,
-      "feel": "reservoir, flowing dorian arpeggios",
-      "bpm": 126,
-      "bars": 16,
-      "seconds": 30.476,
-      "loudnessLufs": -15.93,
-      "truePeakDbtp": -2.48,
-      "seamDb": 1.36,
-      "decodedSamplesMatch": true,
-      "bytes": 105403
-    },
-    "stage_volt_hopper": {
-      "file": "assets/audio/music/generated/stage_volt_hopper.ogg",
-      "kind": "stage",
-      "owner": "volt_hopper",
-      "seed": 1204,
-      "feel": "capacitor rooftops, fast and electric",
-      "bpm": 168,
-      "bars": 22,
-      "seconds": 31.429,
-      "loudnessLufs": -15.95,
-      "truePeakDbtp": -1.24,
-      "seamDb": 0.92,
-      "decodedSamplesMatch": true,
-      "bytes": 110941
-    },
-    "stage_basalt_titan": {
-      "file": "assets/audio/music/generated/stage_basalt_titan.ogg",
-      "kind": "stage",
-      "owner": "basalt_titan",
-      "seed": 1205,
-      "feel": "quarry, heavy half-time",
-      "bpm": 116,
-      "bars": 16,
-      "seconds": 33.103,
-      "loudnessLufs": -15.93,
-      "truePeakDbtp": -1.72,
-      "seamDb": 1.21,
-      "decodedSamplesMatch": true,
-      "bytes": 109805
-    },
-    "stage_ferro_blade": {
-      "file": "assets/audio/music/generated/stage_ferro_blade.ogg",
-      "kind": "stage",
-      "owner": "ferro_blade",
-      "seed": 1206,
-      "feel": "foundry, harmonic-minor duel",
-      "bpm": 150,
-      "bars": 20,
-      "seconds": 32,
-      "loudnessLufs": -15.91,
-      "truePeakDbtp": -1.65,
-      "seamDb": 0.76,
-      "decodedSamplesMatch": true,
-      "bytes": 115349
-    },
-    "stage_mire_wraith": {
-      "file": "assets/audio/music/generated/stage_mire_wraith.ogg",
-      "kind": "stage",
-      "owner": "mire_wraith",
-      "seed": 1207,
-      "feel": "biohazard lab, uneasy and slow",
-      "bpm": 108,
-      "bars": 14,
-      "seconds": 31.111,
-      "loudnessLufs": -15.92,
-      "truePeakDbtp": -1.52,
-      "seamDb": 2.53,
-      "decodedSamplesMatch": true,
-      "bytes": 107437
-    },
-    "stage_gale_vixen": {
-      "file": "assets/audio/music/generated/stage_gale_vixen.ogg",
-      "kind": "stage",
-      "owner": "gale_vixen",
-      "seed": 1208,
-      "feel": "skybridge, airy lydian lift",
-      "bpm": 160,
-      "bars": 20,
-      "seconds": 30,
-      "loudnessLufs": -15.93,
-      "truePeakDbtp": -1.36,
-      "seamDb": 1.37,
-      "decodedSamplesMatch": true,
-      "bytes": 102916
-    },
-    "stage_glacier_ronin": {
-      "file": "assets/audio/music/generated/stage_glacier_ronin.ogg",
-      "kind": "stage",
-      "owner": "glacier_ronin",
-      "seed": 1209,
-      "feel": "frozen archive, sparse and cold",
-      "bpm": 122,
-      "bars": 16,
-      "seconds": 31.475,
-      "loudnessLufs": -15.95,
-      "truePeakDbtp": -1.11,
-      "seamDb": 1.73,
-      "decodedSamplesMatch": true,
-      "bytes": 107028
-    },
-    "stage_omega_fortress": {
-      "file": "assets/audio/music/generated/stage_omega_fortress.ogg",
-      "kind": "stage",
-      "owner": "omega_fortress",
-      "seed": 1210,
-      "feel": "central core, final march",
-      "bpm": 144,
-      "bars": 18,
-      "seconds": 30,
-      "loudnessLufs": -15.92,
-      "truePeakDbtp": -2.55,
-      "seamDb": 0.99,
-      "decodedSamplesMatch": true,
-      "bytes": 103840
-    },
-    "boss_sentinel_rook": {
-      "file": "assets/audio/music/generated/boss_sentinel_rook.ogg",
-      "kind": "boss",
-      "owner": "sentinel_rook",
-      "seed": 1301,
-      "feel": "gatekeeper duel",
-      "bpm": 150,
-      "bars": 20,
-      "seconds": 32,
-      "loudnessLufs": -15.92,
-      "truePeakDbtp": -1.92,
-      "seamDb": 1.25,
-      "decodedSamplesMatch": true,
-      "bytes": 112420
-    },
-    "boss_sentinel_rook_phase2": {
-      "file": "assets/audio/music/generated/boss_sentinel_rook_phase2.ogg",
-      "kind": "boss_phase2",
-      "owner": "sentinel_rook",
-      "seed": 1301,
-      "feel": "gatekeeper duel",
-      "bpm": 150,
-      "bars": 20,
-      "seconds": 32,
-      "loudnessLufs": -15.91,
-      "truePeakDbtp": -1.3,
-      "seamDb": 1.43,
-      "decodedSamplesMatch": true,
-      "bytes": 112332
-    },
-    "boss_pyro_maw": {
-      "file": "assets/audio/music/generated/boss_pyro_maw.ogg",
-      "kind": "boss",
-      "owner": "pyro_maw",
-      "seed": 1302,
-      "feel": "infernal engine",
-      "bpm": 164,
-      "bars": 22,
-      "seconds": 32.195,
-      "loudnessLufs": -15.93,
-      "truePeakDbtp": -1.49,
-      "seamDb": 1.81,
-      "decodedSamplesMatch": true,
-      "bytes": 110128
-    },
-    "boss_pyro_maw_phase2": {
-      "file": "assets/audio/music/generated/boss_pyro_maw_phase2.ogg",
-      "kind": "boss_phase2",
-      "owner": "pyro_maw",
-      "seed": 1302,
-      "feel": "infernal engine",
-      "bpm": 164,
-      "bars": 22,
-      "seconds": 32.195,
-      "loudnessLufs": -15.93,
-      "truePeakDbtp": -1.68,
-      "seamDb": 1.89,
-      "decodedSamplesMatch": true,
-      "bytes": 110798
-    },
-    "boss_tide_reaver": {
-      "file": "assets/audio/music/generated/boss_tide_reaver.ogg",
-      "kind": "boss",
-      "owner": "tide_reaver",
-      "seed": 1303,
-      "feel": "abyssal hunter",
-      "bpm": 156,
-      "bars": 20,
-      "seconds": 30.769,
-      "loudnessLufs": -15.91,
-      "truePeakDbtp": -2.25,
-      "seamDb": 0.81,
-      "decodedSamplesMatch": true,
-      "bytes": 107739
-    },
-    "boss_tide_reaver_phase2": {
-      "file": "assets/audio/music/generated/boss_tide_reaver_phase2.ogg",
-      "kind": "boss_phase2",
-      "owner": "tide_reaver",
-      "seed": 1303,
-      "feel": "abyssal hunter",
-      "bpm": 156,
-      "bars": 20,
-      "seconds": 30.769,
-      "loudnessLufs": -15.91,
-      "truePeakDbtp": -1.91,
-      "seamDb": 1.54,
-      "decodedSamplesMatch": true,
-      "bytes": 107333
-    },
-    "boss_volt_hopper": {
-      "file": "assets/audio/music/generated/boss_volt_hopper.ogg",
-      "kind": "boss",
-      "owner": "volt_hopper",
-      "seed": 1304,
-      "feel": "kinetic capacitor",
-      "bpm": 176,
-      "bars": 22,
-      "seconds": 30,
-      "loudnessLufs": -15.96,
-      "truePeakDbtp": -1.26,
-      "seamDb": 0.6,
-      "decodedSamplesMatch": true,
-      "bytes": 105371
-    },
-    "boss_volt_hopper_phase2": {
-      "file": "assets/audio/music/generated/boss_volt_hopper_phase2.ogg",
-      "kind": "boss_phase2",
-      "owner": "volt_hopper",
-      "seed": 1304,
-      "feel": "kinetic capacitor",
-      "bpm": 176,
-      "bars": 22,
-      "seconds": 30,
-      "loudnessLufs": -15.94,
-      "truePeakDbtp": -1.31,
-      "seamDb": 1.11,
-      "decodedSamplesMatch": true,
-      "bytes": 104883
-    },
-    "boss_basalt_titan": {
-      "file": "assets/audio/music/generated/boss_basalt_titan.ogg",
-      "kind": "boss",
-      "owner": "basalt_titan",
-      "seed": 1305,
-      "feel": "seismic warden",
-      "bpm": 140,
-      "bars": 18,
-      "seconds": 30.857,
-      "loudnessLufs": -15.94,
-      "truePeakDbtp": -1.73,
-      "seamDb": 1.06,
-      "decodedSamplesMatch": true,
-      "bytes": 105979
-    },
-    "boss_basalt_titan_phase2": {
-      "file": "assets/audio/music/generated/boss_basalt_titan_phase2.ogg",
-      "kind": "boss_phase2",
-      "owner": "basalt_titan",
-      "seed": 1305,
-      "feel": "seismic warden",
-      "bpm": 140,
-      "bars": 18,
-      "seconds": 30.857,
-      "loudnessLufs": -15.93,
-      "truePeakDbtp": -1.77,
-      "seamDb": 0.76,
-      "decodedSamplesMatch": true,
-      "bytes": 109168
-    },
-    "boss_ferro_blade": {
-      "file": "assets/audio/music/generated/boss_ferro_blade.ogg",
-      "kind": "boss",
-      "owner": "ferro_blade",
-      "seed": 1306,
-      "feel": "vector duelist",
-      "bpm": 168,
-      "bars": 22,
-      "seconds": 31.429,
-      "loudnessLufs": -15.9,
-      "truePeakDbtp": -2.34,
-      "seamDb": 0.48,
-      "decodedSamplesMatch": true,
-      "bytes": 112158
-    },
-    "boss_ferro_blade_phase2": {
-      "file": "assets/audio/music/generated/boss_ferro_blade_phase2.ogg",
-      "kind": "boss_phase2",
-      "owner": "ferro_blade",
-      "seed": 1306,
-      "feel": "vector duelist",
-      "bpm": 168,
-      "bars": 22,
-      "seconds": 31.429,
-      "loudnessLufs": -15.91,
-      "truePeakDbtp": -1.61,
-      "seamDb": 0.98,
-      "decodedSamplesMatch": true,
-      "bytes": 111048
-    },
-    "boss_mire_wraith": {
-      "file": "assets/audio/music/generated/boss_mire_wraith.ogg",
-      "kind": "boss",
-      "owner": "mire_wraith",
-      "seed": 1307,
-      "feel": "nebulous corruptor",
-      "bpm": 146,
-      "bars": 20,
-      "seconds": 32.877,
-      "loudnessLufs": -15.9,
-      "truePeakDbtp": -1.19,
-      "seamDb": 1.87,
-      "decodedSamplesMatch": true,
-      "bytes": 117270
-    },
-    "boss_mire_wraith_phase2": {
-      "file": "assets/audio/music/generated/boss_mire_wraith_phase2.ogg",
-      "kind": "boss_phase2",
-      "owner": "mire_wraith",
-      "seed": 1307,
-      "feel": "nebulous corruptor",
-      "bpm": 146,
-      "bars": 20,
-      "seconds": 32.877,
-      "loudnessLufs": -15.92,
-      "truePeakDbtp": -1.09,
-      "seamDb": 2.26,
-      "decodedSamplesMatch": true,
-      "bytes": 114072
-    },
-    "boss_gale_vixen": {
-      "file": "assets/audio/music/generated/boss_gale_vixen.ogg",
-      "kind": "boss",
-      "owner": "gale_vixen",
-      "seed": 1308,
-      "feel": "sonic saboteur",
-      "bpm": 172,
-      "bars": 22,
-      "seconds": 30.698,
-      "loudnessLufs": -15.94,
-      "truePeakDbtp": -1.6,
-      "seamDb": 1.22,
-      "decodedSamplesMatch": true,
-      "bytes": 104658
-    },
-    "boss_gale_vixen_phase2": {
-      "file": "assets/audio/music/generated/boss_gale_vixen_phase2.ogg",
-      "kind": "boss_phase2",
-      "owner": "gale_vixen",
-      "seed": 1308,
-      "feel": "sonic saboteur",
-      "bpm": 172,
-      "bars": 22,
-      "seconds": 30.698,
-      "loudnessLufs": -15.93,
-      "truePeakDbtp": -1.55,
-      "seamDb": 1.41,
-      "decodedSamplesMatch": true,
-      "bytes": 106019
-    },
-    "boss_glacier_ronin": {
-      "file": "assets/audio/music/generated/boss_glacier_ronin.ogg",
-      "kind": "boss",
-      "owner": "glacier_ronin",
-      "seed": 1309,
-      "feel": "cryo swordmaster",
-      "bpm": 152,
-      "bars": 20,
-      "seconds": 31.579,
-      "loudnessLufs": -15.93,
-      "truePeakDbtp": -3.03,
-      "seamDb": 0.8,
-      "decodedSamplesMatch": true,
-      "bytes": 110390
-    },
-    "boss_glacier_ronin_phase2": {
-      "file": "assets/audio/music/generated/boss_glacier_ronin_phase2.ogg",
-      "kind": "boss_phase2",
-      "owner": "glacier_ronin",
-      "seed": 1309,
-      "feel": "cryo swordmaster",
-      "bpm": 152,
-      "bars": 20,
-      "seconds": 31.579,
-      "loudnessLufs": -15.9,
-      "truePeakDbtp": -1.46,
-      "seamDb": 1.41,
-      "decodedSamplesMatch": true,
-      "bytes": 110746
-    },
-    "boss_omega_core": {
-      "file": "assets/audio/music/generated/boss_omega_core.ogg",
-      "kind": "boss",
-      "owner": "omega_core",
-      "seed": 1310,
-      "feel": "central directive",
-      "bpm": 160,
-      "bars": 20,
-      "seconds": 30,
-      "loudnessLufs": -15.92,
-      "truePeakDbtp": -2.58,
-      "seamDb": 0.83,
-      "decodedSamplesMatch": true,
-      "bytes": 104841
-    },
-    "boss_omega_core_phase2": {
-      "file": "assets/audio/music/generated/boss_omega_core_phase2.ogg",
-      "kind": "boss_phase2",
-      "owner": "omega_core",
-      "seed": 1310,
-      "feel": "central directive",
-      "bpm": 160,
-      "bars": 20,
-      "seconds": 30,
-      "loudnessLufs": -15.91,
-      "truePeakDbtp": -1.38,
-      "seamDb": 1.11,
-      "decodedSamplesMatch": true,
-      "bytes": 104998
-    }
+ "generator": "scripts/audio/compose.mjs",
+ "sampleRate": 32000,
+ "oggBitrate": "48k",
+ "loudnessTargetLufs": -16,
+ "tracks": {
+  "stage_tutorial_sentinel": {
+   "file": "assets/audio/music/generated/stage_tutorial_sentinel.ogg",
+   "kind": "stage",
+   "owner": "tutorial_sentinel",
+   "seed": 2101,
+   "bpm": 140,
+   "key": {
+    "tonic": 62,
+    "scale": "mixolydian"
+   },
+   "introBars": 4,
+   "loopBars": 40,
+   "seconds": 78.967,
+   "sampleRate": 32000,
+   "barSeconds": 1.7145,
+   "loopStart": 10.287,
+   "loopEnd": 78.867,
+   "seamDb": [
+    -71.7
+   ],
+   "loudnessLufs": -15.98,
+   "truePeakDbtp": -3.58,
+   "rangeLu": 3.1,
+   "masterEqDb": [
+    [
+     1.4,
+     3,
+     -1.7,
+     2.1,
+     4.6,
+     2.9
+    ]
+   ],
+   "bytes": 467001,
+   "kbps": 47
+  },
+  "stage_pyro_maw": {
+   "file": "assets/audio/music/generated/stage_pyro_maw.ogg",
+   "kind": "stage",
+   "owner": "pyro_maw",
+   "seed": 2102,
+   "bpm": 154,
+   "key": {
+    "tonic": 64,
+    "scale": "phrygian"
+   },
+   "introBars": 4,
+   "loopBars": 40,
+   "seconds": 71.791,
+   "sampleRate": 32000,
+   "barSeconds": 1.5585,
+   "loopStart": 9.351,
+   "loopEnd": 71.691,
+   "seamDb": [
+    -72.5
+   ],
+   "loudnessLufs": -15.99,
+   "truePeakDbtp": -2.68,
+   "rangeLu": 3.2,
+   "masterEqDb": [
+    [
+     -1.2,
+     1.5,
+     -0.3,
+     2.5,
+     4.9,
+     2
+    ]
+   ],
+   "bytes": 469122,
+   "kbps": 52
+  },
+  "stage_tide_reaver": {
+   "file": "assets/audio/music/generated/stage_tide_reaver.ogg",
+   "kind": "stage",
+   "owner": "tide_reaver",
+   "seed": 2103,
+   "bpm": 124,
+   "key": {
+    "tonic": 60,
+    "scale": "dorian"
+   },
+   "introBars": 2,
+   "loopBars": 40,
+   "seconds": 85.262,
+   "sampleRate": 32000,
+   "barSeconds": 1.9355,
+   "loopStart": 7.742,
+   "loopEnd": 85.162,
+   "seamDb": [
+    -63.4
+   ],
+   "loudnessLufs": -16.01,
+   "truePeakDbtp": -2.49,
+   "rangeLu": 3.9,
+   "masterEqDb": [
+    [
+     0.8,
+     3.9,
+     -1.5,
+     0,
+     5,
+     2.8
+    ]
+   ],
+   "bytes": 543425,
+   "kbps": 51
+  },
+  "stage_volt_hopper": {
+   "file": "assets/audio/music/generated/stage_volt_hopper.ogg",
+   "kind": "stage",
+   "owner": "volt_hopper",
+   "seed": 2104,
+   "bpm": 170,
+   "key": {
+    "tonic": 66,
+    "scale": "aeolian"
+   },
+   "introBars": 4,
+   "loopBars": 48,
+   "seconds": 76.348,
+   "sampleRate": 32000,
+   "barSeconds": 1.412,
+   "loopStart": 8.472,
+   "loopEnd": 76.248,
+   "seamDb": [
+    -64.2
+   ],
+   "loudnessLufs": -16.04,
+   "truePeakDbtp": -3.18,
+   "rangeLu": 3.7,
+   "masterEqDb": [
+    [
+     0.4,
+     3,
+     -0.9,
+     0.6,
+     3.6,
+     -0.8
+    ]
+   ],
+   "bytes": 453470,
+   "kbps": 48
+  },
+  "stage_basalt_titan": {
+   "file": "assets/audio/music/generated/stage_basalt_titan.ogg",
+   "kind": "stage",
+   "owner": "basalt_titan",
+   "seed": 2105,
+   "bpm": 112,
+   "key": {
+    "tonic": 57,
+    "scale": "aeolian"
+   },
+   "introBars": 2,
+   "loopBars": 32,
+   "seconds": 77.248,
+   "sampleRate": 32000,
+   "barSeconds": 2.143,
+   "loopStart": 8.572,
+   "loopEnd": 77.148,
+   "seamDb": [
+    -75
+   ],
+   "loudnessLufs": -16,
+   "truePeakDbtp": -2.97,
+   "rangeLu": 2,
+   "masterEqDb": [
+    [
+     2.4,
+     1.1,
+     -1.5,
+     2.6,
+     5,
+     4.8
+    ]
+   ],
+   "bytes": 450065,
+   "kbps": 47
+  },
+  "stage_ferro_blade": {
+   "file": "assets/audio/music/generated/stage_ferro_blade.ogg",
+   "kind": "stage",
+   "owner": "ferro_blade",
+   "seed": 2106,
+   "bpm": 150,
+   "key": {
+    "tonic": 61,
+    "scale": "aeolian"
+   },
+   "introBars": 4,
+   "loopBars": 40,
+   "seconds": 73.7,
+   "sampleRate": 32000,
+   "barSeconds": 1.6,
+   "loopStart": 9.6,
+   "loopEnd": 73.6,
+   "seamDb": [
+    -73.6
+   ],
+   "loudnessLufs": -15.98,
+   "truePeakDbtp": -4.43,
+   "rangeLu": 2.5,
+   "masterEqDb": [
+    [
+     1.2,
+     2.4,
+     -1.2,
+     1.5,
+     4.8,
+     2
+    ]
+   ],
+   "bytes": 485267,
+   "kbps": 53
+  },
+  "stage_mire_wraith": {
+   "file": "assets/audio/music/generated/stage_mire_wraith.ogg",
+   "kind": "stage",
+   "owner": "mire_wraith",
+   "seed": 2107,
+   "bpm": 104,
+   "key": {
+    "tonic": 59,
+    "scale": "phrygian"
+   },
+   "introBars": 2,
+   "loopBars": 32,
+   "seconds": 83.17,
+   "sampleRate": 32000,
+   "barSeconds": 2.3075,
+   "loopStart": 9.23,
+   "loopEnd": 83.07,
+   "seamDb": [
+    -66.6
+   ],
+   "loudnessLufs": -16.01,
+   "truePeakDbtp": -1.69,
+   "rangeLu": 3.2,
+   "masterEqDb": [
+    [
+     -0.7,
+     2.8,
+     -1.6,
+     2.8,
+     5,
+     3.2
+    ]
+   ],
+   "bytes": 472831,
+   "kbps": 45
+  },
+  "stage_gale_vixen": {
+   "file": "assets/audio/music/generated/stage_gale_vixen.ogg",
+   "kind": "stage",
+   "owner": "gale_vixen",
+   "seed": 2108,
+   "bpm": 162,
+   "key": {
+    "tonic": 65,
+    "scale": "lydian"
+   },
+   "introBars": 4,
+   "loopBars": 48,
+   "seconds": 80.101,
+   "sampleRate": 32000,
+   "barSeconds": 1.4815,
+   "loopStart": 8.889,
+   "loopEnd": 80.001,
+   "seamDb": [
+    -66.9
+   ],
+   "loudnessLufs": -16.02,
+   "truePeakDbtp": -4.61,
+   "rangeLu": 2,
+   "masterEqDb": [
+    [
+     1.9,
+     4,
+     -1.5,
+     0,
+     3.8,
+     0.6
+    ]
+   ],
+   "bytes": 493248,
+   "kbps": 49
+  },
+  "stage_glacier_ronin": {
+   "file": "assets/audio/music/generated/stage_glacier_ronin.ogg",
+   "kind": "stage",
+   "owner": "glacier_ronin",
+   "seed": 2109,
+   "bpm": 120,
+   "key": {
+    "tonic": 62,
+    "scale": "aeolian"
+   },
+   "introBars": 2,
+   "loopBars": 40,
+   "seconds": 88.1,
+   "sampleRate": 32000,
+   "barSeconds": 2,
+   "loopStart": 8,
+   "loopEnd": 88,
+   "seamDb": [
+    -64.8
+   ],
+   "loudnessLufs": -16.05,
+   "truePeakDbtp": -2.61,
+   "rangeLu": 5.1,
+   "masterEqDb": [
+    [
+     0,
+     4,
+     -1,
+     -0.2,
+     3.8,
+     4.3
+    ]
+   ],
+   "bytes": 552472,
+   "kbps": 50
+  },
+  "stage_omega_fortress": {
+   "file": "assets/audio/music/generated/stage_omega_fortress.ogg",
+   "kind": "stage",
+   "owner": "omega_fortress",
+   "seed": 2110,
+   "bpm": 144,
+   "key": {
+    "tonic": 62,
+    "scale": "aeolian"
+   },
+   "introBars": 4,
+   "loopBars": 40,
+   "seconds": 76.759,
+   "sampleRate": 32000,
+   "barSeconds": 1.6665,
+   "loopStart": 9.999,
+   "loopEnd": 76.659,
+   "seamDb": [
+    -74.9
+   ],
+   "loudnessLufs": -15.97,
+   "truePeakDbtp": -3.5,
+   "rangeLu": 3.9,
+   "masterEqDb": [
+    [
+     0.3,
+     2.4,
+     -1,
+     1.6,
+     4.7,
+     2.3
+    ]
+   ],
+   "bytes": 466890,
+   "kbps": 49
+  },
+  "boss_sentinel_rook": {
+   "file": "assets/audio/music/generated/boss_sentinel_rook.ogg",
+   "kind": "boss",
+   "owner": "sentinel_rook",
+   "seed": 2201,
+   "bpm": 150,
+   "key": {
+    "tonic": 62,
+    "scale": "aeolian"
+   },
+   "introBars": 2,
+   "loopBars": 16,
+   "seconds": 61,
+   "sampleRate": 32000,
+   "barSeconds": 1.6,
+   "loopStart": 6.4,
+   "loopEnd": 32,
+   "phaseTwo": {
+    "from": 32.1,
+    "loopStart": 35.3,
+    "loopEnd": 60.9
+   },
+   "seamDb": [
+    -69.1,
+    -72.7
+   ],
+   "loudnessLufs": -15.95,
+   "truePeakDbtp": -3.56,
+   "rangeLu": 4.3,
+   "masterEqDb": [
+    [
+     3.4,
+     3.7,
+     -1.5,
+     0.6,
+     3,
+     0.5
+    ],
+    [
+     -4.3,
+     -0.5,
+     -0.8,
+     6,
+     5.5,
+     3.4
+    ]
+   ],
+   "bytes": 408032,
+   "kbps": 54
+  },
+  "boss_pyro_maw": {
+   "file": "assets/audio/music/generated/boss_pyro_maw.ogg",
+   "kind": "boss",
+   "owner": "pyro_maw",
+   "seed": 2211,
+   "bpm": 164,
+   "key": {
+    "tonic": 64,
+    "scale": "phrygian"
+   },
+   "introBars": 2,
+   "loopBars": 16,
+   "seconds": 55.813,
+   "sampleRate": 32000,
+   "barSeconds": 1.4635,
+   "loopStart": 5.854,
+   "loopEnd": 29.27,
+   "phaseTwo": {
+    "from": 29.37,
+    "loopStart": 32.297,
+    "loopEnd": 55.713
+   },
+   "seamDb": [
+    -65.8,
+    -70.6
+   ],
+   "loudnessLufs": -15.96,
+   "truePeakDbtp": -3.96,
+   "rangeLu": 3.7,
+   "masterEqDb": [
+    [
+     0.8,
+     2.5,
+     0,
+     0.7,
+     3.7,
+     0.6
+    ],
+    [
+     -4.5,
+     -0.9,
+     -0.1,
+     5.5,
+     5.6,
+     3.6
+    ]
+   ],
+   "bytes": 368674,
+   "kbps": 53
+  },
+  "boss_tide_reaver": {
+   "file": "assets/audio/music/generated/boss_tide_reaver.ogg",
+   "kind": "boss",
+   "owner": "tide_reaver",
+   "seed": 2221,
+   "bpm": 156,
+   "key": {
+    "tonic": 60,
+    "scale": "aeolian"
+   },
+   "introBars": 2,
+   "loopBars": 16,
+   "seconds": 58.663,
+   "sampleRate": 32000,
+   "barSeconds": 1.5385,
+   "loopStart": 6.154,
+   "loopEnd": 30.77,
+   "phaseTwo": {
+    "from": 30.87,
+    "loopStart": 33.947,
+    "loopEnd": 58.563
+   },
+   "seamDb": [
+    -66.8,
+    -68.4
+   ],
+   "loudnessLufs": -15.97,
+   "truePeakDbtp": -3.37,
+   "rangeLu": 3.8,
+   "masterEqDb": [
+    [
+     3.1,
+     2.3,
+     -0.2,
+     -1,
+     6,
+     0.7
+    ],
+    [
+     -4.2,
+     -0.5,
+     -0.4,
+     4.7,
+     6,
+     3.4
+    ]
+   ],
+   "bytes": 395202,
+   "kbps": 54
+  },
+  "boss_volt_hopper": {
+   "file": "assets/audio/music/generated/boss_volt_hopper.ogg",
+   "kind": "boss",
+   "owner": "volt_hopper",
+   "seed": 2231,
+   "bpm": 176,
+   "key": {
+    "tonic": 66,
+    "scale": "aeolian"
+   },
+   "introBars": 2,
+   "loopBars": 16,
+   "seconds": 52.013,
+   "sampleRate": 32000,
+   "barSeconds": 1.3635,
+   "loopStart": 5.454,
+   "loopEnd": 27.27,
+   "phaseTwo": {
+    "from": 27.37,
+    "loopStart": 30.097,
+    "loopEnd": 51.913
+   },
+   "seamDb": [
+    -70.3,
+    -73.6
+   ],
+   "loudnessLufs": -16.06,
+   "truePeakDbtp": -4.46,
+   "rangeLu": 4.1,
+   "masterEqDb": [
+    [
+     3.4,
+     3.6,
+     -0.5,
+     -1.5,
+     2.1,
+     -2.5
+    ],
+    [
+     -4.7,
+     0.8,
+     -0.4,
+     4.3,
+     5.8,
+     3.7
+    ]
+   ],
+   "bytes": 330192,
+   "kbps": 51
+  },
+  "boss_basalt_titan": {
+   "file": "assets/audio/music/generated/boss_basalt_titan.ogg",
+   "kind": "boss",
+   "owner": "basalt_titan",
+   "seed": 2241,
+   "bpm": 140,
+   "key": {
+    "tonic": 57,
+    "scale": "phrygian"
+   },
+   "introBars": 2,
+   "loopBars": 16,
+   "seconds": 65.351,
+   "sampleRate": 32000,
+   "barSeconds": 1.7145,
+   "loopStart": 6.858,
+   "loopEnd": 34.29,
+   "phaseTwo": {
+    "from": 34.39,
+    "loopStart": 37.819,
+    "loopEnd": 65.251
+   },
+   "seamDb": [
+    -66.3,
+    -71
+   ],
+   "loudnessLufs": -15.95,
+   "truePeakDbtp": -3.19,
+   "rangeLu": 4.1,
+   "masterEqDb": [
+    [
+     3.6,
+     2.1,
+     -1,
+     1.1,
+     5.8,
+     1.2
+    ],
+    [
+     -4.9,
+     -0.2,
+     -0.6,
+     6,
+     5.8,
+     3.8
+    ]
+   ],
+   "bytes": 400196,
+   "kbps": 49
+  },
+  "boss_ferro_blade": {
+   "file": "assets/audio/music/generated/boss_ferro_blade.ogg",
+   "kind": "boss",
+   "owner": "ferro_blade",
+   "seed": 2251,
+   "bpm": 168,
+   "key": {
+    "tonic": 61,
+    "scale": "aeolian"
+   },
+   "introBars": 2,
+   "loopBars": 16,
+   "seconds": 54.483,
+   "sampleRate": 32000,
+   "barSeconds": 1.4285,
+   "loopStart": 5.714,
+   "loopEnd": 28.57,
+   "phaseTwo": {
+    "from": 28.67,
+    "loopStart": 31.527,
+    "loopEnd": 54.383
+   },
+   "seamDb": [
+    -70.3,
+    -75.8
+   ],
+   "loudnessLufs": -15.98,
+   "truePeakDbtp": -3.98,
+   "rangeLu": 3.7,
+   "masterEqDb": [
+    [
+     2.9,
+     4.5,
+     -1.3,
+     -0.9,
+     4.1,
+     1
+    ],
+    [
+     -4.1,
+     1.4,
+     -1,
+     4.3,
+     6,
+     4.3
+    ]
+   ],
+   "bytes": 356883,
+   "kbps": 52
+  },
+  "boss_mire_wraith": {
+   "file": "assets/audio/music/generated/boss_mire_wraith.ogg",
+   "kind": "boss",
+   "owner": "mire_wraith",
+   "seed": 2261,
+   "bpm": 146,
+   "key": {
+    "tonic": 59,
+    "scale": "phrygian"
+   },
+   "introBars": 2,
+   "loopBars": 16,
+   "seconds": 62.672,
+   "sampleRate": 32000,
+   "barSeconds": 1.644,
+   "loopStart": 6.576,
+   "loopEnd": 32.88,
+   "phaseTwo": {
+    "from": 32.98,
+    "loopStart": 36.268,
+    "loopEnd": 62.572
+   },
+   "seamDb": [
+    -62.8,
+    -68.1
+   ],
+   "loudnessLufs": -15.95,
+   "truePeakDbtp": -3.1,
+   "rangeLu": 4.2,
+   "masterEqDb": [
+    [
+     3.6,
+     3.7,
+     -1.4,
+     -0.4,
+     5.5,
+     2.4
+    ],
+    [
+     -4.8,
+     0.9,
+     -1.1,
+     5.2,
+     6,
+     4.3
+    ]
+   ],
+   "bytes": 407016,
+   "kbps": 52
+  },
+  "boss_gale_vixen": {
+   "file": "assets/audio/music/generated/boss_gale_vixen.ogg",
+   "kind": "boss",
+   "owner": "gale_vixen",
+   "seed": 2271,
+   "bpm": 172,
+   "key": {
+    "tonic": 65,
+    "scale": "dorian"
+   },
+   "introBars": 2,
+   "loopBars": 16,
+   "seconds": 53.229,
+   "sampleRate": 32000,
+   "barSeconds": 1.3955,
+   "loopStart": 5.582,
+   "loopEnd": 27.91,
+   "phaseTwo": {
+    "from": 28.01,
+    "loopStart": 30.801,
+    "loopEnd": 53.129
+   },
+   "seamDb": [
+    -68.9,
+    -71.6
+   ],
+   "loudnessLufs": -15.98,
+   "truePeakDbtp": -4.21,
+   "rangeLu": 4.1,
+   "masterEqDb": [
+    [
+     2.9,
+     2.9,
+     -0.2,
+     -1.1,
+     2.3,
+     -1.7
+    ],
+    [
+     -5.6,
+     0.2,
+     0.1,
+     4.7,
+     5.4,
+     3.7
+    ]
+   ],
+   "bytes": 339249,
+   "kbps": 51
+  },
+  "boss_glacier_ronin": {
+   "file": "assets/audio/music/generated/boss_glacier_ronin.ogg",
+   "kind": "boss",
+   "owner": "glacier_ronin",
+   "seed": 2281,
+   "bpm": 152,
+   "key": {
+    "tonic": 62,
+    "scale": "aeolian"
+   },
+   "introBars": 2,
+   "loopBars": 16,
+   "seconds": 60.202,
+   "sampleRate": 32000,
+   "barSeconds": 1.579,
+   "loopStart": 6.316,
+   "loopEnd": 31.58,
+   "phaseTwo": {
+    "from": 31.68,
+    "loopStart": 34.838,
+    "loopEnd": 60.102
+   },
+   "seamDb": [
+    -72.6,
+    -76.3
+   ],
+   "loudnessLufs": -15.96,
+   "truePeakDbtp": -4.1,
+   "rangeLu": 3.9,
+   "masterEqDb": [
+    [
+     4.7,
+     4.1,
+     -1.2,
+     -1.9,
+     4,
+     1
+    ],
+    [
+     -4.2,
+     -0.6,
+     -0.6,
+     5.8,
+     5.6,
+     3.4
+    ]
+   ],
+   "bytes": 402453,
+   "kbps": 53
+  },
+  "boss_omega_core": {
+   "file": "assets/audio/music/generated/boss_omega_core.ogg",
+   "kind": "boss",
+   "owner": "omega_core",
+   "seed": 2291,
+   "bpm": 160,
+   "key": {
+    "tonic": 62,
+    "scale": "aeolian"
+   },
+   "introBars": 2,
+   "loopBars": 16,
+   "seconds": 57.2,
+   "sampleRate": 32000,
+   "barSeconds": 1.5,
+   "loopStart": 6,
+   "loopEnd": 30,
+   "phaseTwo": {
+    "from": 30.1,
+    "loopStart": 33.1,
+    "loopEnd": 57.1
+   },
+   "seamDb": [
+    -71.1,
+    -75.4
+   ],
+   "loudnessLufs": -15.97,
+   "truePeakDbtp": -2.7,
+   "rangeLu": 3.3,
+   "masterEqDb": [
+    [
+     1,
+     4,
+     -0.4,
+     -0.9,
+     4.5,
+     0.6
+    ],
+    [
+     -3.6,
+     0,
+     -1.1,
+     5.7,
+     5.7,
+     3.4
+    ]
+   ],
+   "bytes": 376188,
+   "kbps": 53
+  },
+  "title": {
+   "file": "assets/audio/music/generated/title.ogg",
+   "kind": "story",
+   "owner": "title",
+   "seed": 2301,
+   "bpm": 132,
+   "key": {
+    "tonic": 62,
+    "scale": "aeolian"
+   },
+   "introBars": 2,
+   "loopBars": 24,
+   "seconds": 51.004,
+   "sampleRate": 32000,
+   "barSeconds": 1.818,
+   "loopStart": 7.272,
+   "loopEnd": 50.904,
+   "seamDb": [
+    -65.3
+   ],
+   "loudnessLufs": -15.99,
+   "truePeakDbtp": -2.96,
+   "rangeLu": 3.8,
+   "masterEqDb": [
+    [
+     1.8,
+     2.3,
+     -1.4,
+     1.7,
+     4.3,
+     3.4
+    ]
+   ],
+   "bytes": 306698,
+   "kbps": 48
+  },
+  "stage_select": {
+   "file": "assets/audio/music/generated/stage_select.ogg",
+   "kind": "story",
+   "owner": "stage_select",
+   "seed": 2302,
+   "bpm": 118,
+   "key": {
+    "tonic": 57,
+    "scale": "dorian"
+   },
+   "introBars": 2,
+   "loopBars": 24,
+   "seconds": 57.052,
+   "sampleRate": 32000,
+   "barSeconds": 2.034,
+   "loopStart": 8.136,
+   "loopEnd": 56.952,
+   "seamDb": [
+    -79.5
+   ],
+   "loudnessLufs": -15.96,
+   "truePeakDbtp": -1.54,
+   "rangeLu": 1.7,
+   "masterEqDb": [
+    [
+     -3.8,
+     1.2,
+     1.3,
+     3.9,
+     0.7,
+     -3
+    ]
+   ],
+   "bytes": 378097,
+   "kbps": 53
+  },
+  "prologue": {
+   "file": "assets/audio/music/generated/prologue.ogg",
+   "kind": "story",
+   "owner": "prologue",
+   "seed": 2303,
+   "bpm": 84,
+   "key": {
+    "tonic": 62,
+    "scale": "aeolian"
+   },
+   "introBars": 0,
+   "loopBars": 16,
+   "seconds": 51.526,
+   "sampleRate": 32000,
+   "barSeconds": 2.857,
+   "loopStart": 5.714,
+   "loopEnd": 51.426,
+   "seamDb": [
+    -66.7
+   ],
+   "loudnessLufs": -16.04,
+   "truePeakDbtp": -4.43,
+   "rangeLu": 2,
+   "masterEqDb": [
+    [
+     -0.8,
+     2.5,
+     -2.5,
+     1.2,
+     2.5,
+     2.5
+    ]
+   ],
+   "bytes": 255656,
+   "kbps": 40
+  },
+  "game_over": {
+   "file": "assets/audio/music/generated/game_over.ogg",
+   "kind": "story",
+   "owner": "game_over",
+   "seed": 2304,
+   "bpm": 88,
+   "key": {
+    "tonic": 57,
+    "scale": "aeolian"
+   },
+   "introBars": 0,
+   "loopBars": 8,
+   "seconds": 27.375,
+   "sampleRate": 32000,
+   "barSeconds": 2.7275,
+   "loopStart": 5.455,
+   "loopEnd": 27.275,
+   "seamDb": [
+    -68.9
+   ],
+   "loudnessLufs": -16.04,
+   "truePeakDbtp": -4.86,
+   "rangeLu": 1,
+   "masterEqDb": [
+    [
+     -2.5,
+     2.5,
+     -1.9,
+     1.7,
+     2.5,
+     2.5
+    ]
+   ],
+   "bytes": 138407,
+   "kbps": 40
+  },
+  "victory": {
+   "file": "assets/audio/music/generated/victory.ogg",
+   "kind": "one_shot",
+   "owner": "victory",
+   "seed": 2305,
+   "bpm": 150,
+   "key": {
+    "tonic": 62,
+    "scale": "aeolian"
+   },
+   "introBars": 0,
+   "loopBars": 4,
+   "seconds": 8,
+   "sampleRate": 32000,
+   "barSeconds": 1.6,
+   "oneShot": true,
+   "seamDb": null,
+   "loudnessLufs": -16,
+   "truePeakDbtp": -4.86,
+   "rangeLu": 3.9,
+   "masterEqDb": [
+    [
+     3.3,
+     5,
+     -2.7,
+     1.3,
+     5,
+     2.2
+    ]
+   ],
+   "bytes": 46574,
+   "kbps": 47
+  },
+  "results": {
+   "file": "assets/audio/music/generated/results.ogg",
+   "kind": "story",
+   "owner": "results",
+   "seed": 2306,
+   "bpm": 118,
+   "key": {
+    "tonic": 62,
+    "scale": "major"
+   },
+   "introBars": 0,
+   "loopBars": 8,
+   "seconds": 20.44,
+   "sampleRate": 32000,
+   "barSeconds": 2.034,
+   "loopStart": 4.068,
+   "loopEnd": 20.34,
+   "seamDb": [
+    -75.6
+   ],
+   "loudnessLufs": -16.06,
+   "truePeakDbtp": -1.69,
+   "rangeLu": 1,
+   "masterEqDb": [
+    [
+     -4,
+     2.1,
+     -0.5,
+     4,
+     4,
+     2
+    ]
+   ],
+   "bytes": 143959,
+   "kbps": 56
+  },
+  "ending": {
+   "file": "assets/audio/music/generated/ending.ogg",
+   "kind": "story",
+   "owner": "ending",
+   "seed": 2307,
+   "bpm": 96,
+   "key": {
+    "tonic": 62,
+    "scale": "major"
+   },
+   "introBars": 2,
+   "loopBars": 16,
+   "seconds": 50.1,
+   "sampleRate": 32000,
+   "barSeconds": 2.5,
+   "loopStart": 10,
+   "loopEnd": 50,
+   "seamDb": [
+    -68.4
+   ],
+   "loudnessLufs": -16,
+   "truePeakDbtp": -1.53,
+   "rangeLu": 3.4,
+   "masterEqDb": [
+    [
+     1.4,
+     2.6,
+     -1.7,
+     1.5,
+     4,
+     3.3
+    ]
+   ],
+   "bytes": 291895,
+   "kbps": 47
+  },
+  "credits": {
+   "file": "assets/audio/music/generated/credits.ogg",
+   "kind": "story",
+   "owner": "credits",
+   "seed": 2308,
+   "bpm": 140,
+   "key": {
+    "tonic": 64,
+    "scale": "aeolian"
+   },
+   "introBars": 2,
+   "loopBars": 40,
+   "seconds": 75.538,
+   "sampleRate": 32000,
+   "barSeconds": 1.7145,
+   "loopStart": 6.858,
+   "loopEnd": 75.438,
+   "seamDb": [
+    -75.9
+   ],
+   "loudnessLufs": -16.01,
+   "truePeakDbtp": -4.51,
+   "rangeLu": 2.5,
+   "masterEqDb": [
+    [
+     0.8,
+     2.7,
+     -1.1,
+     1.1,
+     4,
+     1.1
+    ]
+   ],
+   "bytes": 459603,
+   "kbps": 49
   }
+ }
 }
