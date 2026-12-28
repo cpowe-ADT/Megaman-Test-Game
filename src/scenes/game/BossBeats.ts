@@ -1,6 +1,7 @@
 import type Phaser from 'phaser'
 import AudioService from '../../audio'
 import { BossProjectileController, resolveBossMuzzleY } from '../../boss/framework/BossProjectileController'
+import { BOSS_INTRO_TIMING } from '../../boss/fightBeats'
 import { HAZARD_PIECES_BY_ATTACK, type BossHazardId } from '../../boss/hazards/hazardSpawners'
 import { getBossAttackCombatProfile } from '../../bosses/bossCombatProfiles'
 import type { BossId } from '../../bosses/types'
@@ -105,7 +106,7 @@ export class BossBeats {
     this.listening = true
     const onInterrupted = (event: { attackId?: string }) => host.bossProjectileController?.cancelPendingAttack(String(event?.attackId ?? ''))
     const onPhase = (event: { phaseIndex?: number; phaseData?: { desperation?: boolean } }) => {
-      // Phase two (and any later phase) crossfades the boss track to its phase-two layer; a no-op after the first.
+      // Phase two (and any later phase) jumps to the song's phase-two half on the next bar line; a no-op after the first.
       if (Number(event?.phaseIndex ?? 0) >= 1) AudioService.setMusicPhase(2)
       if (event?.phaseData?.desperation) this.presentation.beginDesperation()
       if (event?.phaseIndex === 1) host.storyDirector?.onBossPhaseTwo()
@@ -262,7 +263,8 @@ export class BossBeats {
     host.bossEncounterActive = true
     host.lockBossGate()
     host.applyBossRoomCameraLock()
-    AudioService.playMusic(host, 'boss', { bossId: host.bossController?.blueprint.id })
+    // The song's downbeat lands when the WARNING ends.
+    AudioService.playMusic(host, 'boss', { bossId: host.bossController?.blueprint.id, delayMs: BOSS_INTRO_TIMING.warningMs })
     AudioService.playSfx('boss_activate')
     const phase = host.bossController?.currentPhase
     if (phase) {
@@ -356,7 +358,7 @@ export class BossBeats {
     this.presentation.playDeath(
       () => host.disableBossCombatActors(),
       () => {
-        AudioService.playSfx('stage_clear')
+        AudioService.playMusic(host, 'victory')
         if (host.storyDirector) {
           host.storyDirector.playBossDefeat(showVictory)
         } else {

@@ -76,6 +76,8 @@ export class StageClearCards {
     this.close()
     this.options = options
     this.shown = []
+    // The fanfare finishes first; this bed carries the cards until Stage Select.
+    AudioService.playMusic(this.scene, 'results')
     this.unbind = bindMenuConfirmCancel(this.scene, { onConfirm: () => this.confirm(), onCancel: () => this.confirm() })
     this.enter(options.reward ? 'weapon_get' : 'results')
   }

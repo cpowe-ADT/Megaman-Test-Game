@@ -40,7 +40,7 @@ export default class GameOverScene extends Phaser.Scene {
     this.index = 0
     this.decided = false
     Save.addGameOver(data.stageId)
-    AudioService.playMusic(this, 'title')
+    AudioService.playMusic(this, 'game_over')
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => AudioService.onSceneShutdown(this))
 
     const { width, height } = GAME_SIZE

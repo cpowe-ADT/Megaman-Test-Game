@@ -113,6 +113,7 @@ export class DialogueOverlayController {
     this.playback.start(lines)
     this.nextAdvanceAtMs = this.scene.time.now + 160
     this.container.setVisible(true)
+    AudioService.setMusicDuck('dialogue', true)
     this.render()
   }
 
@@ -156,6 +157,7 @@ export class DialogueOverlayController {
 
   destroy(): void {
     this.onComplete = null
+    AudioService.setMusicDuck('dialogue', false)
     this.container.destroy(true)
   }
 
@@ -165,6 +167,7 @@ export class DialogueOverlayController {
       return
     }
     this.container.setVisible(false)
+    AudioService.setMusicDuck('dialogue', false)
     if (this.completing) return
     this.completing = true
     const complete = this.onComplete

@@ -16,8 +16,8 @@ test('only the playing track and the requested track stay decoded', () => {
 })
 
 test('decoded size is four bytes per sample per channel', () => {
-  // 152s stereo at 48kHz, the boss loop: about 58MB held while it plays.
-  assert.equal(decodedAudioBytes({ length: 152 * 48000, numberOfChannels: 2 }), 58_368_000)
+  // 80s stereo at 32kHz, a stage song: about 20MB held while it plays.
+  assert.equal(decodedAudioBytes({ length: 80 * 32000, numberOfChannels: 2 }), 20_480_000)
 })
 
 function fakeGame() {
@@ -55,7 +55,7 @@ test('the loader decodes a track once, shares concurrent requests, and evicts on
   try {
     const { game, cache, removedSounds, decodes } = fakeGame()
     const loader = new MusicTrackLoader()
-    const asset = { key: 'bgm_stage_loop', path: 'assets/audio/music/stage_loop.ogg', volume: 0.34 }
+    const asset = { key: 'bgm_stage_loop', path: 'assets/audio/music/stage_loop.ogg', volume: 0.34, loop: {} }
     const [first, second] = await Promise.all([loader.load(game, asset), loader.load(game, asset)])
     assert.equal(first, true)
     assert.equal(second, true)
@@ -81,7 +81,7 @@ test('a failed fetch leaves music off without throwing', async () => {
   console.error = () => {}
   try {
     const { game, cache } = fakeGame()
-    const loaded = await new MusicTrackLoader().load(game, { key: 'bgm_boss_loop', path: 'missing.ogg', volume: 0.3 })
+    const loaded = await new MusicTrackLoader().load(game, { key: 'bgm_boss_loop', path: 'missing.ogg', volume: 0.3, loop: {} })
     assert.equal(loaded, false)
     assert.equal(cache.has('bgm_boss_loop'), false)
   } finally {

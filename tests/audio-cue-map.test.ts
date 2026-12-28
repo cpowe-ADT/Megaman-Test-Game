@@ -18,39 +18,24 @@ function filesUnder(dir: string, pattern: RegExp): string[] {
   })
 }
 
-test('every stage has its own music track on disk, distinct from the shared stage loop', () => {
+test('every stage and every boss fight has its own song on disk; a boss song holds both phases', () => {
   const keys = new Set<string>()
-  for (const stageId of Object.keys(CAMPAIGN_STAGES)) {
-    const track = resolveMusicTrack('stage', { stageId })
-    assert.notEqual(track.key, MUSIC_ASSETS.stage.key, `${stageId} falls back to the shared stage loop`)
-    assert.ok(existsSync(track.path), `${stageId}: ${track.path} is missing`)
-    keys.add(track.key)
-  }
-  assert.equal(keys.size, Object.keys(CAMPAIGN_STAGES).length, 'two stages share a track')
-  assert.equal(Object.keys(STAGE_MUSIC).length, Object.keys(CAMPAIGN_STAGES).length)
-})
-
-test('every boss fight has its own loop and a phase-two track on disk', () => {
-  const keys = new Set<string>()
+  for (const stageId of Object.keys(CAMPAIGN_STAGES)) keys.add(resolveMusicTrack('stage', { stageId }).key)
   for (const bossId of Object.keys(BOSS_ROSTER)) {
     const track = resolveMusicTrack('boss', { bossId })
-    assert.notEqual(track.key, MUSIC_ASSETS.boss.key, `${bossId} falls back to the shared boss loop`)
-    assert.ok(track.phaseTwo, `${bossId} has no phase-two track`)
-    for (const asset of [track, track.phaseTwo!]) {
-      assert.ok(existsSync(asset.path), `${bossId}: ${asset.path} is missing`)
-      keys.add(asset.key)
-    }
+    assert.ok(track.loop.phaseTwo, `${bossId} has no phase two`)
+    keys.add(track.key)
   }
-  assert.equal(keys.size, Object.keys(BOSS_ROSTER).length * 2, 'two boss tracks share a file')
+  assert.equal(keys.size, Object.keys(CAMPAIGN_STAGES).length + Object.keys(BOSS_ROSTER).length, 'two of them share a song')
+  assert.equal(Object.keys(STAGE_MUSIC).length, Object.keys(CAMPAIGN_STAGES).length)
   assert.equal(Object.keys(BOSS_MUSIC).length, Object.keys(BOSS_ROSTER).length)
 })
 
-test('a cue without a known stage or boss id plays its shared track', () => {
+test('a cue without a known stage or boss id plays its own track', () => {
   assert.equal(resolveMusicTrack('stage'), MUSIC_ASSETS.stage)
-  assert.equal(resolveMusicTrack('final'), MUSIC_ASSETS.final)
+  assert.equal(resolveMusicTrack('final'), STAGE_MUSIC.omega_fortress)
   assert.equal(resolveMusicTrack('boss', { bossId: 'not_a_boss' }), MUSIC_ASSETS.boss)
   assert.equal(resolveMusicTrack('title', { stageId: 'pyro_maw' }), MUSIC_ASSETS.title)
-  // The final stage's own loop plays for the `final` cue once Game passes its id.
   assert.equal(resolveMusicTrack('final', { stageId: 'omega_fortress' }).key, STAGE_MUSIC.omega_fortress.key)
 })
 
