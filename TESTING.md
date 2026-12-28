@@ -169,6 +169,7 @@ Do not break these without updating scripts and docs together:
 | `?startScene=StageSelect` | Selects the startup scene only in automation mode; ordinary launches keep the normal title flow. |
 | `?bossId=<id>` | Automation-only boss selection override; ordinary launches ignore it. |
 | `?bossIntro=on` | Part 13g: shows the pre-stage boss card under automation, which otherwise skips it by default (unlike `storyIntro`, which defaults on). A smoke that wants to see the card asks for it explicitly; every other scenario reaches `Game` in one frame as before. |
+| `?fx=on` / `?fx=off` | V11-11: weather, the vignette and the fades between scenes. They carry no game state, so automation runs without them and `fx=on` brings them back for captures; in play they are on and `fx=off` removes them. Reduced Flashing or the system's reduced-motion setting stills the weather. |
 
 The standard smoke and sweep URLs are `/?renderer=canvas&automation=1&startScene=StageSelect`; title scenarios omit `startScene`. Each run writes to a fresh timestamped run folder (`output/smoke-runs/<ts>`, `output/sweep-runs/<ts>`) rather than overwriting a prior run, and points the stable `output/web-game-smoke` / `output/mission-visual-sweep` symlink at it; `summary.json` also carries `runDir` with that path. Older run folders are not deleted automatically, so a focused run's evidence does not erase a prior full run's.
 

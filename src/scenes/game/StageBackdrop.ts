@@ -4,6 +4,7 @@ import { getCampaignStage } from '../../content/campaign'
 import { backdropHorizonY, backdropLayerSpans, skyBands, stageVerticalTop, tintColor, upperStoreyAlpha } from '../../stage/stageGeometry'
 import { hazardStripPattern } from '../../mechanics/mechanicsVisuals'
 import { killPitGaps } from '../../boss/bossRoomLayout'
+import { StageAtmosphere } from './StageAtmosphere'
 
 const PIT_SLAG_COLOR = 0xff5a1f
 const PIT_SLAG_SURFACE_COLOR = 0xffe08a
@@ -39,6 +40,7 @@ export class StageBackdrop {
   private followingCamera = false
   private graphics?: Phaser.GameObjects.Graphics
   private slag?: Phaser.GameObjects.Graphics
+  private atmosphere?: StageAtmosphere
 
   constructor(private readonly scene: Phaser.Scene) {}
 
@@ -60,6 +62,8 @@ export class StageBackdrop {
     this.graphics = undefined
     this.slag?.destroy()
     this.slag = undefined
+    this.atmosphere?.destroy()
+    this.atmosphere = undefined
   }
 
   render(stageId: string, worldWidth: number): void {
@@ -106,6 +110,7 @@ export class StageBackdrop {
       scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.clear, this)
       this.followingCamera = true
     }
+    this.atmosphere = new StageAtmosphere(scene, stageId)
     // A boss room channel (12f wave 6) has a bed under its cut: no kill-plane strip there.
     this.renderPitSlag(killPitGaps(stage.arena), height)
   }
