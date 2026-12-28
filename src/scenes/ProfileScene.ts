@@ -20,7 +20,7 @@ import { openNewCampaign } from './NewCampaignScene'
 import { resumeActiveSlot } from './Title'
 
 type Mode = 'slots' | 'used' | 'name'
-const USED_CHOICES = ['LOAD', 'OVERWRITE', 'BACK'] as const
+type UsedChoice = 'LOAD' | 'RESTORE' | 'OVERWRITE' | 'BACK'
 /** Keys the DOM handler owns; the action hub's confirm and cancel ignore the same press. */
 const KEYBOARD_GUARD_MS = 300
 
@@ -77,11 +77,16 @@ export class ProfileScene extends Phaser.Scene {
   }
 
   getDebugState(): { mode: Mode; slot: ProfileSlot; choice: string | null; name: string; cell: string; status: string } {
-    return { mode: this.mode, slot: this.slot(), choice: this.mode === 'used' ? USED_CHOICES[this.choice] ?? null : null, name: this.entry.name, cell: nameEntryCell(this.entry), status: this.status }
+    return { mode: this.mode, slot: this.slot(), choice: this.mode === 'used' ? this.usedChoices()[this.choice] ?? null : null, name: this.entry.name, cell: nameEntryCell(this.entry), status: this.status }
   }
 
   private slot(): ProfileSlot {
     return (this.cursor + 1) as ProfileSlot
+  }
+
+  /** RESTORE shows while the campaign this slot's new one replaced can still come back. */
+  private usedChoices(): UsedChoice[] {
+    return Profiles.previous(this.slot()) ? ['LOAD', 'RESTORE', 'OVERWRITE', 'BACK'] : ['LOAD', 'OVERWRITE', 'BACK']
   }
 
   private keyboardOwned(): boolean {
@@ -91,7 +96,7 @@ export class ProfileScene extends Phaser.Scene {
   private pad(dx: number, dy: number): void {
     AudioService.playSfx('ui_move')
     if (this.mode === 'slots') this.cursor = (this.cursor + dx + 3) % 3
-    else if (this.mode === 'used') this.choice = (this.choice + dx + USED_CHOICES.length) % USED_CHOICES.length
+    else if (this.mode === 'used') this.choice = (this.choice + dx + this.usedChoices().length) % this.usedChoices().length
     else this.entry = moveNameCursor(this.entry, dx, dy)
     this.render()
   }
@@ -122,8 +127,9 @@ export class ProfileScene extends Phaser.Scene {
       else { this.mode = 'used'; this.choice = 0; this.render() }
       return
     }
-    const picked = USED_CHOICES[this.choice]
+    const picked = this.usedChoices()[this.choice]
     if (picked === 'LOAD') this.loadSlot()
+    else if (picked === 'RESTORE') this.restoreSlot()
     else if (picked === 'OVERWRITE') this.openName()
     else { this.mode = 'slots'; this.render() }
   }
@@ -157,6 +163,13 @@ export class ProfileScene extends Phaser.Scene {
     if (meta?.campaignStarted) { resumeActiveSlot(this); return }
     Profiles.beginNew(this.slot(), meta?.pilotName ?? 'WREN')
     openNewCampaign(this, () => Profiles.cancelPending())
+  }
+
+  private restoreSlot(): void {
+    const pilotName = Profiles.previous(this.slot())?.pilotName
+    this.status = Profiles.restorePrevious(this.slot()) ? `RESTORED ${pilotName} TO SLOT ${this.slot()}` : 'THE BROWSER REFUSED TO RESTORE IT'
+    this.mode = 'slots'
+    this.render()
   }
 
   private exportSlot(): void {
@@ -245,12 +258,15 @@ export class ProfileScene extends Phaser.Scene {
     })
     if (this.mode === 'used') {
       const card = Profiles.cards()[this.cursor]
-      this.layer?.add(this.add.rectangle(width / 2, 186, 300, 34, 0x06142a, 0.98).setStrokeStyle(1, MENU_COLORS.cyan, 0.8))
-      this.text(width / 2, 177, `SLOT ${this.slot()}  ·  ${card?.pilotName ?? ''}`, 8, '#a9c9f2')
-      USED_CHOICES.forEach((label, index) => {
-        const x = width / 2 + (index - 1) * 90
+      const previous = Profiles.previous(this.slot())
+      this.layer?.add(this.add.rectangle(width / 2, 186, previous ? 330 : 300, 34, 0x06142a, 0.98).setStrokeStyle(1, MENU_COLORS.cyan, 0.8))
+      this.text(width / 2, 177, `SLOT ${this.slot()}  ·  ${card?.pilotName ?? ''}${previous ? `     RESTORE BRINGS BACK ${previous.pilotName}` : ''}`, 8, '#a9c9f2')
+      const choices = this.usedChoices()
+      const pitch = choices.length > 3 ? 80 : 90
+      choices.forEach((label, index) => {
+        const x = width / 2 + (index - (choices.length - 1) / 2) * pitch
         this.text(x, 193, index === this.choice ? `> ${label} <` : label, 10, index === this.choice ? '#5de1ff' : '#a9c9f2', PIXEL_FONT)
-        this.target(x, 190, 88, 26, () => { this.choice = index; this.confirm() })
+        this.target(x, 190, pitch - 2, 26, () => { this.choice = index; this.confirm() })
       })
       this.text(width / 2, 214, 'LEFT / RIGHT CHOOSE   ENTER CONFIRM   ESC BACK', 7, '#8faed8')
       return

@@ -188,6 +188,7 @@ export async function runTouchModeScenario(name, deps) {
     // 1 (continued): the same by finger alone. A tap chooses a card, a second tap on it starts the campaign.
     await tapAt(await titleRow('new_game'))
     await waitForState(page, (state) => state.scene === 'NewCampaign', 8000, 'tapping NEW GAME')
+    await waitForState(page, (state) => state.newCampaign?.confirmArmed === true, 8000, 'the difficulty cards listening')
     await tapAt({ x: 84, y: 100 })
     assert.equal(await page.evaluate(() => window.__phaserGame.scene.getScene('NewCampaign').model.difficulty), 'assist', 'a tap chooses a card')
     await capture('0b-difficulty-cards')

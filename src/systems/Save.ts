@@ -20,7 +20,7 @@ import { buildWeaponOrder } from '../content/weapons'
 import { DIALOGUE_REGISTRY } from '../content/dialogue/index'
 import { markStorySeen, sanitizeStoryFlags } from '../narrative/storyFlags'
 import { normalizeSubTankFill } from './subTanks'
-import { readsAsObject, removeCopies, removeStored, SAVE_NOTICE_TEXT, SaveNotices, SaveVault } from './saveStorage'
+import { dropPrevious, keepPrevious, readPrevious, readsAsObject, removeBackup, removeCopies, removeStored, SAVE_NOTICE_TEXT, SaveNotices, SaveVault } from './saveStorage'
 import { IDENTITY, setHeroCallsignResolver } from '../content/identity'
 import { normalizeOmegaRunFields } from '../content/omegaArchive'
 import type { BossId } from '../bosses/types'
@@ -29,6 +29,7 @@ import {
   DEFAULT_PILOT_NAME,
   exportFileName,
   isProfileSlot,
+  legacySaveStarted,
   loadProfiles,
   newProfileMeta,
   parseProfileExport,
@@ -464,11 +465,34 @@ const saveText = (normalized: SaveData): string => JSON.stringify({ ...normalize
 const persistKey = (key: string, data: SaveData): boolean => {
   const normalized = normalize(data)
   const storage = getStorage()
-  if (storage) return writeText(storage, key, saveText(normalized))
+  if (storage) {
+    const written = writeText(storage, key, saveText(normalized))
+    if (written && underway(normalized)) dropPrevious(storage, key)
+    return written
+  }
   memoryCaches.set(key, normalized)
   return true
 }
-/** A new campaign, a cleared one or an import: once it is safely written, nothing of the old one may come back. */
+/**
+ * Real progress: from here the campaign this one replaced is let go. Not the first write of all, which comes with the
+ * prologue, seconds after the mistake and before anyone could notice it.
+ */
+const underway = (save: LegacySaveHint): boolean => Boolean(save.tutorialCleared) || (save.clearedBosses?.length ?? 0) > 0
+
+/** Before a new campaign: copies the slot's started one aside. False when it could not be, and nothing may be replaced. */
+function keepReplaced(slot: ProfileSlot): boolean {
+  const storage = getStorage()
+  const key = slotSaveKey(slot)
+  const text = storage ? storedText(storage, key) : null
+  if (!storage || text === null) return true
+  const save = JSON.parse(text) as LegacySaveHint
+  if (!legacySaveStarted(save)) return true
+  const kept = readPrevious(storage, key, readsAsCampaign)
+  // Already kept, with its own pilot; and restarting a campaign that has barely begun must not push out the one it replaced.
+  if (kept && (!underway(save) || kept.save === JSON.stringify(save))) return true
+  return keepPrevious(storage, key, text, profilesState().slots[slot])
+}
+/** A cleared campaign or an import: once it is safely written, nothing of the old one may come back. */
 const replaceKey = (key: string, data: SaveData): void => {
   vault.forget(key)
   const written = persistKey(key, data)
@@ -542,8 +566,16 @@ export const Save = {
     }
     return true
   },
-  startNewCampaign(options: { mode?: ProgressionMode; seed?: string; difficulty?: Difficulty } = {}): void {
-    replaceKey(activeKey(), { ...FALLBACK, stats: freshStatistics(), difficulty: options.difficulty ?? 'normal', ...createFreshProgressionState(options.seed ?? 'classic', options.mode ?? 'classic') })
+  /** Writes a new campaign over the active slot. False, with nothing changed, when the one it replaces could not be kept. */
+  startNewCampaign(options: { mode?: ProgressionMode; seed?: string; difficulty?: Difficulty } = {}): boolean {
+    const slot = profilesState().activeSlot
+    if (!keepReplaced(slot)) return false
+    const key = slotSaveKey(slot)
+    vault.forget(key)
+    const written = persistKey(key, { ...FALLBACK, stats: freshStatistics(), difficulty: options.difficulty ?? 'normal', ...createFreshProgressionState(options.seed ?? 'classic', options.mode ?? 'classic') })
+    const storage = getStorage()
+    if (written && storage) removeBackup(storage, key)
+    return true
   },
   addWeapon(weaponId: string): void {
     if (!weaponId) {
@@ -646,13 +678,22 @@ function rawSlotSave(slot: ProfileSlot): SlotSaveHint | null {
   }
 }
 
+/** The stored list, plus a pilot for any slot whose own save holds a campaign the list does not know (a lost or older list). */
+function readProfiles(text: string | null): ProfilesState {
+  const now = Date.now()
+  return PROFILE_SLOTS.reduce((state, slot) => {
+    if (state.slots[slot] || !legacySaveStarted(rawSlotSave(slot))) return state
+    return withSlot(state, { ...newProfileMeta(slot, DEFAULT_PILOT_NAME, now), campaignStarted: true, controlsSeen: true })
+  }, loadProfiles(text, rawSlotSave(1), now))
+}
+
 function profilesState(): ProfilesState {
   if (!getStorage()) {
-    profilesCache ??= { text: null, state: loadProfiles(null, rawSlotSave(1), Date.now()) }
+    profilesCache ??= { text: null, state: readProfiles(null) }
     return profilesCache.state
   }
   const text = readStorageText(PROFILES_KEY)
-  if (!profilesCache || profilesCache.text !== text) profilesCache = { text, state: loadProfiles(text, rawSlotSave(1), Date.now()) }
+  if (!profilesCache || profilesCache.text !== text) profilesCache = { text, state: readProfiles(text) }
   sessionSlot ??= profilesCache.state.activeSlot
   if (profilesCache.state.activeSlot !== sessionSlot) profilesCache = { text, state: { ...profilesCache.state, activeSlot: sessionSlot } }
   return profilesCache.state
@@ -712,10 +753,10 @@ export const Profiles = {
   },
   /** Whether any slot holds a campaign: the first NEW GAME skips the slot picker. */
   anyStarted(): boolean {
-    return Object.values(profilesState().slots).some((meta) => meta?.campaignStarted)
+    return PROFILE_SLOTS.some((slot) => Profiles.slotStarted(slot))
   },
   slotStarted(slot: ProfileSlot): boolean {
-    return Boolean(profilesState().slots[slot]?.campaignStarted)
+    return Boolean(profilesState().slots[slot]?.campaignStarted) || legacySaveStarted(rawSlotSave(slot))
   },
   /** LOAD on a used card: the slot becomes active and CONTINUE resumes it. */
   select(slot: ProfileSlot): void {
@@ -731,18 +772,41 @@ export const Profiles = {
   pending(): { slot: ProfileSlot; pilotName: string } | null {
     return pendingProfile ? { ...pendingProfile } : null
   },
-  /** NEW CAMPAIGN start: a pending pilot takes its slot; the campaign counts as started. */
-  commitNewCampaign(): void {
+  /** The campaign the slot's new one replaced, while it can still come back (until the new one has real progress). */
+  previous(slot: ProfileSlot): { pilotName: string } | null {
+    const storage = getStorage()
+    const previous = storage ? readPrevious<ProfileMeta>(storage, slotSaveKey(slot), readsAsCampaign) : null
+    return previous ? { pilotName: previous.profile?.pilotName ?? DEFAULT_PILOT_NAME } : null
+  },
+  /** Puts the replaced campaign and its pilot back, in place of the barely begun one. False when it could not be written. */
+  restorePrevious(slot: ProfileSlot): boolean {
+    const storage = getStorage()
+    const key = slotSaveKey(slot)
+    const previous = storage ? readPrevious<ProfileMeta>(storage, key, readsAsCampaign) : null
+    if (!storage || !previous) return false
+    vault.forget(key)
+    if (!writeText(storage, key, previous.save)) return false
+    const meta = previous.profile ?? { ...newProfileMeta(slot, DEFAULT_PILOT_NAME, Date.now()), campaignStarted: true }
+    writeProfiles(withSlot(profilesState(), { ...meta, slot }))
+    removeBackup(storage, key)
+    dropPrevious(storage, key)
+    return true
+  },
+  /**
+   * NEW CAMPAIGN start: a pending pilot takes its slot; the campaign counts as started. False, with nothing changed,
+   * when the campaign it would replace could not be kept.
+   */
+  commitNewCampaign(): boolean {
     const now = Date.now()
+    if (!keepReplaced(pendingProfile?.slot ?? profilesState().activeSlot)) return false
     if (pendingProfile) {
       const { slot, pilotName } = pendingProfile
       pendingProfile = null
-      // `Save.startNewCampaign` replaces the slot's old save; until that is written the old one stays on disk.
-      vault.forget(slotSaveKey(slot))
       writeProfiles({ ...withSlot(profilesState(), { ...newProfileMeta(slot, pilotName, now), campaignStarted: true }), activeSlot: slot })
-      return
+      return true
     }
     updateActive((meta) => ({ ...meta, campaignStarted: true, lastPlayedAt: now }))
+    return true
   },
   /** CONTINUE: stamps the slot and folds the save's play time into the card. */
   touch(): void {

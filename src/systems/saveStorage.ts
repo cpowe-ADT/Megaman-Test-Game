@@ -1,7 +1,8 @@
 /**
  * Save file safety (V11-07): what is kept beside a stored value so one bad write or one unreadable file never costs a
  * campaign. `<key>.bak` is the last good text before the newest write; `<key>.corrupt` is the last text that would not
- * read, kept so it can still be rescued by hand. The stored text itself is never changed here: same key, same format,
+ * read, kept so it can still be rescued by hand; `<key>.previous` is the campaign a new one replaced, kept until the new
+ * one has real progress. The stored text itself is never changed here: same key, same format,
  * same version. Works on anything with getItem and setItem, so it is tested without a browser.
  */
 export type TextStorage = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>
@@ -17,6 +18,7 @@ export type StoredRead = {
 
 export const backupKey = (key: string): string => `${key}.bak`
 export const corruptKey = (key: string): string => `${key}.corrupt`
+export const previousKey = (key: string): string => `${key}.previous`
 
 /** A stored value is only ever a JSON object; `null`, an array or cut-off text is damage, not an empty save. */
 export function readsAsObject(text: string): boolean {
@@ -90,8 +92,44 @@ export function removeStored(storage: TextStorage, key: string): boolean {
 }
 
 export function removeCopies(storage: TextStorage, key: string): boolean {
-  const backup = tryRemove(storage, backupKey(key))
-  return tryRemove(storage, corruptKey(key)) && backup
+  return [backupKey(key), corruptKey(key), previousKey(key)].map((copy) => tryRemove(storage, copy)).every(Boolean)
+}
+
+/** After a new campaign: the read fallback would bring the old one back by itself, so only `.previous` may hold it. */
+export function removeBackup(storage: TextStorage, key: string): boolean {
+  return tryRemove(storage, backupKey(key))
+}
+
+export type PreviousCampaign<Profile> = { profile: Profile | null; save: string }
+
+/**
+ * Keeps the campaign a new one is about to replace, with its pilot. False when the store would not take it, and then
+ * nothing may be replaced. `.bak` gives up its room if it must: it is an older copy of the same campaign.
+ */
+export function keepPrevious(storage: TextStorage, key: string, save: string, profile: unknown): boolean {
+  const text = `{"profile":${JSON.stringify(profile ?? null)},"save":${save}}`
+  if (trySet(storage, previousKey(key), text)) return true
+  return tryRemove(storage, backupKey(key)) && trySet(storage, previousKey(key), text)
+}
+
+export function readPrevious<Profile>(storage: TextStorage, key: string, readable: Readable = readsAsObject): PreviousCampaign<Profile> | null {
+  try {
+    const text = storage.getItem(previousKey(key))
+    if (text === null || !readsAsObject(text)) return null
+    const value = JSON.parse(text) as { profile?: Profile | null; save?: unknown }
+    const save = JSON.stringify(value.save) ?? ''
+    return readable(save) ? { profile: value.profile ?? null, save } : null
+  } catch {
+    return null
+  }
+}
+
+export function dropPrevious(storage: TextStorage, key: string): void {
+  try {
+    if (storage.getItem(previousKey(key)) !== null) tryRemove(storage, previousKey(key))
+  } catch {
+    // A store that will not answer keeps the copy, which is the safe side.
+  }
 }
 
 export type VaultRead = { text: string | null; source: StoredRead['source'] | 'session' | 'refused' }

@@ -234,8 +234,7 @@ async function runOnce(mode, { runDir, storyUrl, readState, waitForState, advanc
     await page.goto(`${storyUrl}&bossIntro=on`, { timeout: 90000 })
     await waitForState(page, (state) => state.scene === 'Title', 30000, 'Title')
     await tapKey(page, 'Enter')
-    await waitForState(page, (state) => state.scene === 'NewCampaign', 15000, 'New Campaign')
-    await advanceFrames(page, 3)
+    await waitForState(page, (state) => state.scene === 'NewCampaign' && state.newCampaign?.confirmArmed === true, 15000, 'New Campaign')
     await tapKey(page, 'Enter')
     mark('new_campaign')
 

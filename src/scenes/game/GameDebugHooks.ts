@@ -7,6 +7,7 @@ import { BOSS_ROOM_CHANNEL_MAX_DEPTH, BOSS_ROOM_FLOOR_Y } from '../../boss/bossR
 import { getWeaponConfig } from '../../content/weapons'
 import { INPUT_ACTIONS, padSampleFromNames, type InputAction } from '../../input/ActionState'
 import InputActions from '../../input/InputActions'
+import { forceVictory, type ForcedVictoryHost } from './forceVictory'
 import { getLatestActiveProjectile, spawnDebugProjectileClash, summarizeProjectilePool } from '../../projectiles/diagnostics/ProjectileDevTools'
 import { Save } from '../../systems/Save'
 import { emptySegmentTelemetrySnapshot, type SegmentTelemetry } from '../../telemetry/segmentTelemetry'
@@ -73,12 +74,7 @@ export function installGameDebugHooks(host: GameDebugHost, dump: () => unknown):
       ;(window as any).dump = dump
       ;(window as any).bossDebug = {
         damage: (amount = 1) => host.applyDamageToBoss(amount),
-        forceVictory: () => {
-          if (host.bossBeats) host.bossBeats.forcedClear = true
-          host.onBossDefeated()
-          host.bossBeats?.presentation.finishDeathNow()
-          host.dialogueOverlay?.skip()
-        },
+        forceVictory: () => forceVictory(host as Record<string, any> as ForcedVictoryHost),
         unlockIntro: () => {
           host.dialogueOverlay?.skip()
           // The intro is timed (WARNING, card, dialogue, bar fill): cancel what is pending so no dialogue opens mid-fight.

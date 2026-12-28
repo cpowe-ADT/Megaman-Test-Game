@@ -335,6 +335,85 @@ test('a replaced campaign leaves no copy to come back from', async (t) => {
   assert.equal(storage.values.has('save.v1.bak'), false)
 })
 
+/** The slot picker's OVERWRITE, a name, and START, as the scene calls them. */
+function overwrite(tab: Awaited<ReturnType<typeof openTab>>, slot: 1 | 2 | 3, pilotName: string): boolean {
+  tab.Profiles.beginNew(slot, pilotName)
+  return tab.Profiles.commitNewCampaign() && tab.Save.startNewCampaign()
+}
+
+test('a replaced campaign and its pilot can come back until the new one has real progress', async (t) => {
+  const storage = browserStorage(t)
+  storage.values.set('save.v1', V6_SAVE)
+  const tab = await openTab()
+  tab.Profiles.debugSetProfile({ slot: 1, pilotName: 'AVA' })
+  tab.Profiles.recordStageBest('pyro_maw', { timeMs: 100_000, deaths: 0, secretsFound: 1, rank: 'S' })
+  const before = tab.Profiles.active()
+  assert.equal(overwrite(tab, 1, 'BO'), true)
+  assert.equal(bosses(storage.values.get('save.v1')), 0)
+  assert.equal(tab.Profiles.previous(1)?.pilotName, 'AVA')
+  tab.Save.markStorySeen('prologue')
+  // Starting again at once must not push AVA out with the campaign that has only just begun.
+  assert.equal(overwrite(tab, 1, 'CY'), true)
+  assert.equal(tab.Profiles.previous(1)?.pilotName, 'AVA')
+  const reopened = await openTab()
+  assert.equal(reopened.Profiles.restorePrevious(1), true)
+  assert.equal(storage.values.get('save.v1'), V6_SAVE, 'byte for byte')
+  assert.deepEqual(reopened.Profiles.active(), before)
+  assert.equal(reopened.Profiles.previous(1), null)
+  // The new tutorial cleared is the point of no return.
+  assert.equal(overwrite(reopened, 1, 'BO'), true)
+  assert.ok(reopened.Profiles.previous(1))
+  reopened.Save.markTutorialCleared()
+  assert.equal(reopened.Profiles.previous(1), null)
+  assert.equal(storage.values.has('save.v1.previous'), false)
+})
+
+test('a new campaign that cannot keep the old one changes nothing', async (t) => {
+  quiet(t)
+  const storage = browserStorage(t)
+  storage.values.set('save.v1', V6_SAVE)
+  const tab = await openTab()
+  tab.Profiles.touch()
+  const profiles = storage.values.get('profiles.v1')
+  storage.state.blocked = true
+  assert.equal(overwrite(tab, 1, 'BO'), false)
+  assert.equal(tab.Save.startNewCampaign(), false)
+  assert.equal(storage.values.get('save.v1'), V6_SAVE)
+  assert.equal(storage.values.get('profiles.v1'), profiles)
+  assert.equal(tab.Save.load().clearedBosses.length, 3)
+})
+
+test('deleting a slot deletes the campaign it replaced, and a damaged save outlives a new campaign', async (t) => {
+  quiet(t)
+  const storage = browserStorage(t)
+  storage.values.set('save.v1', V6_SAVE)
+  const tab = await openTab()
+  overwrite(tab, 1, 'BO')
+  assert.equal(tab.Save.deleteAll(), true)
+  assert.deepEqual([...storage.values.keys()].filter((key) => key.startsWith('save.v1')), [])
+  const damaged = V6_SAVE.slice(0, -40)
+  storage.values.set('save.v1.slot2', damaged)
+  const again = await openTab()
+  overwrite(again, 2, 'BO')
+  assert.equal(storage.values.get('save.v1.slot2.corrupt'), damaged)
+})
+
+test('a slot whose own save holds a campaign is never EMPTY, whatever the profile list says', async (t) => {
+  quiet(t)
+  for (const list of ['{cut', null, '{"version":1,"activeSlot":1,"slots":{}}']) {
+    const storage = browserStorage(t)
+    storage.values.set('save.v1.slot2', V6_SAVE)
+    if (list) storage.values.set('profiles.v1', list)
+    const { Profiles } = await openTab()
+    const card = Profiles.cards()[1]
+    assert.equal(card.empty, false, String(list))
+    assert.equal(card.wardensCleared, 3)
+    assert.equal(Profiles.slotStarted(2), true)
+    assert.equal(Profiles.anyStarted(), true, 'so NEW GAME opens the slot picker')
+    assert.equal(Profiles.slotStarted(1), false)
+  }
+})
+
 test('a campaign exported and imported into another slot is the same campaign', async (t) => {
   const storage = browserStorage(t)
   storage.values.set('save.v1', V6_SAVE)

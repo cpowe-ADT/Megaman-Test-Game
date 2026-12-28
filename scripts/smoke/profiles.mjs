@@ -54,7 +54,7 @@ export async function runProfilesScenario(name, { outputDir, storyUrl, readState
     await tapKey(page, 'Enter')
     const campaign = await waitForState(page, (state) => state.scene === 'NewCampaign')
     assert.deepEqual(campaign.profiles.pending, { slot: 2, pilotName: 'AVA' })
-    await advanceFrames(page, 3)
+    await waitForState(page, (state) => state.newCampaign?.confirmArmed === true)
     await tapKey(page, 'Enter')
     const prologue = await waitForState(page, (state) => state.scene === 'Prologue' && state.prologue?.pageCount > 0)
     assert.equal(prologue.profiles.activeSlot, 2, 'the tutorial teaches the keys, so nothing stands between the difficulty and the story')
@@ -114,6 +114,57 @@ export async function runProfilesScenario(name, { outputDir, storyUrl, readState
     assert.equal(restored.profiles.active.campaignStarted, true)
     assert.match(restored.profiles.screen.status, /IMPORTED AVA INTO SLOT 2/)
     await capture('9-imported')
+
+    // V11-09 review: a stray second tap on New Campaign in Stage Select's console must not replace the campaign.
+    await page.evaluate(() => localStorage.clear())
+    await useSlotOne()
+    await page.goto(`${profileUrl}&startScene=StageSelect`)
+    await waitForState(page, (state) => state.scene === 'StageSelect')
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('save.v1')).tutorialCleared)
+    const click = async ({ x, y }) => {
+      const box = await page.locator('canvas').boundingBox()
+      await page.mouse.click(box.x + (x / 448) * box.width, box.y + (y / 252) * box.height)
+      await advanceFrames(page, 2)
+    }
+    const flow = () => page.evaluate(() => { const { asking, answer, armed } = window.__phaserGame.scene.getScene('NewCampaign').flow; return { asking, answer, armed } })
+    await tapKey(page, 'Escape')
+    await page.waitForFunction(() => window.__phaserGame.scene.isActive('SystemMenu'), {}, { timeout: 4000 })
+    const row = await page.evaluate(() => { const menu = window.__phaserGame.scene.getScene('SystemMenu'); const { x, y } = menu.rowBackplates[menu.options.findIndex((option) => option.id === 'new_game')]; return { x, y } })
+    for (let tap = 0; tap < 3 && !(await readState(page)).newCampaign; tap += 1) await click(row)
+    await waitForState(page, (state) => state.scene === 'NewCampaign')
+    assert.equal(await page.evaluate(() => window.__phaserGame.scene.scenes.filter((scene) => scene.sys.settings.visible && scene.sys.settings.status >= 4 && scene.sys.settings.status <= 6).pop().scene.key), 'NewCampaign', 'the difficulty cards are drawn on top')
+    await click(row)
+    assert.deepEqual([(await readState(page)).scene, await saved()], ['NewCampaign', true], 'the stray tap')
+    for (let tap = 0; tap < 4; tap += 1) {
+      await waitForState(page, (state) => state.newCampaign?.confirmArmed === true)
+      await click(row)
+      assert.equal(await saved(), true, 'slow taps in the same place')
+      if (tap === 0) {
+        assert.deepEqual(await flow(), { asking: true, answer: 'keep', armed: false })
+        await capture('10-replace-question')
+      }
+    }
+    assert.equal((await flow()).asking, false)
+    await waitForState(page, (state) => state.newCampaign?.confirmArmed === true)
+    await tapKey(page, 'Enter')
+    await waitForState(page, (state) => state.newCampaign?.confirmArmed === true)
+    await click({ x: 224, y: 227 })
+    await waitForState(page, (state) => state.scene === 'Prologue' || state.scene === 'Game', 8000)
+    assert.equal(await saved(), false, 'REPLACE is the only way over it')
+    // And it can still come back from the slot picker.
+    await page.goto(profileUrl)
+    await waitForState(page, (state) => state.scene === 'Title')
+    await tapKey(page, 'n')
+    await waitForState(page, (state) => state.scene === 'Profiles')
+    await tapKey(page, 'Enter')
+    await waitForState(page, (state) => state.profiles?.screen?.mode === 'used')
+    await tapKey(page, 'ArrowRight')
+    assert.equal((await readState(page)).profiles.screen.choice, 'RESTORE')
+    await capture('11-restore')
+    await tapKey(page, 'Enter')
+    const back = await waitForState(page, (state) => /RESTORED WREN TO SLOT 1/.test(state.profiles?.screen?.status ?? ''))
+    assert.equal(back.profiles.slots[0].empty, false)
+    assert.equal(await saved(), true)
     assert.deepEqual(errors, [])
     return { checkpointIndex: checkpoint.stageRuntime.checkpointIndex, briefingLine: briefing.dialogue.text, restored: restored.profiles.slots[1] }
   } finally {
