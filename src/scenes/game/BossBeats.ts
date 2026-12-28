@@ -14,7 +14,7 @@ import type { ProjectileSystem } from '../../projectiles'
 import { Profiles, Save } from '../../systems/Save'
 import type { HUD } from '../../ui/HUD'
 import { StageClearCards } from '../../ui/StageClearCards'
-import { clearRewardItemId, computeStageResults, stageRunResult } from '../../ui/beats/stageResults'
+import { clearRewardItemId, clearRecord, computeStageResults } from '../../ui/beats/stageResults'
 import { buildWeaponGetView, isSpecialWeaponId, type WeaponGetView } from '../../ui/beats/weaponGet'
 import { BossBodies } from './BossBodies'
 import { BossHazards } from './BossHazards'
@@ -89,6 +89,8 @@ export class BossBeats {
   readonly hazards: BossHazards
   /** The hurtbox and contact hitbox beside the floor body (prompt 07 phase 7.0, EVAL-P7-010). */
   readonly bodies: BossBodies
+  /** Set by `bossDebug.forceVictory`: the next clear is a debug skip and sets no record. */
+  forcedClear = false
   private listening = false
 
   constructor(private readonly host: BossBeatsHost) {
@@ -310,6 +312,8 @@ export class BossBeats {
 
   onBossDefeated(): void {
     const host = this.host
+    const forced = this.forcedClear
+    this.forcedClear = false
     if (host.bossDeathHandled) {
       return
     }
@@ -350,7 +354,7 @@ export class BossBeats {
     const gate = evaluateFinalGate(Save.load())
     const milestoneCount = clearedCount !== previousClearedCount ? clearedCount : null
     host.registry.set('ui.stageSelect.milestoneCount', milestoneCount !== null && pendingMilestoneId(milestoneCount) ? milestoneCount : null)
-    const showVictory = () => this.showBossVictory(stage, bossName, gate.unlocked, rewardId)
+    const showVictory = () => this.showBossVictory(stage, bossName, gate.unlocked, rewardId, forced)
     // The boss stays for its defeat frames and chained explosion; the defeat dialogue follows the freeze. Iona's
     // registry line for the weapon is on the weapon-get card now (part 12i), not trailing the defeat dialogue.
     this.presentation.playDeath(
@@ -367,7 +371,7 @@ export class BossBeats {
   }
 
   /** The weapon-get card (what the claim gave, if anything), the stage results, then the victory return. */
-  private showBossVictory(stage: ReturnType<typeof getCampaignStage>, bossName: string, finalRouteUnlocked: boolean, rewardId: string | null): void {
+  private showBossVictory(stage: ReturnType<typeof getCampaignStage>, bossName: string, finalRouteUnlocked: boolean, rewardId: string | null, forced: boolean): void {
     const host = this.host
     const cards = (host.victoryModal ??= new StageClearCards(host, host.progressionSave))
     const results = computeStageResults({
@@ -378,7 +382,8 @@ export class BossBeats {
       run: cards.runSoFar(),
       previousBest: Profiles.active()?.stageBests[stage.id]
     })
-    Profiles.recordStageBest(stage.id, stageRunResult(results))
+    const record = clearRecord(results, forced)
+    if (record) Profiles.recordStageBest(stage.id, record)
     cards.show({
       stageTitle: stage.district || stage.title,
       reward: rewardId ? this.rewardView(rewardId) : null,

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { CAMPAIGN_STAGES } from '../src/content/campaign'
 import { newProfileMeta, recordStageBest } from '../src/progression/profiles'
 import { STAGE_PAR_MS, stageRank } from '../src/progression/stageRank'
-import { computeStageResults, stageEntrySnapshot, stageRunEntry, stageRunResult } from '../src/ui/beats/stageResults'
+import { clearRecord, computeStageResults, stageEntrySnapshot, stageRunEntry, stageRunResult } from '../src/ui/beats/stageResults'
 
 const par = STAGE_PAR_MS.pyro_maw
 const rank = (over: Partial<Parameters<typeof stageRank>[0]>) => stageRank({ stageId: 'pyro_maw', timeMs: par, deaths: 0, damageTaken: 0, ...over })
@@ -19,8 +19,29 @@ test('S needs par, no deaths, little damage and one sitting', () => {
   assert.equal(rank({ deaths: 1 }), 'A')
   assert.equal(rank({ timeMs: par + 1 }), 'A')
   assert.equal(rank({ damageTaken: 5 }), 'A')
-  assert.equal(rank({ start: 'resumed' }), 'A')
   for (const timeMs of [0, par]) for (const deaths of [1, 2, 9]) assert.notEqual(rank({ timeMs, deaths }), 'S')
+})
+
+test('a resumed run stops at B, because its earlier deaths are not carried', () => {
+  assert.equal(rank({ start: 'resumed' }), 'B')
+  assert.equal(rank({ start: 'resumed', deaths: 1 }), 'B')
+  assert.equal(rank({ start: 'resumed', timeMs: par * 3, deaths: 3 }), 'C')
+})
+
+test('a clock that is not finite and above zero keeps no time and is never an S', () => {
+  for (const elapsedMs of [Number.NaN, Number.POSITIVE_INFINITY, -5, 0]) {
+    const results = computeStageResults({ stageId: 'pyro_maw', entry: stageEntrySnapshot({}), clear: {}, elapsedMs })
+    assert.equal(stageRunResult(results).timeMs, null, String(elapsedMs))
+    assert.equal(results.newBest, false)
+    assert.notEqual(results.rank, 'S', String(elapsedMs))
+    assert.equal(recordStageBest(newProfileMeta(1, 'WREN', 0), 'pyro_maw', stageRunResult(results)).stageBests.pyro_maw.bestTimeMs, null)
+  }
+})
+
+test('a clear forced by a debug hook leaves no record; a played one does', () => {
+  const results = computeStageResults({ stageId: 'pyro_maw', entry: stageEntrySnapshot({}), clear: {}, elapsedMs: par })
+  assert.equal(clearRecord(results, true), null)
+  assert.equal(clearRecord(results, false)?.rank, 'S')
 })
 
 test('a rank never improves as time, deaths or damage grow', () => {

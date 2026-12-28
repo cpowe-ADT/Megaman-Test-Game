@@ -21,7 +21,8 @@ type SaveLike = {
 
 export type StageResults = {
   stageId: string
-  timeMs: number
+  /** Null when the clock gave nothing usable (not finite, or not above zero): no time, no record. */
+  timeMs: number | null
   timeLabel: string
   /** Heart and sub tank checks of this stage collected between entry and clear. */
   secretsFound: number
@@ -84,8 +85,9 @@ export function formatShortTime(ms: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-function bestLineFor(start: StageRunStart, timeMs: number, best: number | null): { newBest: boolean; bestLine: string } {
+function bestLineFor(start: StageRunStart, timeMs: number | null, best: number | null): { newBest: boolean; bestLine: string } {
   if (start === 'checkpoint') return { newBest: false, bestLine: 'CHECKPOINT START: TIME NOT KEPT' }
+  if (timeMs === null) return { newBest: false, bestLine: 'TIME NOT KEPT' }
   if (best === null) return { newBest: true, bestLine: 'FIRST RECORD' }
   if (timeMs < best) return { newBest: true, bestLine: `NEW BEST  -${formatShortTime(best - timeMs)}` }
   return { newBest: false, bestLine: `BEST ${formatShortTime(best)}  +${formatShortTime(timeMs - best)}` }
@@ -110,17 +112,22 @@ export function stageRunResult(results: StageResults): StageRunResult {
   }
 }
 
+/** What to keep from a clear, or null for one a debug hook forced. */
+export function clearRecord(results: StageResults, forced: boolean): StageRunResult | null {
+  return forced ? null : stageRunResult(results)
+}
+
 export function computeStageResults(input: StageResultsInput): StageResults {
   const secrets = stageSecretLocationIds(input.stageId)
   const cleared = input.clear.collectedChecks ?? []
-  const timeMs = Math.round(Math.max(0, Number.isFinite(input.elapsedMs) ? input.elapsedMs : 0))
+  const timeMs = Number.isFinite(input.elapsedMs) && input.elapsedMs > 0 ? Math.max(1, Math.round(input.elapsedMs)) : null
   const start = input.run?.start ?? 'whole'
   const damageTaken = Math.max(0, input.run?.damageTaken ?? 0)
   const livesUsed = Math.max(0, count(input.clear.stats?.deaths) - input.entry.deaths)
   return {
     stageId: input.stageId,
     timeMs,
-    timeLabel: formatStageTime(timeMs),
+    timeLabel: timeMs === null ? '--:--.--' : formatStageTime(timeMs),
     secretsFound: secrets.filter((id) => cleared.includes(id) && !input.entry.collectedChecks.includes(id)).length,
     secretsTotal: secrets.length,
     livesUsed,

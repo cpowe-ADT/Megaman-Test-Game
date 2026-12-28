@@ -11,6 +11,7 @@ import { selectMenuIndex } from './menu/systemMenuSelector'
 import { GAME_SIZE } from '../config/renderPolicy'
 import { cycleTouchControls, TOUCH_CONTROLS_HINT, touchOptionsRow, withTouchRow, type TouchOptionsRow } from '../ui/menu/touchOptions'
 import { menuRowAt, menuTapIntent } from '../ui/menu/menuTap'
+import { showSaveNotice } from '../ui/menu/saveNotice'
 
 type OptionsSceneData = { returnSceneKey?: string }
 type AnyOptionsRow = OptionsRow | DisplayOptionsRow | TouchOptionsRow
@@ -231,7 +232,13 @@ export class OptionsScene extends Phaser.Scene {
     this.typed = advanceDeleteConfirmation(this.typed, event.key)
     if (this.typed === DELETE_WORD) {
       this.deleting = false
-      Save.deleteAll()
+      this.typed = ''
+      if (!Save.deleteAll()) {
+        // The browser kept the file: say so here, and leave the settings and the pilot as they were.
+        showSaveNotice(this)
+        this.renderRows()
+        return
+      }
       Settings.update({ musicVolume: 8, sfxVolume: 8, screenShake: true, storyReplay: false, reducedFlashing: false })
       AudioService.playSfx('ui_confirm')
       const stop = [this.returnSceneKey, 'SystemMenu', 'Game', 'StageSelect'].filter((key) => this.scene.isActive(key) || this.scene.isPaused(key))

@@ -74,6 +74,7 @@ export function installGameDebugHooks(host: GameDebugHost, dump: () => unknown):
       ;(window as any).bossDebug = {
         damage: (amount = 1) => host.applyDamageToBoss(amount),
         forceVictory: () => {
+          if (host.bossBeats) host.bossBeats.forcedClear = true
           host.onBossDefeated()
           host.bossBeats?.presentation.finishDeathNow()
           host.dialogueOverlay?.skip()

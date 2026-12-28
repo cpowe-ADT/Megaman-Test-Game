@@ -20,7 +20,7 @@ import { buildWeaponOrder } from '../content/weapons'
 import { DIALOGUE_REGISTRY } from '../content/dialogue/index'
 import { markStorySeen, sanitizeStoryFlags } from '../narrative/storyFlags'
 import { normalizeSubTankFill } from './subTanks'
-import { readStored, removeCopies, removeStored, SAVE_NOTICE_TEXT, SaveNotices, writeStored } from './saveStorage'
+import { readsAsObject, removeCopies, removeStored, SAVE_NOTICE_TEXT, SaveNotices, SaveVault } from './saveStorage'
 import { IDENTITY, setHeroCallsignResolver } from '../content/identity'
 import { normalizeOmegaRunFields } from '../content/omegaArchive'
 import type { BossId } from '../bosses/types'
@@ -144,13 +144,41 @@ const memoryCaches = new Map<string, SaveData>()
 /** What the player should be told about the save files, once (V11-07; `saveStorage.ts` keeps the copies). */
 const notices = new SaveNotices()
 
+/** This session's view of the store: what a failed write or a locked store has left unsaved. */
+const vault = new SaveVault()
+
 /** A stored text by key, recovered from its `.bak` when the main one will not read. */
-function recoveredText(storage: Storage, key: string): string | null {
-  const read = readStored(storage, key)
-  if ((read.source === 'backup' || read.source === 'lost') && notices.damage(read.source === 'backup' ? 'restored' : 'unreadable')) {
-    console.warn(`Save text at ${key} would not read; kept at ${key}.corrupt (${read.source})`)
-  }
+function storedText(storage: Storage, key: string): string | null {
+  const read = vault.read(storage, key, key === PROFILES_KEY ? readsAsProfiles : readsAsCampaign)
+  const trouble = read.source === 'backup' ? 'restored' : read.source === 'lost' ? 'unreadable' : read.source === 'refused' ? 'read_failed' : null
+  if (trouble && notices.once(trouble)) console.warn(`Save text at ${key}: ${trouble}`)
   return read.text
+}
+
+function writeText(storage: Storage, key: string, text: string): boolean {
+  const written = vault.write(storage, key, text, key === PROFILES_KEY ? readsAsProfiles : readsAsCampaign)
+  notices.writeResult(written)
+  if (!written) console.warn(`Failed to write save text at ${key}`)
+  return written
+}
+
+/** At least one field every era of save has had some of, and nothing in it the loader cannot rebuild from. */
+function readsAsCampaign(text: string): boolean {
+  if (!readsAsObject(text)) return false
+  try {
+    const raw = JSON.parse(text) as RawSave
+    if (!Object.keys(FALLBACK).some((field) => field in raw)) return false
+    normalize(migrateSave(raw).save as unknown as SaveData)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function readsAsProfiles(text: string): boolean {
+  if (!readsAsObject(text)) return false
+  const value = JSON.parse(text) as { version?: unknown; slots?: unknown }
+  return value.version === 1 && Boolean(value.slots) && typeof value.slots === 'object'
 }
 
 /**
@@ -423,36 +451,31 @@ const readKey = (key: string): SaveData => {
     return normalize(cached ? { ...cached } : { ...FALLBACK })
   }
 
-  try {
-    const raw = recoveredText(storage, key)
-    if (!raw) {
-      return normalize({ ...FALLBACK })
-    }
-    const parsed = migrateSave(JSON.parse(raw)).save as unknown as SaveData
-    const normalized = normalize(parsed)
-    if (parsed.activeRun && !normalized.activeRun) {
-      if (!writeStored(storage, key, JSON.stringify({ ...normalized, saveVersion: SAVE_VERSION }))) console.warn('Failed to clear invalid active run')
-    }
-    return normalized
-  } catch (error) {
-    console.warn('Failed to parse save data', error)
-    return normalize({ ...FALLBACK })
-  }
+  const raw = storedText(storage, key)
+  if (raw === null) return normalize({ ...FALLBACK })
+  const parsed = migrateSave(JSON.parse(raw)).save as unknown as SaveData
+  const normalized = normalize(parsed)
+  if (parsed.activeRun && !normalized.activeRun) writeText(storage, key, saveText(normalized))
+  return normalized
 }
 const read = (): SaveData => readKey(activeKey())
+const saveText = (normalized: SaveData): string => JSON.stringify({ ...normalized, saveVersion: SAVE_VERSION })
 
-const persistKey = (key: string, data: SaveData): void => {
+const persistKey = (key: string, data: SaveData): boolean => {
   const normalized = normalize(data)
   const storage = getStorage()
+  if (storage) return writeText(storage, key, saveText(normalized))
   memoryCaches.set(key, normalized)
-  if (!storage) {
-    return
-  }
-  const written = writeStored(storage, key, JSON.stringify({ ...normalized, saveVersion: SAVE_VERSION }))
-  notices.writeResult(written)
-  if (!written) console.warn('Failed to write save data')
+  return true
 }
-const persist = (data: SaveData): void => persistKey(activeKey(), data)
+/** A new campaign, a cleared one or an import: once it is safely written, nothing of the old one may come back. */
+const replaceKey = (key: string, data: SaveData): void => {
+  vault.forget(key)
+  const written = persistKey(key, data)
+  const storage = getStorage()
+  if (written && storage) removeCopies(storage, key)
+}
+const persist = (data: SaveData): void => { persistKey(activeKey(), data) }
 
 function importedState(state: SaveData, payload: ProgressionTransportPayload): SaveData {
   const imported = importProgressionTransport(state, payload)
@@ -467,7 +490,9 @@ export const Save = {
   exists(): boolean {
     const storage = getStorage()
     const key = activeKey()
-    try { return storage ? storage.getItem(key) != null : memoryCaches.has(key) } catch { return memoryCaches.has(key) }
+    if (!storage) return memoryCaches.has(key)
+    if (vault.holds(key)) return true
+    try { return storage.getItem(key) !== null } catch { return false }
   },
   save(data: Omit<SaveData, 'difficulty' | 'stats' | 'storyFlags' | 'subTankFill'> & Partial<Pick<SaveData, 'difficulty' | 'stats' | 'storyFlags' | 'subTankFill'>>): void {
     persist(data as SaveData)
@@ -492,26 +517,33 @@ export const Save = {
     return Boolean(read().activeRun)
   },
   clearAll(): void {
-    persist({ ...FALLBACK, ...createFreshProgressionState('classic', 'classic') })
+    replaceKey(activeKey(), { ...FALLBACK, ...createFreshProgressionState('classic', 'classic') })
   },
   /** The next line to show about the save files (a failed write, a restored copy), or null. Each shows once. */
   takeNotice(): string | null {
     const notice = notices.take()
     return notice ? SAVE_NOTICE_TEXT[notice] : null
   },
-  /** Removes the active slot's campaign and pilot, so the slot is EMPTY and its next launch is a first launch. */
-  deleteAll(): void {
+  /**
+   * Removes the active slot's campaign and pilot, so the slot is EMPTY and its next launch is a first launch. False
+   * (with a notice) when the browser refused: the pilot then stays, since the campaign is still there.
+   */
+  deleteAll(): boolean {
     const slot = profilesState().activeSlot
-    removeSlotSave(slot)
+    if (!removeSlotSave(slot)) {
+      notices.say('delete_failed')
+      return false
+    }
     if (profilesState().slots[slot]) {
       writeProfiles(withoutSlot(profilesState(), slot))
       // The profile list's backup still names the deleted pilot.
       const storage = getStorage()
       if (storage) removeCopies(storage, PROFILES_KEY)
     }
+    return true
   },
   startNewCampaign(options: { mode?: ProgressionMode; seed?: string; difficulty?: Difficulty } = {}): void {
-    persist({ ...FALLBACK, stats: freshStatistics(), difficulty: options.difficulty ?? 'normal', ...createFreshProgressionState(options.seed ?? 'classic', options.mode ?? 'classic') })
+    replaceKey(activeKey(), { ...FALLBACK, stats: freshStatistics(), difficulty: options.difficulty ?? 'normal', ...createFreshProgressionState(options.seed ?? 'classic', options.mode ?? 'classic') })
   },
   addWeapon(weaponId: string): void {
     if (!weaponId) {
@@ -582,19 +614,22 @@ export const Save = {
     return exportProgressionTransport(read())
   },
   importProgression(payload: ProgressionTransportPayload): void {
-    persist(importedState(read(), payload))
+    replaceKey(activeKey(), importedState(read(), payload))
   }
 }
 // [REGION: SAVE-SYSTEM - END]
 
 // [REGION: PROFILES - BEGIN] Three pilot slots (prompt 05 5.6, EVAL-P5-008); pure rules in progression/profiles.
 const WARDEN_IDS = Object.keys(IDENTITY.WARDEN_NAMES)
-let profilesCache: ProfilesState | null = null
+/** The last parsed profile list and its text: re-read each time, so another tab's records are seen, re-parsed only when it changed. */
+let profilesCache: { text: string | null; state: ProfilesState } | null = null
+/** The slot this tab plays. The stored one only opens a session: a second tab changing it must not redirect this one's saves. */
+let sessionSlot: ProfileSlot | null = null
 let pendingProfile: { slot: ProfileSlot; pilotName: string } | null = null
 
 function readStorageText(key: string): string | null {
   const storage = getStorage()
-  try { return storage ? recoveredText(storage, key) : null } catch { return null }
+  return storage ? storedText(storage, key) : null
 }
 
 type SlotSaveHint = LegacySaveHint & { difficulty?: string; stats?: { playTimeMs?: number } }
@@ -612,26 +647,32 @@ function rawSlotSave(slot: ProfileSlot): SlotSaveHint | null {
 }
 
 function profilesState(): ProfilesState {
-  if (!profilesCache) profilesCache = loadProfiles(readStorageText(PROFILES_KEY), rawSlotSave(1), Date.now())
-  return profilesCache
+  if (!getStorage()) {
+    profilesCache ??= { text: null, state: loadProfiles(null, rawSlotSave(1), Date.now()) }
+    return profilesCache.state
+  }
+  const text = readStorageText(PROFILES_KEY)
+  if (!profilesCache || profilesCache.text !== text) profilesCache = { text, state: loadProfiles(text, rawSlotSave(1), Date.now()) }
+  sessionSlot ??= profilesCache.state.activeSlot
+  if (profilesCache.state.activeSlot !== sessionSlot) profilesCache = { text, state: { ...profilesCache.state, activeSlot: sessionSlot } }
+  return profilesCache.state
 }
 
 function writeProfiles(next: ProfilesState): ProfilesState {
-  profilesCache = next
+  const text = serializeProfiles(next)
+  sessionSlot = next.activeSlot
+  profilesCache = { text, state: next }
   const storage = getStorage()
-  if (storage) {
-    const written = writeStored(storage, PROFILES_KEY, serializeProfiles(next))
-    notices.writeResult(written)
-    if (!written) console.warn('Failed to write profiles')
-  }
+  if (storage) writeText(storage, PROFILES_KEY, text)
   return next
 }
 
-function removeSlotSave(slot: ProfileSlot): void {
+function removeSlotSave(slot: ProfileSlot): boolean {
   const key = slotSaveKey(slot)
   memoryCaches.delete(key)
+  vault.forget(key)
   const storage = getStorage()
-  if (storage) removeStored(storage, key)
+  return storage ? removeStored(storage, key) : true
 }
 
 function activeMeta(): ProfileMeta | undefined {
@@ -669,6 +710,13 @@ export const Profiles = {
   cards(): SlotSummary[] {
     return PROFILE_SLOTS.map(slotCard)
   },
+  /** Whether any slot holds a campaign: the first NEW GAME skips the slot picker. */
+  anyStarted(): boolean {
+    return Object.values(profilesState().slots).some((meta) => meta?.campaignStarted)
+  },
+  slotStarted(slot: ProfileSlot): boolean {
+    return Boolean(profilesState().slots[slot]?.campaignStarted)
+  },
   /** LOAD on a used card: the slot becomes active and CONTINUE resumes it. */
   select(slot: ProfileSlot): void {
     writeProfiles({ ...profilesState(), activeSlot: slot })
@@ -683,13 +731,14 @@ export const Profiles = {
   pending(): { slot: ProfileSlot; pilotName: string } | null {
     return pendingProfile ? { ...pendingProfile } : null
   },
-  /** NEW CAMPAIGN start: a pending pilot takes its slot (the old save there is removed); the campaign counts as started. */
+  /** NEW CAMPAIGN start: a pending pilot takes its slot; the campaign counts as started. */
   commitNewCampaign(): void {
     const now = Date.now()
     if (pendingProfile) {
       const { slot, pilotName } = pendingProfile
       pendingProfile = null
-      removeSlotSave(slot)
+      // `Save.startNewCampaign` replaces the slot's old save; until that is written the old one stays on disk.
+      vault.forget(slotSaveKey(slot))
       writeProfiles({ ...withSlot(profilesState(), { ...newProfileMeta(slot, pilotName, now), campaignStarted: true }), activeSlot: slot })
       return
     }
@@ -729,7 +778,7 @@ export const Profiles = {
       return { ok: false, reason: error instanceof Error ? error.message : 'invalid progression' }
     }
     next.stats = { ...next.stats, playTimeMs: parsed.meta.playTimeMs }
-    persistKey(slotSaveKey(slot), next)
+    replaceKey(slotSaveKey(slot), next)
     writeProfiles({ ...withSlot(profilesState(), parsed.meta), activeSlot: slot })
     return { ok: true, pilotName: parsed.meta.pilotName }
   },

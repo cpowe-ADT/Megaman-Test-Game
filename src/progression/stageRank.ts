@@ -28,22 +28,23 @@ export const STAGE_PAR_MS: Readonly<Record<CampaignStageId, number>> = {
   omega_fortress: minutes(12)
 }
 
-export type StageRankInput = { stageId: string; timeMs: number; deaths: number; damageTaken: number; start?: StageRunStart }
+/** `timeMs` is null when the clock gave nothing usable; that run is ranked as if it were slow, never as if it were instant. */
+export type StageRankInput = { stageId: string; timeMs: number | null; deaths: number; damageTaken: number; start?: StageRunStart }
 
 /** Time: par 0, 1.5x par 1, 2x par 2, slower 3. Deaths: one point each to three. Damage: up to 4 HP 0, up to 12 HP 1, more 2. */
 export function stageRankPoints(input: StageRankInput): number {
   const par = STAGE_PAR_MS[input.stageId as CampaignStageId] ?? minutes(4)
-  const pace = input.timeMs / par
+  const pace = input.timeMs !== null && input.timeMs > 0 ? input.timeMs / par : Number.POSITIVE_INFINITY
   const time = pace <= 1 ? 0 : pace <= 1.5 ? 1 : pace <= 2 ? 2 : 3
   const deaths = Math.min(3, Math.max(0, Math.floor(input.deaths)))
   const damage = input.damageTaken <= 4 ? 0 : input.damageTaken <= 12 ? 1 : 2
   return time + deaths + damage
 }
 
-/** S is a clean run at par with no deaths, in one sitting; a run from a later checkpoint is always C. */
+/** S is a clean run at par with no deaths, in one sitting. A resumed run stops at B (its earlier deaths are not carried); a run from a later checkpoint is always C. */
 export function stageRank(input: StageRankInput): StageRank {
   if (input.start === 'checkpoint') return 'C'
   const points = stageRankPoints(input)
-  if (points === 0) return input.start === 'resumed' ? 'A' : 'S'
-  return points <= 2 ? 'A' : points <= 4 ? 'B' : 'C'
+  if (input.start === 'resumed') return points <= 4 ? 'B' : 'C'
+  return points === 0 ? 'S' : points <= 2 ? 'A' : points <= 4 ? 'B' : 'C'
 }

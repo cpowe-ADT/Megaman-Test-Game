@@ -6,6 +6,8 @@
  */
 export type TextStorage = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>
 
+type Readable = (text: string) => boolean
+
 export type StoredRead = {
   /** The text to use, or null when there is nothing readable. */
   text: string | null
@@ -35,22 +37,26 @@ function trySet(storage: TextStorage, key: string, text: string): boolean {
   }
 }
 
-function tryRemove(storage: TextStorage, key: string): void {
+function tryRemove(storage: TextStorage, key: string): boolean {
   try {
     storage.removeItem?.(key)
+    return storage.getItem(key) === null
   } catch {
-    // Storage that refuses a delete has nothing else to offer.
+    return false
   }
 }
 
-/** Reads `key`. Unreadable text moves to `.corrupt` and `.bak` takes its place, so the next read is a normal one. */
-export function readStored(storage: TextStorage, key: string, readable: (text: string) => boolean = readsAsObject): StoredRead {
+/**
+ * Reads `key`. Text that will not read moves to `.corrupt` and `.bak` takes its place, so the next read is a normal
+ * one. Only an absent key is "no save": an empty string is damage. Throws when the store itself refuses to answer.
+ */
+export function readStored(storage: TextStorage, key: string, readable: Readable = readsAsObject): StoredRead {
   const text = storage.getItem(key)
-  if (!text) return { text: null, source: 'none' }
+  if (text === null) return { text: null, source: 'none' }
   if (readable(text)) return { text, source: 'main' }
-  if (storage.getItem(corruptKey(key)) !== text) trySet(storage, corruptKey(key), text)
+  if (text && storage.getItem(corruptKey(key)) !== text) trySet(storage, corruptKey(key), text)
   const backup = storage.getItem(backupKey(key))
-  if (!backup || !readable(backup)) return { text: null, source: 'lost' }
+  if (backup === null || !readable(backup)) return { text: null, source: 'lost' }
   trySet(storage, key, backup)
   return { text: backup, source: 'backup' }
 }
@@ -58,17 +64,18 @@ export function readStored(storage: TextStorage, key: string, readable: (text: s
 /**
  * Writes `key`, keeping the text it replaces as `.bak` when that text reads. A damaged file never replaces a good
  * backup, and writing the same text again keeps the older backup. When storage is full the backup gives up its room
- * first (the campaign matters more), but only while the main text is itself good. Returns false when nothing was written.
+ * first (the campaign matters more), but only while the main text is itself good. Returns false when nothing was
+ * written, which includes a store that will not say what it holds: that text may be a campaign.
  */
-export function writeStored(storage: TextStorage, key: string, text: string, readable: (text: string) => boolean = readsAsObject): boolean {
-  let current: string | null = null
+export function writeStored(storage: TextStorage, key: string, text: string, readable: Readable = readsAsObject): boolean {
+  let current: string | null
   try {
     current = storage.getItem(key)
   } catch {
-    current = null
+    return false
   }
   if (current === text) return true
-  const currentReads = Boolean(current) && readable(current as string)
+  const currentReads = current !== null && readable(current)
   if (currentReads) trySet(storage, backupKey(key), current as string)
   if (trySet(storage, key, text)) return true
   if (!currentReads) return false
@@ -76,21 +83,84 @@ export function writeStored(storage: TextStorage, key: string, text: string, rea
   return trySet(storage, key, text)
 }
 
-/** Deleting a save deletes its copies too: a deleted campaign must not come back. */
-export function removeStored(storage: TextStorage, key: string): void {
-  tryRemove(storage, key)
-  removeCopies(storage, key)
+/** Deleting a save deletes its copies too: a deleted campaign must not come back. False when the store kept any of them. */
+export function removeStored(storage: TextStorage, key: string): boolean {
+  const removed = tryRemove(storage, key)
+  return removeCopies(storage, key) && removed
 }
 
-export function removeCopies(storage: TextStorage, key: string): void {
-  tryRemove(storage, backupKey(key))
-  tryRemove(storage, corruptKey(key))
+export function removeCopies(storage: TextStorage, key: string): boolean {
+  const backup = tryRemove(storage, backupKey(key))
+  return tryRemove(storage, corruptKey(key)) && backup
 }
 
-export type SaveNotice = 'write_failed' | 'restored' | 'unreadable'
+export type VaultRead = { text: string | null; source: StoredRead['source'] | 'session' | 'refused' }
+
+/**
+ * One session's view of the store, for when the store stops cooperating (review of a099406):
+ * - A write that fails is held here and served to every later read, so progress is not lost within the session; the
+ *   next write that works carries it, because it was built from that read.
+ * - A store that throws on a read may still hold a campaign. If this session has seen the text before, that copy
+ *   stands in and changes to it are held for later. If not, the caller got a blank: nothing built on it is ever
+ *   written, and it is dropped as soon as a read works.
+ */
+export class SaveVault {
+  private readonly held = new Map<string, { text: string; mayWrite: boolean }>()
+  private readonly lastGood = new Map<string, string>()
+  private readonly refused = new Set<string>()
+
+  read(storage: TextStorage, key: string, readable: Readable = readsAsObject): VaultRead {
+    const held = this.held.get(key)
+    if (held?.mayWrite) return { text: held.text, source: 'session' }
+    try {
+      const read = readStored(storage, key, this.known(key, readable))
+      this.refused.delete(key)
+      this.held.delete(key)
+      if (read.text === null) this.lastGood.delete(key)
+      else this.lastGood.set(key, read.text)
+      return read
+    } catch {
+      this.refused.add(key)
+      return { text: held?.text ?? this.lastGood.get(key) ?? null, source: 'refused' }
+    }
+  }
+
+  write(storage: TextStorage, key: string, text: string, readable: Readable = readsAsObject): boolean {
+    const mayWrite = !this.refused.has(key) || this.lastGood.has(key)
+    if (mayWrite && writeStored(storage, key, text, this.known(key, readable))) {
+      this.refused.delete(key)
+      this.held.delete(key)
+      this.lastGood.set(key, text)
+      return true
+    }
+    this.held.set(key, { text, mayWrite })
+    return false
+  }
+
+  /** Whether this session holds text for `key` that the store does not. */
+  holds(key: string): boolean {
+    return this.held.has(key)
+  }
+
+  /** A delete or a deliberate replacement: whatever this session was holding must not come back. */
+  forget(key: string): void {
+    this.held.delete(key)
+    if (!this.refused.has(key)) this.lastGood.delete(key)
+  }
+
+  /** The full check parses and rebuilds a save, so text already seen to be good is not checked again. */
+  private known(key: string, readable: Readable): Readable {
+    const good = this.lastGood.get(key)
+    return (text) => text === good || readable(text)
+  }
+}
+
+export type SaveNotice = 'write_failed' | 'read_failed' | 'delete_failed' | 'restored' | 'unreadable'
 
 export const SAVE_NOTICE_TEXT: Readonly<Record<SaveNotice, string>> = {
   write_failed: 'SAVE FAILED: THIS BROWSER IS NOT KEEPING PROGRESS',
+  read_failed: 'SAVE LOCKED BY THE BROWSER: PROGRESS IS ON HOLD',
+  delete_failed: 'THE BROWSER REFUSED TO DELETE THE SAVE',
   restored: 'SAVE FILE DAMAGED: LAST GOOD COPY RESTORED',
   unreadable: 'SAVE FILE DAMAGED: IT COULD NOT BE READ'
 }
@@ -98,7 +168,7 @@ export const SAVE_NOTICE_TEXT: Readonly<Record<SaveNotice, string>> = {
 /** Holds what the player should be told, once: a write failure shows a single time until a write works again. */
 export class SaveNotices {
   private readonly waiting: SaveNotice[] = []
-  private readonly damageTold = new Set<SaveNotice>()
+  private readonly told = new Set<SaveNotice>()
   private failing = false
 
   writeResult(ok: boolean): void {
@@ -106,12 +176,17 @@ export class SaveNotices {
     this.failing = !ok
   }
 
-  /** Damage found on a read; true the first time (an unreadable file is read again at every menu). */
-  damage(notice: 'restored' | 'unreadable'): boolean {
-    if (this.damageTold.has(notice)) return false
-    this.damageTold.add(notice)
+  /** Trouble found on a read; true the first time (an unreadable file is read again at every menu). */
+  once(notice: 'restored' | 'unreadable' | 'read_failed'): boolean {
+    if (this.told.has(notice)) return false
+    this.told.add(notice)
     this.waiting.push(notice)
     return true
+  }
+
+  /** Something the player just asked for did not happen: said every time. */
+  say(notice: SaveNotice): void {
+    this.waiting.push(notice)
   }
 
   /** The next notice, or null; a menu calls this as it opens and shows the line. */

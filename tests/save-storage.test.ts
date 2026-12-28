@@ -3,24 +3,42 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { readStored, SAVE_NOTICE_TEXT, SaveNotices, writeStored } from '../src/systems/saveStorage'
-import { Profiles, Save } from '../src/systems/Save'
 
 const V6_SAVE = readFileSync(new URL('./fixtures/saves/v6-mid-campaign.json', import.meta.url), 'utf8')
 
 function fakeStorage(limit = Infinity) {
   const values = new Map<string, string>()
-  const state = { limit, blocked: false }
+  const state = { limit, blocked: false, locked: false, noDelete: false }
   const size = (skip: string) => [...values].reduce((sum, [key, value]) => (key === skip ? sum : sum + value.length), 0)
   return {
     values,
     state,
-    getItem: (key: string) => values.get(key) ?? null,
+    getItem: (key: string) => {
+      if (state.locked) throw new Error('SecurityError')
+      return values.get(key) ?? null
+    },
     setItem: (key: string, value: string) => {
       if (state.blocked || size(key) + value.length > state.limit) throw new Error('QuotaExceededError')
       values.set(key, value)
     },
-    removeItem: (key: string) => { values.delete(key) }
+    removeItem: (key: string) => {
+      if (state.noDelete) throw new Error('refused')
+      values.delete(key)
+    }
   }
+}
+
+let sessions = 0
+/** A fresh tab: its own copy of the save module (caches, held writes, active slot) over whatever `window` holds. */
+async function openTab(): Promise<typeof import('../src/systems/Save')> {
+  sessions += 1
+  return import(`../src/systems/Save.ts?tab=${sessions}`)
+}
+
+function quiet(t: TestContext): void {
+  const warn = console.warn
+  console.warn = () => {}
+  t.after(() => { console.warn = warn })
 }
 
 function browserStorage(t: TestContext) {
@@ -31,8 +49,9 @@ function browserStorage(t: TestContext) {
   return storage
 }
 
-test('a save the previous build wrote loads and writes back byte for byte', (t) => {
+test('a save the previous build wrote loads and writes back byte for byte', async (t) => {
   const storage = browserStorage(t)
+  const { Profiles, Save } = await openTab()
   storage.values.set('save.v1', V6_SAVE)
   const loaded = Save.load()
   assert.equal(storage.values.get('save.v1'), V6_SAVE, 'loading writes nothing')
@@ -47,8 +66,9 @@ test('a save the previous build wrote loads and writes back byte for byte', (t) 
   assert.equal(storage.values.get('save.v1'), V6_SAVE)
 })
 
-test('an unreadable save is kept, and the last good copy takes its place', (t) => {
+test('an unreadable save is kept, and the last good copy takes its place', async (t) => {
   const storage = browserStorage(t)
+  const { Profiles, Save } = await openTab()
   storage.values.set('save.v1', V6_SAVE)
   Save.markStorySeen('stage:pyro_maw:briefing')
   const cut = V6_SAVE.slice(0, 900)
@@ -106,8 +126,9 @@ test('a failed write is told once until a write works again', () => {
   assert.equal(notices.take(), 'write_failed')
 })
 
-test('a blocked browser store surfaces one line and keeps the old save', (t) => {
+test('a blocked browser store surfaces one line and keeps the old save', async (t) => {
   const storage = browserStorage(t)
+  const { Profiles, Save } = await openTab()
   storage.values.set('save.v1', V6_SAVE)
   storage.state.blocked = true
   const warn = console.warn
@@ -120,8 +141,9 @@ test('a blocked browser store surfaces one line and keeps the old save', (t) => 
   assert.equal(Save.takeNotice(), null)
 })
 
-test('deleting a campaign deletes its copies', (t) => {
+test('deleting a campaign deletes its copies', async (t) => {
   const storage = browserStorage(t)
+  const { Profiles, Save } = await openTab()
   storage.values.set('save.v1', V6_SAVE)
   Profiles.debugSetProfile({ slot: 1, pilotName: 'ONE' })
   Save.addWeapon('QuakeKnuckle')
@@ -130,4 +152,199 @@ test('deleting a campaign deletes its copies', (t) => {
   Save.deleteAll()
   assert.deepEqual([...storage.values.keys()], ['profiles.v1'])
   assert.doesNotMatch(storage.values.get('profiles.v1') ?? '', /ONE/)
+})
+
+// The review of a099406 and c85842b: each of these fails on that code.
+const bosses = (text: string | undefined): number => {
+  try { return (JSON.parse(text ?? 'null')?.clearedBosses ?? []).length } catch { return -1 }
+}
+
+test('a hollow save is damage: the good backup comes back and later writes never bury it', async (t) => {
+  quiet(t)
+  for (const hollow of ['', '{}', '{"saveVersion":6}', '{"other":1}']) {
+    const storage = browserStorage(t)
+    storage.values.set('save.v1', hollow)
+    storage.values.set('save.v1.bak', V6_SAVE)
+    const { Save } = await openTab()
+    assert.equal(Save.load().clearedBosses.length, 3, hollow)
+    Save.markStorySeen('a')
+    Save.markTutorialCleared()
+    Save.addGameOver('pyro_maw')
+    assert.equal(bosses(storage.values.get('save.v1')), 3, hollow)
+    assert.equal(bosses(storage.values.get('save.v1.bak')), 3, hollow)
+  }
+})
+
+test('a save the loader cannot rebuild from is kept whole through any number of writes', async (t) => {
+  quiet(t)
+  const good = JSON.parse(V6_SAVE)
+  for (const field of Object.keys(good)) {
+    for (const junk of [null, 5, 'x', [], {}, true, [null], [{}], { a: null }]) {
+      if (field === 'clearedBosses') continue
+      const storage = browserStorage(t)
+      storage.values.set('save.v1', JSON.stringify({ ...good, [field]: junk }))
+      const { Save } = await openTab()
+      Save.load()
+      Save.markStorySeen('a')
+      Save.markTutorialCleared()
+      Save.markStorySeen('b')
+      assert.ok([...storage.values.values()].some((text) => bosses(text) === 3), `${field}=${JSON.stringify(junk)}`)
+    }
+  }
+})
+
+test('a brand-new save and every older shape pass the check without being touched', async (t) => {
+  const run = { savedAt: 1, stageId: 'tide_reaver', bossId: 'tide_reaver', playerHp: 5, playerMaxHp: 8, playerLives: 2, currentWeaponIndex: 0, version: 2 }
+  const olderSaves = [
+    { weaponsUnlocked: ['FlameSerpent'], gameOverCounts: { pyro_maw: 2 } },
+    { weaponsUnlocked: ['FlameSerpent'], gameOverCounts: {}, clearedBosses: ['pyro_maw'], tutorialCleared: true, finalBossCleared: false, gameCompleted: false, activeRun: run },
+    { weaponsUnlocked: ['FlameSerpent'], clearedBosses: ['pyro_maw'], tutorialCleared: true, progressionWorld: { progressionMode: 'classic' }, collectedChecks: [], heartTanks: 0, subTanks: 0 },
+    { weaponsUnlocked: ['FlameSerpent'], difficulty: 'veteran', stats: { playTimeMs: 4_320_000, deaths: 2 }, storyFlags: ['prologue'], clearedBosses: ['pyro_maw'], tutorialCleared: true },
+    { weaponsUnlocked: ['FlameSerpent'], difficulty: 'assist', subTankFill: [], clearedBosses: ['pyro_maw'], tutorialCleared: true, progressionWorld: { progressionMode: 'classic' } }
+  ]
+  for (const older of olderSaves) {
+    const storage = browserStorage(t)
+    const text = JSON.stringify(older)
+    storage.values.set('save.v1', text)
+    const { Save } = await openTab()
+    assert.deepEqual(Save.load().weaponsUnlocked, ['FlameSerpent'])
+    assert.equal(Save.takeNotice(), null)
+    assert.deepEqual([...storage.values], [['save.v1', text]])
+  }
+  const storage = browserStorage(t)
+  const first = await openTab()
+  first.Save.startNewCampaign()
+  const fresh = storage.values.get('save.v1')
+  const second = await openTab()
+  second.Save.load()
+  assert.equal(storage.values.get('save.v1'), fresh)
+  assert.equal(second.Save.takeNotice(), null)
+})
+
+test('a store that throws on a read is never written over', async (t) => {
+  quiet(t)
+  const storage = browserStorage(t)
+  storage.values.set('save.v1', V6_SAVE)
+  const { Save } = await openTab()
+  storage.state.locked = true
+  Save.markTutorialCleared()
+  Save.addWeapon('AeroDarts')
+  assert.equal(Save.takeNotice(), SAVE_NOTICE_TEXT.read_failed)
+  storage.state.locked = false
+  assert.equal(storage.values.get('save.v1'), V6_SAVE)
+  Save.markStorySeen('later')
+  assert.equal(Save.load().clearedBosses.length, 3)
+  assert.equal(bosses(storage.values.get('save.v1')), 3)
+})
+
+test('a store that throws on the profile list does not lose the other pilots', async (t) => {
+  quiet(t)
+  const storage = browserStorage(t)
+  const before = await openTab()
+  before.Profiles.debugSetProfile({ slot: 2, pilotName: 'AVA' })
+  before.Profiles.debugSetProfile({ slot: 1, pilotName: 'KIT' })
+  const list = storage.values.get('profiles.v1')
+  const { Profiles } = await openTab()
+  storage.state.locked = true
+  Profiles.touch()
+  Profiles.recordStageBest('pyro_maw', { timeMs: 1, deaths: 0, secretsFound: 0, rank: 'S' })
+  storage.state.locked = false
+  assert.equal(storage.values.get('profiles.v1'), list)
+  assert.deepEqual(Profiles.cards().map((card) => card.pilotName), ['KIT', 'AVA', 'EMPTY'])
+})
+
+test('progress a full store refused stays in the session and goes in with the next write that works', async (t) => {
+  quiet(t)
+  const storage = browserStorage(t)
+  storage.values.set('save.v1', V6_SAVE)
+  const { Save } = await openTab()
+  storage.state.blocked = true
+  Save.markBossCleared('gale_vixen')
+  assert.ok(Save.load().clearedBosses.includes('gale_vixen'))
+  storage.state.blocked = false
+  Save.markStorySeen('later')
+  assert.ok(JSON.parse(storage.values.get('save.v1')!).clearedBosses.includes('gale_vixen'))
+})
+
+test('a delete, a new campaign and an import each drop progress the store had refused', async (t) => {
+  quiet(t)
+  const hold = async () => {
+    const storage = browserStorage(t)
+    storage.values.set('save.v1', V6_SAVE)
+    const tab = await openTab()
+    tab.Profiles.touch()
+    storage.state.blocked = true
+    tab.Save.markBossCleared('gale_vixen')
+    storage.state.blocked = false
+    return { storage, ...tab }
+  }
+  const deleted = await hold()
+  assert.equal(deleted.Save.deleteAll(), true)
+  assert.equal(deleted.Save.exists(), false)
+  assert.equal(deleted.Save.load().clearedBosses.length, 0)
+  const renewed = await hold()
+  renewed.Save.startNewCampaign()
+  assert.equal(renewed.Save.load().clearedBosses.length, 0)
+  assert.equal(bosses(renewed.storage.values.get('save.v1')), 0)
+  const imported = await hold()
+  imported.Save.importProgression({ ...imported.Save.exportProgression(), checkedLocations: ['pyro_maw:boss_clear'], receivedItems: [] })
+  assert.ok(!imported.Save.load().clearedBosses.includes('gale_vixen'))
+})
+
+test('two tabs: a stale one keeps the records the other made, and neither moves the other to its slot', async (t) => {
+  const storage = browserStorage(t)
+  storage.values.set('save.v1', V6_SAVE)
+  const first = await openTab()
+  first.Profiles.touch()
+  const second = await openTab()
+  second.Profiles.active()
+  first.Profiles.recordStageBest('pyro_maw', { timeMs: 100_000, deaths: 0, secretsFound: 0, rank: 'S' })
+  second.Profiles.touch()
+  assert.equal((await openTab()).Profiles.active()?.stageBests.pyro_maw?.bestTimeMs, 100_000)
+  second.Profiles.debugSetProfile({ slot: 2, pilotName: 'AVA' })
+  first.Save.markTutorialCleared()
+  assert.equal(first.Profiles.activeSlot(), 1)
+  assert.equal(storage.values.has('save.v1.slot2'), false)
+})
+
+test('a refused delete says so and keeps the pilot', async (t) => {
+  const storage = browserStorage(t)
+  storage.values.set('save.v1', V6_SAVE)
+  const { Profiles, Save } = await openTab()
+  Profiles.touch()
+  storage.state.noDelete = true
+  assert.equal(Save.deleteAll(), false)
+  assert.equal(Save.takeNotice(), SAVE_NOTICE_TEXT.delete_failed)
+  assert.equal(Save.load().clearedBosses.length, 3)
+  assert.equal(Profiles.cards()[0].empty, false)
+})
+
+test('a replaced campaign leaves no copy to come back from', async (t) => {
+  const storage = browserStorage(t)
+  storage.values.set('save.v1', V6_SAVE)
+  const { Profiles, Save } = await openTab()
+  Save.addWeapon('AeroDarts')
+  assert.ok(storage.values.has('save.v1.bak'))
+  Profiles.beginNew(1, 'AVA')
+  Profiles.commitNewCampaign()
+  Save.startNewCampaign()
+  assert.equal(storage.values.has('save.v1.bak'), false)
+  Save.addWeapon('AeroDarts')
+  const file = Profiles.exportSlot(1)!
+  assert.equal(Profiles.importSlot(1, file.text).ok, true)
+  assert.equal(storage.values.has('save.v1.bak'), false)
+})
+
+test('a campaign exported and imported into another slot is the same campaign', async (t) => {
+  const storage = browserStorage(t)
+  storage.values.set('save.v1', V6_SAVE)
+  const { Profiles, Save } = await openTab()
+  Profiles.touch()
+  Profiles.recordStageBest('pyro_maw', { timeMs: 201_345, deaths: 1, secretsFound: 1, rank: 'A' })
+  const file = Profiles.exportSlot(1)!
+  assert.equal(Profiles.importSlot(2, file.text).ok, true)
+  assert.equal(Profiles.activeSlot(), 2)
+  assert.deepEqual(Save.exportProgression(), JSON.parse(file.text).progression)
+  assert.deepEqual(JSON.parse(Profiles.exportSlot(2)!.text).profile.stageBests, JSON.parse(file.text).profile.stageBests)
+  assert.equal(storage.values.get('save.v1'), V6_SAVE, 'the first slot is untouched')
 })
