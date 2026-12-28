@@ -5,6 +5,7 @@ import { GAME_SIZE } from '../config/renderPolicy'
 import { countClearedRobotMasters, getCampaignStage, TUTORIAL_STAGE_ID } from '../content/campaign'
 import { IDENTITY } from '../content/identity'
 import InputActions from '../input/InputActions'
+import { TouchOverlay } from '../input/touch/TouchOverlay'
 import bindMenuConfirmCancel from '../input/menuInputBinder'
 import { DEFAULT_PILOT_NAME } from '../progression/profiles'
 import { Profiles, Save } from '../systems/Save'
@@ -16,6 +17,7 @@ import { showSaveNotice } from '../ui/menu/saveNotice'
 import { cursorAlpha, TITLE_KEYART } from '../ui/title/titleAttract'
 import { TitleBackdrop, type TitleBackdropState } from '../ui/title/TitleBackdrop'
 import { ABANDON_QUESTION, titleCancel, titleRows, type TitleMode, type TitleRow, type TitleRowId } from '../ui/title/titleMenu'
+import { stageVisits } from './game/stageVisits'
 import { selectMenuIndex } from './menu/systemMenuSelector'
 import { openNewCampaign, profileScreensEnabled } from './NewCampaignScene'
 
@@ -36,6 +38,8 @@ export type TitleSnapshot = {
 
 /** The list, in game pixels: left of the key art's hero, under the logo. */
 const LIST = { x: 34, top: 112, pitch: 22, width: 214, plateX: 14 }
+/** Under the touch overlay the d-pad covers that corner, so the list moves to the clear middle, its detail above it. */
+const TOUCH_LIST = { ...LIST, x: 208, width: 150, plateX: 188 }
 
 /**
  * The Title (part 12i, EVAL-P8-003; V11-08): the drawn logo and key art, and one list the keyboard, a pad, the mouse
@@ -48,6 +52,7 @@ export class Title extends Phaser.Scene {
   private elapsedMs = 0
   private mode: TitleMode = 'menu'
   private index = 0
+  private place = LIST
   private rows: TitleRow[] = []
   private list?: Phaser.GameObjects.Container
   private labels: Phaser.GameObjects.Text[] = []
@@ -71,6 +76,7 @@ export class Title extends Phaser.Scene {
     }
     AudioService.playMusic(this, 'title')
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => AudioService.onSceneShutdown(this))
+    stageVisits.reset()
     this.elapsedMs = 0
     this.cameras.main.setBackgroundColor('#030711')
     this.backdrop = new TitleBackdrop(this)
@@ -102,6 +108,7 @@ export class Title extends Phaser.Scene {
   update(_time: number, delta: number): void {
     this.elapsedMs += delta
     this.backdrop?.update(delta)
+    if (this.place !== this.wantedPlace()) this.refresh()
     this.cursor?.setAlpha(cursorAlpha(this.elapsedMs, Settings.get().reducedFlashing))
   }
 
@@ -147,8 +154,12 @@ export class Title extends Phaser.Scene {
     })
   }
 
+  private wantedPlace(): typeof LIST {
+    return TouchOverlay.isShown() ? TOUCH_LIST : LIST
+  }
+
   private plate(index: number): { x: number; y: number; width: number; height: number } {
-    return { x: LIST.plateX, y: LIST.top + index * LIST.pitch - LIST.pitch / 2, width: LIST.width, height: LIST.pitch }
+    return { x: this.place.plateX, y: LIST.top + index * LIST.pitch - LIST.pitch / 2, width: this.place.width, height: LIST.pitch }
   }
 
   private rowAt(pointer: Phaser.Input.Pointer): number {
@@ -163,6 +174,8 @@ export class Title extends Phaser.Scene {
 
   /** Redraws the rows from the save; also on the way back from Options, which may have changed them. */
   private refresh(): void {
+    this.place = this.wantedPlace()
+    const { x } = this.place
     const save = Save.load()
     this.rows = titleRows(this.mode, {
       started: Boolean(Profiles.active()?.campaignStarted),
@@ -178,11 +191,14 @@ export class Title extends Phaser.Scene {
       list.add(label)
       return label
     }
-    if (this.mode === 'abandon') text(LIST.x, LIST.top - LIST.pitch, ABANDON_QUESTION, 1, '#ffc857').setName('title-question')
+    if (this.mode === 'abandon') text(x, LIST.top - LIST.pitch, ABANDON_QUESTION, 1, '#ffc857').setName('title-question')
     this.labels = this.rows.map((row, index) => {
       const y = LIST.top + index * LIST.pitch
-      const label = text(LIST.x, y, row.label, 2, '#a9c9f2').setName(index === 0 ? 'title-primary' : `title-${row.id}`)
-      if (row.detail) text(Math.ceil(label.x + label.width) + 8, y + 2, row.detail, 1, '#7de8ff').setName('title-detail')
+      const label = text(x, y, row.label, 2, '#a9c9f2').setName(index === 0 ? 'title-primary' : `title-${row.id}`)
+      if (row.detail) {
+        const beside = this.place === LIST
+        text(beside ? Math.ceil(label.x + label.width) + 8 : x, beside ? y + 2 : y - 16, row.detail, 1, '#7de8ff').setName('title-detail')
+      }
       return label
     })
     this.select(Math.min(this.index, this.rows.length - 1))
@@ -192,7 +208,7 @@ export class Title extends Phaser.Scene {
     this.index = index
     this.elapsedMs = 0
     this.labels.forEach((label, at) => label.setColor(at === index ? '#ffffff' : '#a9c9f2'))
-    this.cursor?.setPosition(LIST.x - 14, LIST.top + index * LIST.pitch)
+    this.cursor?.setPosition(this.place.x - 14, LIST.top + index * LIST.pitch)
   }
 
   private move(delta: number): void {

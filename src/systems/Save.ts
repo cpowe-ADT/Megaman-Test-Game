@@ -744,9 +744,6 @@ export const Profiles = {
     }
     updateActive((meta) => ({ ...meta, campaignStarted: true, lastPlayedAt: now }))
   },
-  markControlsSeen(): void {
-    updateActive((meta) => ({ ...meta, controlsSeen: true }))
-  },
   /** CONTINUE: stamps the slot and folds the save's play time into the card. */
   touch(): void {
     const slot = profilesState().activeSlot

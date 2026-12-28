@@ -1,5 +1,5 @@
-// Smoke 41-profiles (prompt 05 5.6, EVAL-P5-008): slot picker, name entry, first-run controls page once per
-// profile, `{hero}` and the HUD label from the pilot name, CONTINUE into the same slot, export, clear, import.
+// Smoke 41-profiles (prompt 05 5.6, EVAL-P5-008): first run straight to the difficulty, slot picker, name entry,
+// `{hero}` and the HUD label from the pilot name, CONTINUE into the same slot, export, clear, import.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -20,13 +20,28 @@ export async function runProfilesScenario(name, { outputDir, storyUrl, readState
     fs.writeFileSync(path.join(dir, `state-${label}.json`), JSON.stringify(await readState(page), null, 2))
   }
   const profileUrl = `${storyUrl}&profiles=on`
-  const titleLabel = () => page.evaluate(() => window.__phaserGame.scene.getScene('Title').children.getByName('title-primary')?.text ?? null)
+  const titleLabel = () => page.evaluate(() => window.__phaserGame.scene.getScene('Title').getDebugState().rows[0].label)
+  const useSlotOne = async () => {
+    await page.evaluate(() => localStorage.setItem('save.v1', JSON.stringify({ weaponsUnlocked: ['Buster'], tutorialCleared: true, clearedBosses: [], storyFlags: ['prologue'] })))
+    await page.goto(profileUrl)
+    await waitForState(page, (state) => state.scene === 'Title' && state.profiles?.slots?.[0]?.empty === false)
+  }
   try {
     await page.goto(profileUrl)
     await waitForState(page, (state) => state.scene === 'Title')
+    // V11-09: with no used slot there is nothing to choose, so NEW GAME goes to slot 1 under the default name.
     await tapKey(page, 'Enter')
+    const direct = await waitForState(page, (state) => state.scene === 'NewCampaign')
+    assert.deepEqual(direct.profiles.pending, { slot: 1, pilotName: 'WREN' })
+    await capture('0-first-run-difficulty')
+    await tapKey(page, 'Escape')
+    const backed = await waitForState(page, (state) => state.scene === 'Title')
+    assert.equal(backed.profiles.pending, null, 'backing out leaves every slot alone')
+    // One used slot is what brings the picker up.
+    await useSlotOne()
+    await tapKey(page, 'n')
     const picker = await waitForState(page, (state) => state.scene === 'Profiles' && state.profiles?.screen?.mode === 'slots')
-    assert.deepEqual(picker.profiles.slots.map((card) => card.pilotName), ['EMPTY', 'EMPTY', 'EMPTY'])
+    assert.deepEqual(picker.profiles.slots.map((card) => card.pilotName), ['WREN', 'EMPTY', 'EMPTY'])
     await tapKey(page, 'ArrowRight')
     await waitForState(page, (state) => state.profiles?.screen?.slot === 2)
     await capture('1-slot-picker')
@@ -41,14 +56,9 @@ export async function runProfilesScenario(name, { outputDir, storyUrl, readState
     assert.deepEqual(campaign.profiles.pending, { slot: 2, pilotName: 'AVA' })
     await advanceFrames(page, 3)
     await tapKey(page, 'Enter')
-    const firstRun = await waitForState(page, (state) => state.scene === 'Controls')
-    assert.equal(await page.evaluate(() => window.__phaserGame.scene.getScene('Controls').firstRun), true, 'a new profile sees the first-run controls page')
-    assert.equal(firstRun.profiles.activeSlot, 2)
-    assert.deepEqual(firstRun.profiles.active, { pilotName: 'AVA', campaignStarted: true, controlsSeen: false })
-    await capture('3-first-run-controls')
-    await tapKey(page, 'Enter')
     const prologue = await waitForState(page, (state) => state.scene === 'Prologue' && state.prologue?.pageCount > 0)
-    assert.equal(prologue.profiles.active.controlsSeen, true)
+    assert.equal(prologue.profiles.activeSlot, 2, 'the tutorial teaches the keys, so nothing stands between the difficulty and the story')
+    assert.equal(prologue.profiles.active.pilotName, 'AVA')
     await page.evaluate(() => window.narrativeDebug?.skip?.())
     const briefing = await waitForState(page, (state) => state.scene === 'Game' && state.stageIntro?.phase === 'briefing' && state.dialogue?.active === true, 10000)
     assert.equal(briefing.dialogue.sequenceId, 'tutorial_sentinel_briefing')
@@ -60,7 +70,7 @@ export async function runProfilesScenario(name, { outputDir, storyUrl, readState
     await page.evaluate(() => window.stageDebug.crossNextCheckpoint())
     const checkpoint = await waitForState(page, (state) => (state.stageRuntime?.checkpointIndex ?? 0) >= 1, 8000)
     await capture('5-first-checkpoint')
-    // Quit (reload) and continue from Title into the same slot: no first-run page the second time.
+    // Quit (reload) and continue from Title into the same slot.
     await page.goto(profileUrl)
     const title = await waitForState(page, (state) => state.scene === 'Title')
     assert.equal(title.profiles.activeSlot, 2)
@@ -68,7 +78,7 @@ export async function runProfilesScenario(name, { outputDir, storyUrl, readState
     await capture('6-title-continue')
     await tapKey(page, 'Enter')
     const second = await waitForState(page, (state) => state.scene === 'Game' && state.newPlayer?.locomotion?.grounded === true, 20000)
-    assert.ok(!second.activeScenes.includes('Controls'), 'the first-run page does not show on the second entry')
+    assert.ok(!second.activeScenes.includes('Controls'), 'no page of keys stands in the way')
     assert.equal(second.stageRuntime.stageId, 'tutorial_sentinel')
     assert.equal(second.identity.heroLabel, 'AVA')
     const renamed = await page.evaluate(() => window.stageDebug.setProfile({ slot: 2, pilotName: 'ava' }))
@@ -92,7 +102,8 @@ export async function runProfilesScenario(name, { outputDir, storyUrl, readState
     await page.goto(profileUrl)
     const cleared = await waitForState(page, (state) => state.scene === 'Title')
     assert.equal(cleared.profiles.slots[1].empty, true)
-    await tapKey(page, 'Enter')
+    await useSlotOne()
+    await tapKey(page, 'n')
     await waitForState(page, (state) => state.scene === 'Profiles')
     await tapKey(page, 'ArrowRight')
     await waitForState(page, (state) => state.profiles?.screen?.slot === 2)

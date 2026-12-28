@@ -294,11 +294,13 @@ async function runOnce(mode, { runDir, storyUrl, readState, waitForState, advanc
       const cards = await clearVictoryCards(stageId, { detailed })
       clearedCount += 1
       // The return debrief (`<stageId>_restored`) and, once each, the 1st/4th/8th clear-count milestones.
-      const afterReturn = await readState(page)
+      // V11-09: the tile flips first, so the debrief opens about a second after the return.
+      const afterReturn = await waitForState(page, (state) => state.scene === 'StageSelect' && state.dialogue?.active === true, 8000, `${stageId} debrief after the flip`)
       if (afterReturn.dialogue?.active && afterReturn.dialogue.sequenceId === `${stageId}_restored`) {
         if (detailed) await capture(`${stageId}-debrief`)
         await drainDialogue(`${stageId} debrief`)
       }
+      await advanceFrames(page, 3)
       const milestoneState = await readState(page)
       if (milestoneState.dialogue?.active && milestoneState.dialogue.sequenceId.startsWith('robot_masters_cleared_')) {
         evidence.milestones[milestoneState.dialogue.sequenceId] = milestoneState.dialogue.speakerId

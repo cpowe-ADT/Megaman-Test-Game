@@ -52,7 +52,7 @@ export default class GameOverScene extends Phaser.Scene {
     const line = gameOverLine(totalGameOvers(Save.load().gameOverCounts), { hero: IDENTITY.HERO_CALLSIGN })
     this.cameras.main.setBackgroundColor('#050913')
     addMenuBackdrop(this, 0.5)
-    addMenuPanel(this, width / 2, height / 2, 300, line ? 184 : 150)
+    addMenuPanel(this, width / 2, line ? 114 : 126, 300, line ? 172 : 158)
     styleMenuHeading(this.add.text(width / 2, line ? 50 : 72, 'GAME OVER', { fontFamily: PIXEL_FONT, fontSize: pixelFontSize(3), color: '#f5f8ff' }).setOrigin(0.5))
     const difficulty = Save.load().difficulty
     const target = resolveContinueCheckpoint(difficulty, data.checkpointId)

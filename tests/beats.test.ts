@@ -41,8 +41,8 @@ function countBlinks(lit: (elapsedMs: number) => boolean, durationMs: number): n
   return edges
 }
 
-test('12i READY: three blinks over 1.2 s after the card, then control; 600 ms on a respawn', () => {
-  assert.equal(READY_MS, 1200)
+test('READY: three blinks over 0.7 s after the card, then control, or confirm ends it; 600 ms on a respawn', () => {
+  assert.equal(READY_MS, 700)
   assert.equal(RESPAWN_READY_MS, 600)
   assert.equal(countBlinks((ms) => readyLit(ms, READY_MS), READY_MS), 3)
   assert.equal(countBlinks((ms) => readyLit(ms, RESPAWN_READY_MS), RESPAWN_READY_MS), 3)
@@ -55,7 +55,6 @@ test('12i READY: three blinks over 1.2 s after the card, then control; 600 ms on
   assert.equal(intro.snapshot().phase, 'ready')
   assert.equal(intro.snapshot().readyVisible, true)
   assert.equal(intro.isActive(), true, 'READY holds control')
-  assert.equal(intro.advance(), false, 'confirm does not cut READY short')
   assert.equal(intro.tick(READY_MS - 1), false)
   assert.equal(intro.tick(1), true)
   assert.equal(intro.snapshot().phase, 'done')
@@ -66,7 +65,7 @@ test('12i READY: three blinks over 1.2 s after the card, then control; 600 ms on
   assert.equal(briefed.snapshot().phase, 'briefing')
   assert.equal(briefed.briefingComplete(), true)
   assert.equal(briefed.snapshot().phase, 'ready', 'READY follows the briefing')
-  assert.equal(briefed.skip(), true, 'the pause key skips READY too')
+  assert.equal(briefed.advance(), true, 'confirm ends READY early')
   assert.equal(briefed.snapshot().phase, 'done')
 
   const respawn = new ReadyBlink()

@@ -669,18 +669,16 @@ async function runVictoryReturnScenario(name, confirmMode) {
     }
 
     await advanceFrames(page, 8)
-    await tapKey(page, 'Enter')
-    const stageSelectAfterBlockedConfirm = await waitForState(
-      page,
-      (state) => state.scene === 'StageSelect' && state.stageSelect?.transitionPending === false
-    )
+    // V11-09: Stage Select points at the next stage, so one fresh press (released since the last card) deploys it.
+    const stageSelectAfterReturn = await readState(page)
+    assert.equal(stageSelectAfterReturn.stageSelect?.transitionPending, false, 'nothing deploys before the fresh press')
     await tapKey(page, 'Enter')
     const finalState = await waitForState(page, (state) => state.scene === 'Game')
 
     await page.screenshot({ path: path.join(scenarioDir, 'shot-0.png') })
     fs.writeFileSync(
       path.join(scenarioDir, 'state-0.json'),
-      JSON.stringify({ stageSelectAfterBlockedConfirm, finalState }, null, 2)
+      JSON.stringify({ stageSelectAfterReturn, finalState }, null, 2)
     )
 
     if (errors.length > 0) {

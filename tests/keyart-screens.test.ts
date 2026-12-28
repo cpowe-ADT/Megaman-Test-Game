@@ -98,10 +98,9 @@ test('story panels: eight 448x252 stills quantized to at most 48 colours', () =>
 })
 
 test('story panels: every prologue page and every epilogue page shows a panel its own scene loads', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((page) => prologuePanel(page)),
-    ['prologue_city', 'prologue_city', 'prologue_override', 'prologue_hangar', 'prologue_vale', 'prologue_vale', 'prologue_override'])
+  assert.deepEqual([0, 1, 2, 3].map((page) => prologuePanel(page)), ['prologue_city', 'prologue_override', 'prologue_hangar', 'prologue_vale'])
   assert.equal(prologuePanel(1, 'director_iona'), 'prologue_vale', "Vale's lines show her operations room")
-  assert.equal(prologuePanel(12), 'prologue_override', 'a longer prologue keeps its last panel')
+  assert.equal(prologuePanel(12), 'prologue_vale', 'a longer prologue keeps its last panel')
   const cards = ['pyro_maw', 'tide_reaver', 'volt_hopper', 'basalt_titan', 'ferro_blade', 'mire_wraith', 'gale_vixen', 'glacier_ronin', TUTORIAL_STAGE_ID]
   for (const stageId of cards) assert.ok(EPILOGUE_PANEL_IDS.includes(endingCardPanel(stageId)), stageId)
   assert.equal(endingCardPanel(TUTORIAL_STAGE_ID), 'epilogue_archive', 'the Drill Hangar secret is about the public record')

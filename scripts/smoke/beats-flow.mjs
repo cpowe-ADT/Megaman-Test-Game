@@ -2,7 +2,7 @@
 // phase 4.2). Real time through Stage Select's own confirm and the pre-stage boss card (`?bossIntro=on`), mid-type
 // captured; then stepped frames: the loop sleeps and window.stepFrames(1, { manageLoop: false }) drives every frame,
 // keys included. One stage (Pyro Maw, story on, briefing and boss intro seen) from the intro card (skipped with
-// Enter) through READY (three blinks, 1.2 s, then control), the low-HP pulse and its Reduced Flashing switch, a
+// Enter) through READY (three blinks, 0.7 s, then control), the low-HP pulse and its Reduced Flashing switch, a
 // heart tank and a death with the 600 ms respawn READY, the boss door and WARNING, the name card, the bar fill, the
 // defeat, the weapon-get card, the stage results (their hold runs the victory return) and Stage Select, where the
 // return debrief plays once before the eighth-clear milestone; then the ending's CAMPAIGN RECORD card, the credits
@@ -101,11 +101,11 @@ export async function runBeatsFlowScenario(name, { outputDir, storyUrl, readStat
     assert.equal(afterSkip.readyVisible, true, 'READY is lit on its first blink')
     await capture('ready', await readState(page))
 
-    // 2. READY: three blinks over 1.2 s with the sting, then control.
+    // 2. READY: three blinks over 0.7 s with the sting, then control.
     const ready = await page.evaluate(() => {
       const { step, intro, scene } = window.__b45
       const samples = [intro()]
-      const elapsedBefore = 1200 - samples[0].readyRemainingMs
+      const elapsedBefore = 700 - samples[0].readyRemainingMs
       for (let frame = 0; frame < 120 && intro().phase === 'ready'; frame += 1) {
         step(1)
         samples.push(intro())
@@ -117,7 +117,7 @@ export async function runBeatsFlowScenario(name, { outputDir, storyUrl, readStat
     })
     evidence.ready = ready
     assert.equal(ready.blinks, 3, 'READY blinks three times')
-    assert.ok(Math.abs(ready.totalMs - 1200) <= 40, `READY lasts about 1.2 s (${ready.totalMs} ms)`)
+    assert.ok(Math.abs(ready.totalMs - 700) <= 40, `READY lasts about 0.7 s (${ready.totalMs} ms)`)
     assert.equal(ready.end.phase, 'done')
     assert.equal(ready.blocking, false, 'control returns after READY')
     assert.equal(ready.paused, false)
@@ -311,18 +311,26 @@ export async function runBeatsFlowScenario(name, { outputDir, storyUrl, readStat
     })
     evidence.resultsHoldFrames = hold
     assert.ok(Math.abs((hold + stampFrames) * FRAME_MS - 4000) <= 120, `the results hold about 4 s (${hold} + ${stampFrames} frames)`)
-    const select = await waitForState(page, (state) => state.scene === 'StageSelect', 15000, 'the Stage Select return')
+    // V11-09: the tile flips first and nothing covers it; the dialogue waits for it.
+    const landed = await waitForState(page, (state) => state.scene === 'StageSelect', 15000, 'the Stage Select return')
+    assert.notEqual(landed.dialogue?.active, true, 'the flip plays before anyone talks')
+    await capture('restored-flip', landed)
+    // A press during the flip brings the debrief forward; it must not deploy the next stage past it.
+    await waitForState(page, (state) => state.scene === 'StageSelect' && (state.stageSelect?.confirmArmed === true || state.dialogue?.active === true), 8000, 'the return arming confirm')
+    if ((await readState(page)).dialogue?.active !== true) await page.keyboard.press('Enter')
+    const select = await waitForState(page, (state) => state.scene === 'StageSelect' && state.dialogue?.active === true, 8000, 'the debrief after the flip')
     assert.ok(select.save.storyFlags.includes('pyro_maw_defeat'))
 
     // 7b. The return debrief (part 13g, EVAL-P13-014): Iona and WREN, before the eighth-clear milestone; skippable,
     // and played once (its own seen flag survives the capture below, so a second look would not repeat it).
-    assert.equal(select.dialogue?.active, true, 'the debrief opens on the return, before Stage Select is interactive')
+    assert.equal(select.dialogue?.active, true, 'the debrief opens after the flip')
     assert.equal(select.dialogue?.sequenceId, 'pyro_maw_restored')
     assert.equal(select.dialogue?.speakerId, 'director_iona', 'the debrief opens on Iona\'s existing status line')
     assert.ok(select.save.storyFlags.includes('pyro_maw_restored'), 'the debrief is marked seen at once, so a replay clear would not repeat it')
     await capture('district-debrief', select)
-    await page.keyboard.press('Escape')
-    const afterDebrief = await waitForState(page, (state) => state.dialogue?.sequenceId !== 'pyro_maw_restored', 5000, 'the debrief closing')
+    // One Enter closes the whole aside, typed out or not.
+    await page.keyboard.press('Enter')
+    const afterDebrief = await waitForState(page, (state) => state.dialogue?.active === true && state.dialogue?.sequenceId !== 'pyro_maw_restored', 5000, 'the debrief closing')
     assert.equal(afterDebrief.dialogue?.sequenceId, 'robot_masters_cleared_8', 'the eighth-clear milestone follows the debrief, never before it')
     await capture('stage-select', afterDebrief)
 

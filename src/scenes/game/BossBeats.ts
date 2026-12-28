@@ -1,3 +1,5 @@
+import { BOSS_RETRY_BAR } from '../../boss/fightBeats'
+import { stageVisits } from './stageVisits'
 import type Phaser from 'phaser'
 import AudioService from '../../audio'
 import { BossProjectileController, resolveBossMuzzleY } from '../../boss/framework/BossProjectileController'
@@ -280,6 +282,10 @@ export class BossBeats {
       element: `${String(blueprint?.element ?? 'Normal').toUpperCase()} TYPE`,
       color: blueprint?.theme.accent ?? 0xffffff
     }
+    if (stageVisits.meetBoss(blueprint?.id ?? card.name)) {
+      this.presentation.playShortIntro(() => this.fillBarThenFight(BOSS_RETRY_BAR))
+      return
+    }
     this.presentation.playIntro(card, () => {
       // A rematch in the Warden Archive has no intro dialogue (the Core's belongs to the Core).
       if (!host.storyDirector || omegaActsOf(host)?.isRematch()) {
@@ -291,14 +297,15 @@ export class BossBeats {
     })
   }
 
-  private fillBarThenFight(): void {
+  private fillBarThenFight(timing?: typeof BOSS_RETRY_BAR): void {
     const host = this.host
     this.presentation.fillBar(
       () => {
         host.bossUiBinder?.onFightStart()
         host.hud?.setBossBarVisible(Boolean(host.bossHp))
       },
-      () => this.beginBossCombat()
+      () => this.beginBossCombat(),
+      timing
     )
   }
 
@@ -382,6 +389,7 @@ export class BossBeats {
       run: cards.runSoFar(),
       previousBest: Profiles.active()?.stageBests[stage.id]
     })
+    stageVisits.reset()
     const record = clearRecord(results, forced)
     if (record) Profiles.recordStageBest(stage.id, record)
     cards.show({

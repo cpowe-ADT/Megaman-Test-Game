@@ -19,6 +19,9 @@ export const BOSS_INTRO_TIMING = {
   barFillTicks: 18
 } as const
 
+/** A boss met before on this stage: no WARNING, card or dialogue, only a quick fill, then the fight (V11-09). */
+export const BOSS_RETRY_BAR = { barFillMs: 600, barFillTicks: 12 } as const
+
 export type BossIntroBeat = 'warning' | 'card' | 'done'
 
 /** Which intro beat shows `elapsedMs` after the room activates. */
