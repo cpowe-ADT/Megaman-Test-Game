@@ -163,10 +163,16 @@ async function remapAndPersist(browser, { titleUrl, readState, waitForState, tap
 
 async function integerScaling(browser, { titleUrl, readState, waitForState, tapKey }, dir) {
   const { page, errors, capture } = await openPage(browser, readState, dir, { width: 700, height: 400 })
+  // Smooth draws at a whole number of pixels per game pixel and the browser fits that to the window (V11-11).
+  const onScreen = () => page.evaluate(() => {
+    const box = document.querySelector('canvas').getBoundingClientRect()
+    return [Math.round(box.width), Math.round(box.height)]
+  })
   try {
     await page.goto(titleUrl)
     const smooth = await waitForState(page, (state) => state.scene === 'Title', 15000)
-    assert.deepEqual([smooth.view.canvasWidth, smooth.view.canvasHeight], [700, 394], 'smooth fills a window under 2x')
+    assert.deepEqual([smooth.view.canvasWidth, smooth.view.canvasHeight], [896, 504], 'smooth draws at 2x')
+    assert.deepEqual(await onScreen(), [700, 394], 'smooth fills a window under 2x')
     await tapKey(page, 'o')
     await waitForState(page, (state) => state.scene === 'Options' || state.activeScenes?.includes('Options'), 5000, 'Options opens')
     const rows = (await readState(page)).options.rows.map((row) => row.id)
@@ -176,6 +182,7 @@ async function integerScaling(browser, { titleUrl, readState, waitForState, tapK
     await tapKey(page, 'ArrowRight')
     const integer = await waitForState(page, (state) => state.settings?.pixelScaling === 'integer' && state.view?.canvasWidth === 448, 5000, 'integer scaling applies')
     assert.deepEqual([integer.view.canvasWidth, integer.view.canvasHeight, integer.view.zoom], [448, 252, 1])
+    assert.deepEqual(await onScreen(), [448, 252], 'integer letterboxes')
     await capture('options-integer', true)
     await tapKey(page, 'ArrowDown')
     await tapKey(page, 'ArrowRight')
@@ -191,8 +198,9 @@ async function integerScaling(browser, { titleUrl, readState, waitForState, tapK
     await waitForState(page, (state) => state.activeScenes?.includes('Options'), 5000, 'Options reopens')
     for (let step = 0; step < 6; step += 1) await tapKey(page, 'ArrowDown')
     await tapKey(page, 'ArrowLeft')
-    const back = await waitForState(page, (state) => state.settings?.pixelScaling === 'smooth' && state.view?.canvasWidth === 700, 5000, 'smooth restores the fill')
-    assert.equal(back.view.canvasHeight, 394)
+    const back = await waitForState(page, (state) => state.settings?.pixelScaling === 'smooth' && state.view?.canvasWidth === 896, 5000, 'smooth restores the fill')
+    assert.equal(back.view.canvasHeight, 504)
+    assert.deepEqual(await onScreen(), [700, 394], 'and fills the window again')
     assert.deepEqual(errors, [])
     return { smooth: [smooth.view.canvasWidth, smooth.view.canvasHeight], integer: [integer.view.canvasWidth, integer.view.canvasHeight], persisted: persisted.settings.pixelScaling, reducedFlashing: flashing.settings.reducedFlashing }
   } finally {

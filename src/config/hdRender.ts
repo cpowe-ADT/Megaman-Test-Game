@@ -227,6 +227,12 @@ export function installHdRendering(game: Phaser.Game, options: InstallHdRenderin
     const width = Math.round(GAME_WIDTH * next.scale)
     const height = Math.round(GAME_HEIGHT * next.scale)
     if (game.scale.width !== width || game.scale.height !== height) game.scale.resize(width, height)
+    // Phaser writes the canvas's CSS size only while the zoom is not 1, so a change to exactly 1 (integer
+    // scaling, or a window of just that size) kept the old size and pushed the game's edges out of the window.
+    if (game.canvas) {
+      game.canvas.style.width = `${width * next.cssZoom}px`
+      game.canvas.style.height = `${height * next.cssZoom}px`
+    }
     // Re-apply even when the scale is unchanged: a resize can re-centre the canvas and scenes may
     // have started since the last measurement.
     game.scene.getScenes(true).forEach((scene) => applyToScene(scene))
