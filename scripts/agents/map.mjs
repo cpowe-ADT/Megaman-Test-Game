@@ -145,7 +145,7 @@ export function headerOf(text, file, max) {
 function describe(root, file, max) {
   const text = fs.readFileSync(path.join(root, file), 'utf8')
   const { header, top } = headerOf(text, file, max)
-  const note = file.endsWith('.json') ? '(json)' : header || '(no header)'
+  const note = file.endsWith('.json') ? '(json)' : header
   return { file, lines: countLines(text), note, top, text }
 }
 
@@ -166,7 +166,7 @@ function section(root, files, max) {
     out.push(`### ${dir}`)
     for (const file of members) {
       const { lines, note } = describe(root, file, max)
-      out.push(`${path.posix.basename(file)} ${lines}: ${note}`)
+      out.push(`${path.posix.basename(file)} ${lines}${note && `: ${note}`}`)
     }
   }
   return out
@@ -284,7 +284,7 @@ const INTRO = [
   '1. `grep -n -i <word> docs/MAP.md` finds the file.',
   '2. Pick a range from the line count (never read a file over 20KB, about 500 lines, whole): `grep -n <symbol> <file>`, then Read with offset and limit.',
   '3. Its tests are under `tests/` by area (below); the scenario that plays it is in the smoke index.',
-  '4. `npm run agents:map -- --no-header` lists src files with no header: add one sentence when you touch one.',
+  '4. `npm run agents:map -- --no-header` lists src files with no header (no text after the line count): add one sentence when you touch one.',
   ''
 ]
 

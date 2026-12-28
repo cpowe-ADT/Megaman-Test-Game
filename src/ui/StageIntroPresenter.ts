@@ -7,8 +7,8 @@ import { ReadyBlink, StageIntroSequence, type StageIntroSnapshot } from '../scen
 import { PIXEL_FONT, pixelFontSize } from './menu/menuTheme'
 import { GAME_SIZE } from '../config/renderPolicy'
 
-/** No `stage_intro` sfx exists yet: READY plays this existing key (listed in TESTING.md). */
-export const READY_STING_SFX = 'ui_confirm'
+/** READY's own arpeggio (V11-13; listed in TESTING.md). */
+export const READY_STING_SFX = 'ready_sting'
 
 export type StageIntroPresenterOptions = {
   callout: string
@@ -24,7 +24,7 @@ export type StageIntroPresenterSnapshot = StageIntroSnapshot & { respawnReadyMs:
 
 /**
  * Draws the stage card over a black cover, hands the briefing to the dialogue overlay, blinks READY, then gives
- * control. Confirm during the card ends it early (the pause key skips the intro through `StoryDirector.skipIntro`).
+ * control. Confirm or a tap ends the card, or READY, early (the pause key skips the intro through `StoryDirector.skipIntro`).
  * A checkpoint respawn's READY (`playReady`) blinks the same word without the card and without holding control.
  */
 export class StageIntroPresenter {
@@ -37,6 +37,7 @@ export class StageIntroPresenter {
   private options?: StageIntroPresenterOptions
   private finished = false
   private respawnTicking = false
+  private readyArmed = false
 
   constructor(private readonly scene: Phaser.Scene) {
     const { width, height } = GAME_SIZE
@@ -53,11 +54,16 @@ export class StageIntroPresenter {
     this.readyText = scene.add.text(width / 2, height / 2, 'READY', {
       fontFamily: PIXEL_FONT, fontSize: pixelFontSize(3), color: '#f5f8ff', stroke: '#02050c', strokeThickness: 4, letterSpacing: 4
     }).setOrigin(0.5).setScrollFactor(0).setDepth(19001).setVisible(false)
-    const offConfirm = InputActions.forScene(scene).onPressed('confirm', () => {
-      if (this.sequence.snapshot().phase === 'card') this.advance()
-    })
+    // The press that closes the briefing opens READY; `readyArmed` waits a frame, so that same press cannot end it too.
+    const press = () => {
+      const phase = this.sequence.snapshot().phase
+      if (phase === 'card' || (phase === 'ready' && this.readyArmed)) this.advance()
+    }
+    const offConfirm = InputActions.forScene(scene).onPressed('confirm', press)
+    scene.input.on('pointerdown', press)
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       offConfirm()
+      scene.input.off('pointerdown', press)
       scene.events.off(Phaser.Scenes.Events.UPDATE, this.tickRespawnReady, this)
       this.cover.destroy(true)
       this.readyText.destroy()
@@ -70,12 +76,14 @@ export class StageIntroPresenter {
     this.calloutText.setText(options.callout.toUpperCase())
     this.titleText.setText(options.title.toUpperCase())
     const briefing = options.briefingLines.length > 0 && Boolean(options.overlay)
+    this.readyArmed = false
     this.sequence.start({ card: options.card, briefing, ready: true })
     this.applyPhase()
   }
 
   update(deltaMs: number): void {
     if (this.sequence.tick(deltaMs)) this.applyPhase()
+    else this.readyArmed = this.sequence.snapshot().phase === 'ready'
     this.syncReady()
   }
 

@@ -173,7 +173,7 @@ export class EnemyEntity {
   /**
    * A shield arc (12c): `shield_drone`'s fixed front shield, or a brain's rotating one (the Tide nest's
    * `shieldGapSide`). Only bullets carry a side and a tier worth checking; melee, contact and explosive
-   * hits (and a punch-through shot, `shieldArc.ts`) are never stopped. A block plays the clash sound and
+   * hits (and a punch-through shot, `shieldArc.ts`) are never stopped. A block rings (`shield_clang`) and
    * applies no damage, no hitstun, no knockback.
    */
   private blockedByShield(event: DamageEvent): boolean {
@@ -189,7 +189,7 @@ export class EnemyEntity {
     const side = event.knockback ? ((-Math.sign(event.knockback.x) || this.facing) as 1 | -1) : this.facing
     const blocked = shieldBlocksShot(gapSide, { side, amount: event.amount })
     if (blocked) {
-      AudioService.playSfx('sword_hit')
+      AudioService.playSfx('shield_clang', { x: this.sprite.x })
     }
     return blocked
   }

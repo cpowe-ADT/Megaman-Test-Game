@@ -220,7 +220,7 @@ export function missingDocPaths(markdown, exists) {
 
 /**
  * Paths the code map lists (docs/MAP.md, written by scripts/agents/map.mjs): a `### dir` heading, then
- * one `name lines: header` line per file under it. Other lines (prose, scenario names) never match.
+ * one `name lines: header` line per file under it (`name lines` alone for a file with no header). Other lines (prose, scenario names) never match.
  */
 export function mapListedPaths(markdown) {
   const listed = new Set()
@@ -230,7 +230,7 @@ export function mapListedPaths(markdown) {
     const heading = line.match(/^### (\S+)/)
     if (heading) dir = heading[1]
     else if (dir) {
-      const entry = line.match(/^(\S+) \d+: /)
+      const entry = line.match(/^(\S+) \d+(?:: |$)/)
       if (entry) listed.add(`${dir}/${entry[1]}`)
     }
   }

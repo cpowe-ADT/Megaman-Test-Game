@@ -36,7 +36,7 @@ type EnemyHitResult = {
 }
 
 /** Extra fields an on-hit tag adds to an enemy hit (FrostShatter: a 1.5s hitstun and no knockback). */
-export type EnemyHitExtras = { hitstunMs?: number; knockback?: undefined }
+export type EnemyHitExtras = { hitstunMs?: number; knockback?: undefined; chargeLevel?: number }
 
 /** The last on-hit tag the router applied (smoke 12 and the combat debug read it). */
 export type OnHitRecord = {
@@ -345,12 +345,13 @@ export class ProjectileCollisionRouter {
     }
 
     const tag = String(bullet.data.get('onHitTag') ?? 'none')
+    const chargeLevel = Number(bullet.data.get('chargeLevel') ?? 0)
     // Glacial Ram (Frost Shatter charged, 13d): a longer freeze than the plain shot's (metadata, falls back to the tuning default).
     const freezeDurationMs = Number(bullet.data?.get?.('freezeDurationMs') ?? WEAPON_TUNING.freeze.durationMs)
     const result =
       tag === 'freeze'
-        ? this.options.damageEnemy(enemy, damage, { hitstunMs: freezeDurationMs, knockback: undefined })
-        : this.options.damageEnemy(enemy, damage)
+        ? this.options.damageEnemy(enemy, damage, { chargeLevel, hitstunMs: freezeDurationMs, knockback: undefined })
+        : this.options.damageEnemy(enemy, damage, { chargeLevel })
     this.options.recordCombatHit(
       'player',
       'enemy',

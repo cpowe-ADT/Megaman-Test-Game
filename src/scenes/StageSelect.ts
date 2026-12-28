@@ -1,6 +1,9 @@
 import { IDENTITY } from '../content/identity'
-import { pixelFont } from '../ui/menu/menuTheme'
+import { pixelFont, RANK_COLORS } from '../ui/menu/menuTheme'
+import { stageSecretLocationIds } from '../ui/beats/stageResults'
+import { showSaveNotice } from '../ui/menu/saveNotice'
 import { openNewCampaign } from './NewCampaignScene'
+import { fadeToScene, isLeaving } from './sceneFades'
 import { installProgressionDebugHooks } from './game/ProgressionDebugHooks'
 import { countClearedRobotMasters } from '../content/campaign'
 import Phaser from 'phaser'
@@ -45,7 +48,9 @@ import { resolveSlotClick, truncateLabel } from './stage-select/selectionContrac
 import { resolveDistrictDebriefStageId } from './stage-select/districtDebrief'
 import { AUTOMATION } from '../config/automation'
 import { shouldPlayBossIntro } from './bossIntro/BossIntroLogic'
-import { DistrictBackdrop, playRestoredFlip, revealPortraits, SelectCursor } from '../ui/stageSelect/StageSelectDressing'
+import { stageVisits } from './game/stageVisits'
+import { suggestedNextStage } from '../progression/suggestedStage'
+import { DistrictBackdrop, playRestoredFlip, RESTORED_FLIP_MS, revealPortraits, SelectCursor } from '../ui/stageSelect/StageSelectDressing'
 import { GAME_SIZE } from '../config/renderPolicy'
 
 type SlotEntry = {
@@ -56,6 +61,8 @@ type SlotEntry = {
   portrait: Phaser.GameObjects.Rectangle
   portraitSprite: Phaser.GameObjects.Image
   weakness: Phaser.GameObjects.Text
+  rank: Phaser.GameObjects.Text
+  secrets: Phaser.GameObjects.Rectangle[]
   stageIndex: number | null
 }
 
@@ -146,7 +153,10 @@ export class StageSelect extends Phaser.Scene {
   private transitionRequestedAt = 0
   private armConfirmAfterRelease = false
   private confirmArmAvailableAt = 0
-  private manualSelectionRequired = false
+  private debriefing = false
+  private pendingTalk?: () => void
+  private debriefText: string | null = null
+  private debriefLineMs = 0
 
   private debugOverlay?: DebugOverlay
   private debugToggleHandler?: () => void
@@ -168,7 +178,9 @@ export class StageSelect extends Phaser.Scene {
     this.armConfirmAfterRelease = false
     this.confirmArmAvailableAt = 0
     this.confirmArmed = true
-    this.manualSelectionRequired = false
+    this.debriefing = false
+    this.pendingTalk = undefined
+    this.debriefText = null
     const { width, height } = GAME_SIZE
 
     this.cameras.main.setBackgroundColor('#050d1a')
@@ -190,6 +202,7 @@ export class StageSelect extends Phaser.Scene {
 
     installProgressionDebugHooks(this, () => this.refreshFromSave())
     this.registerKeyboardShortcuts()
+    this.input.on('pointerdown', () => { this.closeDebrief() })
     InputActions.init(this)
 
     InputActions.forScene(this).onPressed('debugOverlay', () => this.debugOverlay?.toggle())
@@ -200,7 +213,8 @@ export class StageSelect extends Phaser.Scene {
     }
   }
 
-  update(): void {
+  update(_time: number, delta: number): void {
+    this.tickDebrief(delta)
     if (this.armConfirmAfterRelease && !this.confirmArmed) {
       if (this.time.now >= this.confirmArmAvailableAt && InputActions.forScene(this).confirmReleased()) {
         this.confirmArmed = true
@@ -223,7 +237,7 @@ export class StageSelect extends Phaser.Scene {
   }
 
   private computeLayout(width: number, height: number): Layout {
-    const headerRect = new Phaser.Geom.Rectangle(8, 4, width - 16, 28)
+    const headerRect = new Phaser.Geom.Rectangle(8, 3, width - 16, 31)
     const gridRect = new Phaser.Geom.Rectangle(8, 36, width - 16, 146)
     const previewRect = new Phaser.Geom.Rectangle(8, 186, width - 16, 40)
     const footerRect = new Phaser.Geom.Rectangle(8, height - 22, width - 16, 18)
@@ -274,7 +288,7 @@ export class StageSelect extends Phaser.Scene {
       { font: FONT.subtitle, color: COLOR.textMuted }).setOrigin(1, 0).setName('identity-stage-caption')
 
     this.headerProgress = this.add
-      .text(layout.headerRect.centerX, layout.headerRect.bottom - 1, '', {
+      .text(layout.headerRect.centerX, layout.headerRect.bottom - 3, '', {
         font: FONT.subtitle,
         color: COLOR.textMuted,
         align: 'center',
@@ -336,12 +350,14 @@ export class StageSelect extends Phaser.Scene {
           .setOrigin(1, 0)
           .setVisible(false)
 
-        const portrait = this.add.rectangle(x - layout.slotWidth / 2 + 20, y - layout.slotHeight / 2 + 20, 32, 32).setStrokeStyle(1, COLOR.borderMuted).setFillStyle(0x07142a, .5)
+        const rank = this.add.text(x + layout.slotWidth / 2 - 5, y - layout.slotHeight / 2 + 24, '', { font: pixelFont(2), fixedHeight: 16 }).setOrigin(1, 0)
+        const secrets = [0, 1].map((pip) => this.add.rectangle(x + layout.slotWidth / 2 - 15 + pip * 8, y - layout.slotHeight / 2 + 8, 5, 5).setVisible(false))
+        const portrait = this.add.rectangle(x - layout.slotWidth / 2 + 20, y - layout.slotHeight / 2 + 19, 32, 32).setStrokeStyle(1, COLOR.borderMuted).setFillStyle(0x07142a, .5)
         const portraitSprite = this.add.image(portrait.x, portrait.y, 'px').setVisible(false)
         // A fixed 8px box: Linux's monospace fallback measures 9px and crossed the selection outline (CI run 36099719476).
-        const weakness = this.add.text(x - layout.slotWidth / 2 + 4, y - layout.slotHeight / 2 + 37, '', { font: FONT.slotMeta, color: COLOR.textMuted, fixedHeight: 8 })
+        const weakness = this.add.text(x - layout.slotWidth / 2 + 4, y - layout.slotHeight / 2 + 35, '', { font: FONT.slotMeta, color: COLOR.textMuted, fixedHeight: 8 })
         this.slots.push(new Phaser.Math.Vector2(x, y))
-        this.slotEntries.push({ rect, name, meta, badge, portrait, portraitSprite, weakness, stageIndex: null })
+        this.slotEntries.push({ rect, name, meta, badge, portrait, portraitSprite, weakness, rank, secrets, stageIndex: null })
       }
     }
   }
@@ -362,7 +378,7 @@ export class StageSelect extends Phaser.Scene {
       .setStrokeStyle(1, COLOR.borderMuted, 0.8)
 
     this.footerControls = this.add
-      .text(layout.footerRect.centerX, layout.footerRect.y + 1, 'ARROWS MOVE · L/R CHECKPOINT · ENTER DEPLOY · ESC MENU', {
+      .text(layout.footerRect.centerX, layout.footerRect.y + 1, 'ARROWS MOVE · L/R CHECKPOINT · ENTER DEPLOY · T TUTORIAL · F FINAL · ESC MENU', {
         font: FONT.footer,
         color: COLOR.textMuted,
         align: 'center',
@@ -397,8 +413,15 @@ export class StageSelect extends Phaser.Scene {
     else sprite.clearTint()
   }
 
+  /** Where to go next and why, in the header; the same stage the cursor lands on after a clear. */
+  private suggestionText(): string {
+    const next = suggestedNextStage(this.saveData)
+    if (!next) return ''
+    return ` · NEXT ${next.stageId === FINAL_STAGE_ID ? 'FINAL' : getCampaignStage(next.stageId).title.toUpperCase()}: ${next.reason}`
+  }
+
   private refreshPage(): void {
-    this.headerProgress?.setText(`${IDENTITY.WARDEN_TERM_PLURAL} ${countClearedRobotMasters(this.saveData)}/8 · ${this.saveData.progressionWorld?.progressionMode === 'classic' ? 'CLASSIC' : 'RELAY RANDOMIZER'} · T TUTORIAL · F FINAL`)
+    this.headerProgress?.setText(`${IDENTITY.WARDEN_TERM_PLURAL} ${countClearedRobotMasters(this.saveData)}/8${this.saveData.progressionWorld?.progressionMode === 'classic' ? '' : ' · RELAY RANDOMIZER'}${this.suggestionText()}`)
     const totalPages = Math.max(1, Math.ceil(this.stages.length / this.pageSize))
     this.currentPage = Phaser.Math.Clamp(this.currentPage, 0, totalPages - 1)
     const start = this.currentPage * this.pageSize
@@ -412,6 +435,7 @@ export class StageSelect extends Phaser.Scene {
         slot.portraitSprite.setVisible(false)
         slot.meta.setVisible(false)
         slot.badge.setVisible(false)
+        this.showRecord(slot, '', false)
         return
       }
 
@@ -431,6 +455,7 @@ export class StageSelect extends Phaser.Scene {
       slot.weakness.setText(stage.id === FINAL_STAGE_ID ? `${IDENTITY.WARDEN_TERM_PLURAL} ${countClearedRobotMasters(this.saveData)}/8` : `WEAK: ${getBossWeaknessLabel(this.saveData, stage.bossId)}`)
       slot.meta.setColor(cleared ? '#8793ad' : '#9ec2ff')
       slot.badge.setVisible(false)
+      this.showRecord(slot, stageId, cleared)
       this.bindPortrait(slot.portraitSprite, stage.bossId, accessible, cleared)
 
       this.layoutSlotText(slot)
@@ -442,10 +467,21 @@ export class StageSelect extends Phaser.Scene {
     this.updateSelectionVisuals()
   }
 
+  /** V11-07: a cleared tile carries its rank letter and one pip per secret, filled once found. */
+  private showRecord(slot: SlotEntry, stageId: string, cleared: boolean): void {
+    const rank = cleared ? Profiles.active()?.stageBests[stageId]?.rank ?? '' : ''
+    slot.rank.setText(rank).setColor(RANK_COLORS[rank] ?? COLOR.text)
+    const ids = cleared ? stageSecretLocationIds(stageId) : []
+    slot.secrets.forEach((pip, index) => {
+      const found = Boolean(ids[index]) && this.saveData.collectedChecks.includes(ids[index])
+      pip.setVisible(index < ids.length).setFillStyle(0xf2a93b, found ? 1 : 0).setStrokeStyle(1, found ? 0xffd27a : 0x6f86a8, 1)
+    })
+  }
+
   private layoutSlotText(slot: SlotEntry): void {
     const left = slot.rect.x - slot.rect.width / 2, top = slot.rect.y - slot.rect.height / 2
     slot.name.setOrigin(0, 0).setPosition(left + 40, top + 4).setWordWrapWidth(slot.rect.width - 44)
-    slot.meta.setOrigin(0, 0).setPosition(left + 40, top + 27)
+    slot.meta.setOrigin(0, 0).setPosition(left + 40, top + 25)
   }
 
   private registerKeyboardShortcuts(): void {
@@ -458,10 +494,11 @@ export class StageSelect extends Phaser.Scene {
     actions.onPressed('pageNext', () => this.changePage(1))
     actions.onPressed('checkpointNext', () => this.cycleCheckpoint(1))
     actions.onPressed('checkpointPrev', () => this.cycleCheckpoint(-1))
-    actions.onPressed('tutorial', () => this.launchCampaignStage(TUTORIAL_STAGE_ID))
-    actions.onPressed('finalRoute', () => this.launchFinalRoute())
+    actions.onPressed('tutorial', () => { if (!this.openPendingTalk()) this.launchCampaignStage(TUTORIAL_STAGE_ID) })
+    actions.onPressed('finalRoute', () => { if (!this.openPendingTalk()) this.launchFinalRoute() })
     actions.onPressed('confirm', () => this.handleKeyboardConfirm())
     actions.onPressed('cancel', () => {
+      if (isLeaving(this)) return
       if (this.dialogueOverlay?.isActive()) {
         this.dialogueOverlay.skip()
         return
@@ -490,7 +527,7 @@ export class StageSelect extends Phaser.Scene {
         this.toastHandle = showToast(this, 'No valid saved game found.', 1200)
         return
       }
-      this.scene.start('Game', {
+      fadeToScene(this, 'Game', {
         bossId: run.bossId,
         stageId: run.stageId,
         loadFromSave: true
@@ -533,7 +570,6 @@ export class StageSelect extends Phaser.Scene {
       AudioService.unlock()
       AudioService.playSfx('ui_move')
     }
-    this.manualSelectionRequired = false
     this.setSelection(next)
   }
 
@@ -542,7 +578,6 @@ export class StageSelect extends Phaser.Scene {
     this.currentPage = (this.currentPage + delta + totalPages) % totalPages
     AudioService.unlock()
     AudioService.playSfx('ui_move')
-    this.manualSelectionRequired = false
 
     const start = this.currentPage * this.pageSize
     const end = Math.min(start + this.pageSize - 1, this.stages.length - 1)
@@ -554,18 +589,12 @@ export class StageSelect extends Phaser.Scene {
 
   private handleSlotPointerDown(slotIndex: number): void {
     const slot = this.slotEntries[slotIndex]
-    if (!slot || slot.stageIndex == null) {
+    if (!slot || slot.stageIndex == null || !this.confirmArmed || this.dialogueOverlay?.isActive() || this.openPendingTalk()) {
       return
     }
 
     const resolution = resolveSlotClick(this.index, slot.stageIndex)
     AudioService.unlock()
-    if (this.manualSelectionRequired) {
-      AudioService.playSfx('ui_move')
-      this.manualSelectionRequired = false
-      this.setSelection(resolution.nextIndex)
-      return
-    }
     AudioService.playSfx(resolution.shouldConfirm ? 'ui_confirm' : 'ui_move')
     this.setSelection(resolution.nextIndex)
 
@@ -641,7 +670,7 @@ export class StageSelect extends Phaser.Scene {
   }
 
   getLayoutEvidence() {
-    return this.slotEntries.map(slot => ({ title: slot.name.text, stageId: slot.stageIndex == null ? null : this.stages[slot.stageIndex].id, difficultyRating: slot.stageIndex == null ? null : this.stages[slot.stageIndex].difficultyRating, nameBounds: slot.name.getBounds(), tileBounds: slot.rect.getBounds(), portraitBounds: slot.portrait.getBounds(), weaknessBounds: slot.weakness.getBounds() }))
+    return this.slotEntries.map(slot => ({ title: slot.name.text, stageId: slot.stageIndex == null ? null : this.stages[slot.stageIndex].id, difficultyRating: slot.stageIndex == null ? null : this.stages[slot.stageIndex].difficultyRating, nameBounds: slot.name.getBounds(), tileBounds: slot.rect.getBounds(), portraitBounds: slot.portrait.getBounds(), weaknessBounds: slot.weakness.getBounds(), rank: slot.rank.text, rankBounds: slot.rank.getBounds(), secrets: slot.secrets.filter(pip => pip.visible).map(pip => pip.fillAlpha === 1) }))
   }
 
   private updateDebugSelectionState(): void {
@@ -663,20 +692,15 @@ export class StageSelect extends Phaser.Scene {
     this.armConfirmAfterRelease = requireConfirmRelease
     this.confirmArmed = !requireConfirmRelease
     this.confirmArmAvailableAt = requireConfirmRelease ? this.time.now + 120 : 0
-    this.manualSelectionRequired = returnReason === 'victory'
 
+    let flipped = false
     if (focusBossId) {
       const focusIndex = this.stages.findIndex((entry) => entry.id === focusBossId || entry.bossId === focusBossId)
       if (focusIndex >= 0) {
-        const next = this.findNextUnclearedIndex(focusIndex)
-        this.setSelection(next ?? focusIndex)
-        if (returnReason === 'victory') this.flipRestoredTile(focusIndex)
+        const next = this.stages.findIndex((entry) => entry.id === suggestedNextStage(this.saveData)?.stageId)
+        this.setSelection(next >= 0 ? next : focusIndex)
+        if (returnReason === 'victory') flipped = this.flipRestoredTile(focusIndex)
       }
-    }
-
-    if (toastMessage && toastMessage.trim().length > 0) {
-      this.toastHandle?.destroy(true)
-      this.toastHandle = showToast(this, toastMessage.trim(), 1800)
     }
 
     this.registry.remove('ui.stageSelect.toast')
@@ -686,7 +710,19 @@ export class StageSelect extends Phaser.Scene {
     const milestoneCount = this.registry.get('ui.stageSelect.milestoneCount') as number | null | undefined
     this.registry.remove('ui.stageSelect.milestoneCount')
     const debriefStageId = resolveDistrictDebriefStageId({ returnReason, focusStageId: focusBossId, wardenStageIds: ROBOT_MASTER_STAGE_IDS })
-    this.playDebrief(debriefStageId, () => this.playMilestone(milestoneCount ?? null))
+    const talk = () => this.playDebrief(debriefStageId, () => this.playMilestone(milestoneCount ?? null))
+    // One thing at a time: the tile flips and says DISTRICT RESTORED, then Vale talks. The toast is for returns
+    // that have no flip to say it (the tutorial, a quit); trouble with the save file is always said.
+    if (flipped) {
+      this.pendingTalk = talk
+      this.time.delayedCall(RESTORED_FLIP_MS, () => { this.openPendingTalk() })
+    } else {
+      talk()
+    }
+    if (!showSaveNotice(this) && !flipped && toastMessage && toastMessage.trim().length > 0) {
+      this.toastHandle?.destroy(true)
+      this.toastHandle = showToast(this, toastMessage.trim(), 1800)
+    }
   }
 
   /**
@@ -708,30 +744,60 @@ export class StageSelect extends Phaser.Scene {
       districtName: stage.district
     })
     this.dialogueOverlay = new DialogueOverlayController(this, 'bottom')
-    this.dialogueOverlay.play(lines, after)
+    this.debriefing = true
+    this.dialogueOverlay.play(lines, () => {
+      this.debriefing = false
+      this.quietConfirm()
+      // A frame later, so the press that closed this exchange cannot also reach the milestone's first line.
+      this.time.delayedCall(1, after)
+    })
+  }
+
+  /**
+   * The debrief is an aside: its lines turn at a reading pace, and one press (or tap) closes all of it. Its first line
+   * stays readable in the preview of the restored district. Under automation it waits, so a stepped run can read it.
+   */
+  private tickDebrief(delta: number): void {
+    const overlay = this.dialogueOverlay
+    if (!this.debriefing || AUTOMATION.enabled || !overlay?.isActive()) return
+    const text = overlay.getDebugState().text ?? ''
+    if (text !== this.debriefText) {
+      this.debriefText = text
+      this.debriefLineMs = 1400 + text.length * 55
+    }
+    this.debriefLineMs -= delta
+    if (this.debriefLineMs <= 0) overlay.advance()
+  }
+
+  /** Opens the talk that waits for the flip, early if a press asks; true when it put a line on screen. */
+  private openPendingTalk(): boolean {
+    const talk = this.pendingTalk
+    this.pendingTalk = undefined
+    talk?.()
+    return Boolean(talk && this.dialogueOverlay?.isActive())
+  }
+
+  private closeDebrief(): boolean {
+    if (!this.debriefing || !this.confirmArmed || !this.dialogueOverlay?.isActive()) return false
+    this.dialogueOverlay.skip()
+    return true
+  }
+
+  /** A press just closed something: the next one counts only once it has been let go and a moment has passed. */
+  private quietConfirm(): void {
+    this.confirmArmed = false
+    this.armConfirmAfterRelease = true
+    this.confirmArmAvailableAt = this.time.now + 250
   }
 
   /** Part 12i: the district-restored tile flip and its sting, once, on the return from the clear that restored it. */
-  private flipRestoredTile(stageIndex: number): void {
+  private flipRestoredTile(stageIndex: number): boolean {
     const stage = this.stages[stageIndex]
     const slot = this.slotEntries.find((entry) => entry.stageIndex === stageIndex)
-    if (!stage || !slot || !isCampaignStageCleared(this.saveData, stage.id)) return
+    if (!stage || !slot || !isCampaignStageCleared(this.saveData, stage.id)) return false
     const primary = ORDERED_BOSSES.find((boss) => boss.id === stage.bossId)?.blueprint.theme.primary ?? COLOR.clearedStroke
     playRestoredFlip(this, slot.rect, 0x0d2247, primary)
-  }
-
-  private findNextUnclearedIndex(fromIndex: number): number | null {
-    if (this.stages.length === 0) {
-      return null
-    }
-    for (let offset = 1; offset < this.stages.length; offset += 1) {
-      const index = (fromIndex + offset) % this.stages.length
-      const stageId = this.stages[index]?.id
-      if (stageId && !isCampaignStageCleared(this.saveData, stageId) && isStageAccessible(this.saveData, stageId)) {
-        return index
-      }
-    }
-    return null
+    return true
   }
 
   private confirmSelection(): void {
@@ -770,20 +836,18 @@ export class StageSelect extends Phaser.Scene {
   }
 
   private handleKeyboardConfirm(): void {
+    if (isLeaving(this)) return
+    if (this.closeDebrief()) return
+    // During the flip a press brings the talk forward; it never deploys past a debrief that would not play again.
+    if (this.confirmArmed && this.openPendingTalk()) return
     if (!this.confirmArmed || this.scene.isActive('SystemMenu') || this.dialogueOverlay?.isActive()) {
-      return
-    }
-    if (this.manualSelectionRequired) {
-      this.manualSelectionRequired = false
-      this.toastHandle?.destroy(true)
-      this.toastHandle = showToast(this, 'Choose a stage, then confirm.', 900)
-      AudioService.playSfx('ui_move')
       return
     }
     this.confirmSelection()
   }
 
   private launchCampaignStage(stageId: string): void {
+    if (isLeaving(this)) return
     const stage = getCampaignStage(stageId)
     if (!isStageAccessible(this.saveData, stage.id)) {
       this.toastHandle?.destroy(true)
@@ -818,14 +882,15 @@ export class StageSelect extends Phaser.Scene {
   }
 
   private startSceneTransition(scene: string, data: Record<string, unknown>): void {
+    if (isLeaving(this)) return
     this.requestedTransition = { scene, data }
     this.transitionRequestedAt = performance.now()
     if (scene === 'Game') this.district?.keep(typeof data.stageId === 'string' ? data.stageId : null)
     if (scene === 'Game' && this.shouldShowBossIntro(data)) {
-      this.scene.start('BossIntro', data)
+      fadeToScene(this, 'BossIntro', data)
       return
     }
-    this.scene.start(scene, data)
+    fadeToScene(this, scene, data)
   }
 
   /**
@@ -840,7 +905,8 @@ export class StageSelect extends Phaser.Scene {
       loadFromSave: Boolean(data.loadFromSave),
       storyIntroEnabled: currentStoryPolicy().enabled,
       automationEnabled: AUTOMATION.enabled,
-      automationBossIntro: AUTOMATION.bossIntro
+      automationBossIntro: AUTOMATION.bossIntro,
+      retry: typeof data.stageId === 'string' && stageVisits.isRetry(data.stageId)
     })
   }
 

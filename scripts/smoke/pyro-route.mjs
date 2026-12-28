@@ -74,7 +74,8 @@ export async function runPyroRouteScenario(name, { outputDir, storyUrl, readStat
         next += 1
       }
       const held = ['moveRight', ...(plan.dash ? ['dash'] : []), ...(hold > 0 ? ['jump'] : [])]
-      window.stageDebug.replayInputs([{ frame: 0, held }, { frame: 1, held }])
+      // Kept from step to step: releasing between them presses jump again every frame, and off the step's face that is a wall kick back.
+      window.stageDebug.replayInputs([{ frame: 0, held }, { frame: 1, held }], { keepHeld: true })
       if (hold > 0) hold -= 1
     }
     window.stageDebug.replayInputs([{ frame: 0, held: [] }, { frame: 1, held: [] }])

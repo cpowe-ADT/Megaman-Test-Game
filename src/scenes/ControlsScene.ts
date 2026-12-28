@@ -21,8 +21,6 @@ type ControlsSceneData = {
   returnSceneKey?: string
   /** The first-run page (prompt 05 5.6): eight keys, once per profile before the tutorial briefing. */
   firstRun?: boolean
-  /** Where the first-run page goes next; absent when it is replayed from the control map. */
-  next?: { key: string; data: object }
 }
 
 /** The eight keys of the first-run page, from the control map's gameplay rows (both weapon rows as one). */
@@ -68,7 +66,7 @@ export class ControlsScene extends Phaser.Scene {
     this.returnSceneKey = data?.returnSceneKey || 'Title'
     this.firstRun = Boolean(data?.firstRun)
     if (this.firstRun) {
-      this.renderFirstRun(data?.next)
+      this.renderFirstRun()
       return
     }
     // Scene instances are reused: every visit builds its own rows. The cursor opens on BACK so Enter still
@@ -258,28 +256,24 @@ export class ControlsScene extends Phaser.Scene {
     this.renderTable()
   }
 
-  private renderFirstRun(next?: { key: string; data: object }): void {
+  private renderFirstRun(): void {
     const { width, height } = GAME_SIZE
     const panelX = Math.round(width / 2)
     this.add.rectangle(panelX, height / 2, width, height, 0x000000, 0.72)
     addMenuBackdrop(this, 0.38)
     addMenuPanel(this, panelX, height / 2, 320, 228)
     styleMenuHeading(this.add.text(panelX, 22, 'EIGHT KEYS', { fontFamily: PIXEL_FONT, fontSize: pixelFontSize(2), color: '#f5f8ff' }).setOrigin(0.5).setName('first-run-heading'))
-    this.add.text(panelX, 40, 'FIRST FLIGHT  ·  REPLAY IT FROM THE CONTROL MAP (T)', { fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#5de1ff', letterSpacing: 1 }).setOrigin(0.5)
+    this.add.text(panelX, 40, 'FIRST FLIGHT', { fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#5de1ff', letterSpacing: 1 }).setOrigin(0.5)
     firstRunRows().forEach((row, index) => {
       const y = 60 + index * 18
       this.add.rectangle(panelX, y, 288, 15, index % 2 === 0 ? 0x123259 : MENU_COLORS.panelBright, 0.3)
       this.add.text(panelX - 136, y, row.action.toUpperCase(), { fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#e8f3ff' }).setOrigin(0, 0.5)
       this.add.text(panelX + 136, y, row.input, { fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#9fd8ff' }).setOrigin(1, 0.5)
     })
-    this.add.text(panelX, 220, next ? 'ENTER  CONTINUE' : 'ENTER / ESC  BACK', {
+    this.add.text(panelX, 220, 'ENTER / ESC  BACK', {
       fontFamily: PIXEL_FONT, fontSize: pixelFontSize(1), color: '#f5f8ff', backgroundColor: '#164b7c', padding: { x: 12, y: 4 }
     }).setOrigin(0.5)
-    const done = () => {
-      if (!next) { this.scene.restart({ returnSceneKey: this.returnSceneKey }); return }
-      Profiles.markControlsSeen()
-      this.scene.start(next.key, next.data)
-    }
+    const done = () => { this.scene.restart({ returnSceneKey: this.returnSceneKey }) }
     bindMenuConfirmCancel(this, { onConfirm: done, onCancel: done })
     this.input.once('pointerdown', done)
   }

@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import AudioService from '../audio'
+import { AUTOMATION } from '../config/automation'
 import { GAME_SIZE } from '../config/renderPolicy'
 import { IDENTITY } from '../content/identity'
 import { getWeaponConfig } from '../content/weapons'
@@ -9,8 +10,10 @@ import { HUD_ICONS_ATLAS, weaponArtFrame, weaponArtTextureKey, weaponHudIconFram
 import { typewriterVisibleChars } from './dialogueTypewriter'
 import { PORTRAIT_ATLAS_KEY, portraitForSpeaker } from './dialoguePortraits'
 import { ensurePortraitAtlas } from './portraitAtlasLoader'
-import { MENU_COLORS, PIXEL_FONT, pixelFontSize, type PixelFontScale } from './menu/menuTheme'
-import { RESULTS_HOLD_MS, stageEntrySnapshot, type StageEntrySnapshot, type StageResults } from './beats/stageResults'
+import { MENU_COLORS, PIXEL_FONT, pixelFontSize, RANK_COLORS, type PixelFontScale } from './menu/menuTheme'
+import { damageTakenSoFar, RESULTS_HOLD_MS, stageEntrySnapshot, stageRunEntry, type StageEntrySnapshot, type StageResults, type RunEntryHost, type StageRunEntry } from './beats/stageResults'
+import type { StageRunStart } from '../progression/stageRank'
+import { showSaveNotice } from './menu/saveNotice'
 import { WEAPON_GET_STING_SFX, type WeaponGetView } from './beats/weaponGet'
 import { buildWeaponDemoView, WEAPON_DEMO_BEAT_MS, WEAPON_DEMO_TOTAL_MS, weaponDemoPhaseAt, type WeaponDemoView } from './beats/weaponDemo'
 
@@ -38,6 +41,8 @@ export type StageClearDebugState = {
 
 const DEPTH = 18000
 const HERO_PORTRAIT = portraitForSpeaker('hero')
+/** The rank lands this long after the figures are up. */
+const RANK_STAMP_MS = 600
 
 /**
  * The victory path after the defeat dialogue (prompt 04 phase 4.2 items 3 and 5, part 12i, EVAL-P8-004; it replaces
@@ -47,12 +52,14 @@ const HERO_PORTRAIT = portraitForSpeaker('hero')
  */
 export class StageClearCards {
   readonly entry: StageEntrySnapshot
+  private runEntry: StageRunEntry = { start: 'whole', damageBefore: 0 }
   private card: StageClearCard | null = null
   private shown: StageClearCard[] = []
   private options?: StageClearShowOptions
   private container?: Phaser.GameObjects.Container
   private unbind?: () => void
   private holdTimer?: Phaser.Time.TimerEvent
+  private stampTimer?: Phaser.Time.TimerEvent
   private enteredAtMs = -1
   private portraitFrame: string | null = null
   private iconFrame: string | null = null
@@ -66,6 +73,13 @@ export class StageClearCards {
 
   constructor(private readonly scene: Phaser.Scene, entrySave: Parameters<typeof stageEntrySnapshot>[0]) {
     this.entry = stageEntrySnapshot(entrySave)
+    // These cards are built before the scene places the hero; where the run starts is known once `create` is done.
+    scene.events?.once?.(Phaser.Scenes.Events.CREATE, () => { this.runEntry = stageRunEntry(scene as RunEntryHost) })
+  }
+
+  /** Where this run began and the HP lost since. */
+  runSoFar(): { start: StageRunStart; damageTaken: number } {
+    return { start: this.runEntry.start, damageTaken: Math.max(0, damageTakenSoFar(this.scene as RunEntryHost) - this.runEntry.damageBefore) }
   }
 
   isOpen(): boolean {
@@ -76,6 +90,8 @@ export class StageClearCards {
     this.close()
     this.options = options
     this.shown = []
+    // The fanfare finishes first; this bed carries the cards until Stage Select.
+    AudioService.playMusic(this.scene, 'results')
     this.unbind = bindMenuConfirmCancel(this.scene, { onConfirm: () => this.confirm(), onCancel: () => this.confirm() })
     this.enter(options.reward ? 'weapon_get' : 'results')
   }
@@ -153,6 +169,8 @@ export class StageClearCards {
   private close(): void {
     this.unbind?.()
     this.unbind = undefined
+    this.stampTimer?.remove(false)
+    this.stampTimer = undefined
     this.holdTimer?.remove(false)
     this.holdTimer = undefined
     this.container?.destroy(true)
@@ -303,21 +321,38 @@ export class StageClearCards {
     }
   }
 
+  /** Time against the best, secrets, deaths, and the rank stamped on the right a beat later (V11-07). */
   private drawResults(container: Phaser.GameObjects.Container, stageTitle: string, results: StageResults): void {
     const { width } = GAME_SIZE
     const title = this.text(width / 2, 22, 'STAGE CLEAR', 2, '#7de8ff').setOrigin(0.5)
-    const stage = this.text(width / 2, 50, stageTitle.toUpperCase(), 1, '#8faed8').setOrigin(0.5)
+    const stage = this.text(width / 2, 50, `${stageTitle}  ·  ${results.difficulty}`.toUpperCase(), 1, '#8faed8').setOrigin(0.5)
     container.add([title, stage])
-    const rows: Array<[string, string]> = [
-      ['TIME', results.timeLabel],
-      ['SECRETS FOUND', String(results.secretsFound)],
-      ['LIVES USED', String(results.livesUsed)],
-      ['DIFFICULTY', results.difficulty]
-    ]
-    rows.forEach(([label, value], index) => {
-      const y = 86 + index * 28
-      container.add(this.text(64, y, label, 2, '#f5f8ff').setOrigin(0, 0.5))
-      container.add(this.text(width - 64, y, value, 2, index === 0 ? '#ffc857' : '#7de8ff').setOrigin(1, 0.5))
+    const valueX = 292
+    const rows: Array<[string, string, string]> = [
+      ['TIME', results.timeLabel, '#ffc857'],
+      ['SECRETS', `${results.secretsHeld}/${results.secretsTotal}`, '#7de8ff'],
+      ['DEATHS', String(results.livesUsed), '#7de8ff']
+    ].filter(([label]) => label !== 'SECRETS' || results.secretsTotal > 0) as Array<[string, string, string]>
+    rows.forEach(([label, value, color], index) => {
+      const y = index === 0 ? 86 : 104 + index * 34
+      container.add(this.text(36, y, label, 2, '#f5f8ff').setOrigin(0, 0.5))
+      container.add(this.text(valueX, y, value, 2, color).setOrigin(1, 0.5))
     })
+    container.add(this.text(valueX, 104, results.bestLine, 1, results.newBest ? '#ffc857' : '#8faed8').setOrigin(1, 0.5))
+    const rankX = 370
+    container.add([
+      this.scene.add.rectangle(rankX, 130, 92, 108, MENU_COLORS.navy, 1).setStrokeStyle(1, MENU_COLORS.cyan, 0.55),
+      this.text(rankX, 88, 'RANK', 1, '#8faed8').setOrigin(0.5)
+    ])
+    const letter = this.text(rankX + 4, 136, results.rank, 4, RANK_COLORS[results.rank]).setFontSize(64).setOrigin(0.5).setName('stage-rank').setScale(1.75).setAlpha(0)
+    container.add(letter)
+    this.stampTimer = this.scene.time.delayedCall(RANK_STAMP_MS, () => {
+      letter.setAlpha(1)
+      AudioService.playSfx('ui_confirm')
+      // Tweens run on the wall clock, so a stepped capture would catch the letter mid-stamp.
+      if (AUTOMATION.enabled) letter.setScale(1)
+      else this.scene.tweens.add({ targets: letter, scale: 1, duration: 140, ease: 'Quad.In' })
+    })
+    showSaveNotice(this.scene)
   }
 }

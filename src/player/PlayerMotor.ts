@@ -1,5 +1,6 @@
 import type Phaser from 'phaser'
 import {
+  FEEL_FRAME_MS,
   HARD_LANDING_LAG_MS,
   HARD_LANDING_SPEED,
   JUMP_MIN_HOLD_MS,
@@ -31,6 +32,9 @@ export type MotorTerrainProbe = {
 
 type WallSide = -1 | 0 | 1
 
+/** Arcade moves bodies in whole 1/60 s steps at any refresh rate, so the terrain look-ahead covers at least one (V11-03, B5). */
+const PHYSICS_STEP_S = FEEL_FRAME_MS / 1000
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
@@ -42,6 +46,8 @@ export class PlayerMotor {
   private dashRemainingMs = 0
   private dashCooldownRemainingMs = 0
   private wallJumpRemainingMs = 0
+  /** From a wall kick until a wall, the floor, a dash or a hit: steering at `wallKickSteerAccel`. */
+  private wallKickSteering = false
   private airDashConsumed = false
   private isAirDashing = false
   private wasGrounded = false
@@ -63,7 +69,7 @@ export class PlayerMotor {
   private launchPending = false
   /** Release is ignored while this runs (a tap and a 50ms hold give the same minimum hop). */
   private jumpMinHoldRemainingMs = 0
-  /** Control lag after a hard landing: no run, jump or dash; the jump buffer still fills. */
+  /** Control lag after a hard landing (`HARD_LANDING_LAG_MS`, 0 since V11-01): no run, jump or dash; the jump buffer still fills. */
   private landingLagRemainingMs = 0
   private lastAirborneVelocityY = 0
   private terrainProbe?: MotorTerrainProbe
@@ -162,6 +168,7 @@ export class PlayerMotor {
     }
 
     if (grounded) {
+      this.wallKickSteering = false
       this.airDashConsumed = false
       this.isAirDashing = false
       this.dashJumpCarry = false
@@ -184,6 +191,8 @@ export class PlayerMotor {
 
     const wallContact: WallSide = grounded ? 0 : touchingLeftWall ? -1 : touchingRightWall ? 1 : 0
     if (wallContact !== 0) {
+      // On a screen faster than 60 Hz the kicked wall still reads as touched on updates before the next physics step.
+      if (this.wallJumpRemainingMs === 0) this.wallKickSteering = false
       this.lastWallSide = wallContact
       this.wallKickGraceRemainingMs = this.movement.wallKickGraceMs
       this.dashJumpCarry = false
@@ -225,6 +234,7 @@ export class PlayerMotor {
       body.setVelocityX(this.movement.wallJumpVelocityX * boostMultiplier * this.wallJumpSpeedMultiplier * away)
       body.setVelocityY(jumpLaunchVelocity(this.movement.wallJumpVelocityY, environment.jumpRiseScale))
       this.wallJumpRemainingMs = this.movement.wallJumpLockMs
+      this.wallKickSteering = true
       this.dashRemainingMs = 0
       this.isAirDashing = false
       this.jumpBufferRemainingMs = 0
@@ -312,6 +322,7 @@ export class PlayerMotor {
       if (dashHeldByCeiling && intent.moveAxis !== 0) {
         this.facing = intent.moveAxis
       }
+      this.wallKickSteering = false
       appliedDriftX = driftX
       body.setVelocityX(this.dash.dashSpeed * this.movementSpeedMultiplier * this.facing + driftX)
       body.setAccelerationX(0)
@@ -332,7 +343,7 @@ export class PlayerMotor {
       const speedDiff = targetSpeed - body.velocity.x
       const accel = grounded
         ? (moveAxis === 0 ? this.movement.decel : this.movement.accel) * (onIce ? ICE_FRICTION_SCALE : 1)
-        : this.movement.airAccel
+        : this.wallKickSteering ? this.movement.wallKickSteerAccel : this.movement.airAccel
       const step = clamp(speedDiff, -accel * dtSeconds, accel * dtSeconds)
       body.setVelocityX(body.velocity.x + step)
 
@@ -420,6 +431,7 @@ export class PlayerMotor {
   applyKnockback(x: number, y: number): void {
     const body = this.player.body as Phaser.Physics.Arcade.Body
     body.setVelocity(x, y)
+    this.wallKickSteering = false
     this.dashRemainingMs = 0
     this.isAirDashing = false
     this.dashJumpCarry = false
@@ -446,6 +458,7 @@ export class PlayerMotor {
     body.setVelocity(0, 0)
     body.setAcceleration(0, 0)
     this.setGravitySuspended(body, false)
+    this.wallKickSteering = false
     this.coyoteRemainingMs = 0
     this.jumpBufferRemainingMs = 0
     this.dashRemainingMs = 0
@@ -549,7 +562,7 @@ export class PlayerMotor {
     dtSeconds: number,
     moveAxis: number
   ): void {
-    const rise = Math.max(1, -body.velocity.y * dtSeconds)
+    const rise = Math.max(1, -body.velocity.y * Math.max(dtSeconds, PHYSICS_STEP_S))
     if (!probe.isSolid(body.x, body.y - rise, body.width, rise)) {
       return
     }
@@ -576,7 +589,7 @@ export class PlayerMotor {
     if (direction === 0) {
       return
     }
-    const ahead = Math.max(1, Math.abs(body.velocity.x) * dtSeconds)
+    const ahead = Math.max(1, Math.abs(body.velocity.x) * Math.max(dtSeconds, PHYSICS_STEP_S))
     const probeX = direction > 0 ? body.x + body.width : body.x - ahead
     if (!probe.isSolid(probeX, body.y, ahead, body.height)) {
       return

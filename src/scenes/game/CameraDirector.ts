@@ -3,9 +3,10 @@ import { getCampaignStage } from '../../content/campaign'
 import { getBossRoomCameraBounds } from '../../content/stageArenaLayout'
 import { GAME_HEIGHT, GAME_WIDTH } from '../../config/renderPolicy'
 import { Settings } from '../../systems/Settings'
+import { Rumble } from '../../input/rumble'
 import { clampScroll } from '../../config/hdRenderMath'
 import { tickHitstopFrames } from '../../player/config'
-import { CONTACT_HIT_FEEL, isWeaknessContact, resolveShakeRequest, type ContactHitKind, type ShakeConfig } from '../../player/hitFeel'
+import { CONTACT_HIT_FEEL, isWeaknessContact, resolveShakeRequest, shotContactKind, type ContactHitKind, type ShakeConfig } from '../../player/hitFeel'
 import { initialCameraFollowState, snapScrollToGamePixel, stepCameraFollow, type CameraFollowState } from './cameraFollow'
 
 /** Recent hit-stops and the contact hits that caused them, newest last (smoke 24 reads both). */
@@ -33,6 +34,11 @@ export interface CameraDirectorHost {
   readonly physics: Phaser.Physics.Arcade.ArcadePhysics
   readonly cameras: Phaser.Cameras.Scene2D.CameraManager
   hitstopRemainingFrames: number
+  /** False while the pause menu, a dialogue, a story card or the results hold the world still; absent means play. */
+  isPlayInputActive?(): boolean
+  /** `Game` keeps these private to its own type; the pause menu and the boss's defeat hold the world, not the sprites. */
+  paused?: boolean
+  victoryTriggered?: boolean
   bossRoomCameraLocked: boolean
   /** Read every tick for the facing look-ahead offset; 1 faces right, -1 faces left. */
   facing: 1 | -1
@@ -123,10 +129,16 @@ export class CameraDirector {
     this.trace(this.contactHits, { kind, frames, atMs: this.nowMs() })
     if (frames > 0) {
       this.onHitstop(frames, kind)
+      Rumble.play({ type: 'hitstop', frames })
     }
     if (feel.shake) {
       this.onCameraShake(feel.shake)
     }
+  }
+
+  /** A player shot landed: only a level 3 or 4 charge stops the world (`shotContactKind`). */
+  onShotHit(chargeLevel?: number): void {
+    this.onContactHit(shotContactKind(chargeLevel))
   }
 
   /** Boss damage landed: the weakness hit-stop fires only when damage was applied at a weakness multiplier. */
@@ -155,6 +167,7 @@ export class CameraDirector {
     const shake = resolveShakeRequest(config, { running, intensity: this.activeShakeIntensity })
     if (!shake) return
     this.activeShakeIntensity = shake.intensity
+    Rumble.play({ type: 'shake', ...shake })
     // Shake amplitude is intensity * canvas width * zoom; the HD canvas is already zoom times wider.
     camera.shake(shake.duration, shake.intensity / Math.max(1, camera.zoom), true)
   }
@@ -197,6 +210,21 @@ export class CameraDirector {
   }
 
   /**
+   * Gives the world back only if nothing else holds it (V11-03, B1): a hit-stop that ran out behind the pause menu or
+   * a dialogue used to restart physics under it. Whoever holds the world resumes it. Sprites stay frozen only under a
+   * dialogue or story card, which resumes them itself; the pause menu and the boss's defeat do not.
+   */
+  private endHitstop(): void {
+    const host = this.host
+    const worldHeld = host.isPlayInputActive?.() === false
+    if (!worldHeld) host.physics.world.resume()
+    if (worldHeld && !host.paused && !host.victoryTriggered) return
+    host.newPlayerRuntime?.resumeAnimations?.()
+    host.enemySpawner?.resumeAnimations?.()
+    host.bossController?.resumeAnimations?.()
+  }
+
+  /**
    * Runs once per `Game.update`, before the player's runtime update: only hit-stop bookkeeping.
    * Hit-stop frames are authored at 60Hz and counted by real time, so they last and converge the
    * same at 30, 60 and 144fps. The camera itself steps in `tickCameraFollow` (called after the
@@ -209,12 +237,7 @@ export class CameraDirector {
 
     if (host.hitstopRemainingFrames > 0) {
       host.hitstopRemainingFrames = tickHitstopFrames(host.hitstopRemainingFrames, deltaMs)
-      if (host.hitstopRemainingFrames <= 0) {
-        host.physics.world.resume()
-        host.newPlayerRuntime?.resumeAnimations?.()
-        host.enemySpawner?.resumeAnimations?.()
-        host.bossController?.resumeAnimations?.()
-      }
+      if (host.hitstopRemainingFrames <= 0) this.endHitstop()
       return true
     }
     return false

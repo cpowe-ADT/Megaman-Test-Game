@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildSystemMenuOptions, describeSubTank, selectMenuIndex } from '../src/scenes/menu/systemMenuSelector'
-import { advanceDeleteConfirmation, applyOptionsChange, optionsRows } from '../src/scenes/menu/optionsModel'
+import { advanceDeleteConfirmation, applyOptionsChange, DELETE_HOLD_MS, deleteHold, optionsRows, volumeFromPip } from '../src/scenes/menu/optionsModel'
 import { GAME_OVER_AUTO_CONTINUE_MS, LIVES_PER_STAGE_ENTRY, gameOverChoices, resolveContinueCheckpoint } from '../src/scenes/game/gameOverLogic'
 
 const inventory = {
@@ -38,7 +38,7 @@ test('route console: controls, options, new campaign, back; progression only for
 test('options model: rows, cycling with clamps and wrap, typed delete confirmation', () => {
   const state = { settings: { musicVolume: 10, sfxVolume: 0, screenShake: true, storyReplay: false }, difficulty: 'normal' as const }
   const rows = optionsRows(state)
-  assert.deepEqual(rows.map((row) => row.id), ['musicVolume', 'sfxVolume', 'screenShake', 'storyReplay', 'difficulty', 'controls', 'delete', 'back'])
+  assert.deepEqual(rows.map((row) => row.id), ['musicVolume', 'sfxVolume', 'screenShake', 'storyReplay', 'difficulty', 'controls', 'back', 'delete'])
   assert.deepEqual(applyOptionsChange(state, 'musicVolume', 1), { settings: { musicVolume: 10 } })
   assert.deepEqual(applyOptionsChange(state, 'sfxVolume', -1), { settings: { sfxVolume: 0 } })
   assert.deepEqual(applyOptionsChange(state, 'screenShake', 1), { settings: { screenShake: false } })
@@ -60,4 +60,22 @@ test('death economy: continue from the checkpoint, stage start on veteran, five-
   assert.deepEqual(gameOverChoices().map((choice) => choice.id), ['continue', 'quit'])
   assert.equal(GAME_OVER_AUTO_CONTINUE_MS, 5000)
   assert.equal(LIVES_PER_STAGE_ENTRY, 3)
+})
+
+test('volume pips: the one tapped is the last one lit, and nothing else on the row is a pip', () => {
+  assert.equal(volumeFromPip(0), 1)
+  assert.equal(volumeFromPip(55), 6)
+  assert.equal(volumeFromPip(99.9), 10)
+  assert.equal(volumeFromPip(-1), null)
+  assert.equal(volumeFromPip(100), null)
+})
+
+test('holding confirm erases only after the opening press is let go, and letting go starts again', () => {
+  const opening = deleteHold({ armed: false, ms: 0 }, true, DELETE_HOLD_MS * 2)
+  assert.deepEqual(opening, { armed: false, ms: 0, done: false }, 'the press that opened the question never erases')
+  const released = deleteHold(opening, false, 16)
+  const half = deleteHold(released, true, DELETE_HOLD_MS / 2)
+  assert.equal(half.done, false)
+  assert.equal(deleteHold(half, false, 16).ms, 0)
+  assert.equal(deleteHold(half, true, DELETE_HOLD_MS / 2).done, true)
 })

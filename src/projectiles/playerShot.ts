@@ -33,7 +33,7 @@ export type PlayerShotIntent = {
 /**
  * Whether this release fires a weapon's charged form instead of its plain shot (13d): Flame Serpent's own
  * `forceCharge` signal, or any other special held to the same top level the Buster's strongest shot needs
- * (chargeLevel 4 of the shared 190/390/710/1020ms thresholds) -- "two charge levels like the Buster" reads
+ * (chargeLevel 4 of the shared `blaster.chargeThresholdsMs`) -- "two charge levels like the Buster" reads
  * as not-yet-full versus full, so levels 1 to 3 still show the charge aura but release as a plain shot.
  * The Buster itself is untouched: its own four levels are unaffected.
  */

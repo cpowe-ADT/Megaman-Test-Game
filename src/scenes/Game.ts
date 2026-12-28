@@ -7,7 +7,7 @@ import { installProgressionDebugHooks } from './game/ProgressionDebugHooks'
 import { createPauseOverlay } from './game/createPauseOverlay'
 import { openNewCampaign } from './NewCampaignScene'
 import Phaser from 'phaser'
-import AudioService from '../audio'
+import AudioService, { defeatSfx } from '../audio'
 import { BossController } from '../bosses/BossController'
 import { BossId } from '../bosses/types'
 import { getBossById } from '../bosses/roster'
@@ -702,7 +702,7 @@ export class Game extends Phaser.Scene {
           element: meta.element
         }),
       damageEnemy: (enemy, damage, extras) => {
-        this.cameraDirector.onContactHit('pellet')
+        this.cameraDirector.onShotHit(extras?.chargeLevel)
         const handledByFramework = this.enemySpawner?.applyDamageToSprite(enemy, {
           amount: damage,
           type: 'bullet',
@@ -783,7 +783,7 @@ export class Game extends Phaser.Scene {
       {
         setAnimation: (key) => this.setPlayerAnimation(key),
         spawnProjectile: (request) => this.fireBulletFromRuntime(request),
-        canChargeProjectile: () => this.getCurrentWeaponConfig().allowCharge,
+        canChargeProjectile: () => this.getCurrentWeaponConfig().allowCharge, hasChargedShotSlot: () => this.weaponRuntime.hasChargedShotSlot(), currentWeaponId: () => this.getCurrentWeaponId(),
         chargeAuraTint: () => this.getCurrentWeaponConfig().tint,
         applySwordHitbox: (hitbox, claim) => this.swordHitRouter?.apply(hitbox, claim),
         applyDamage: (damage) => this.commitPlayerDamage(damage)
@@ -920,7 +920,7 @@ export class Game extends Phaser.Scene {
       throw new Error('[Game] NewPlayerRuntime is required in v2 runtime')
     }
     this.handleDropThroughInput(now)
-    this.weaponRuntime.update(now)
+    this.weaponRuntime.update(delta)
     this.newPlayerRuntime.update(now, delta)
     this.weaponRuntime.updateEnergyRecharge(delta)
     this.projectileSystem?.update(now, delta, {
@@ -958,7 +958,6 @@ export class Game extends Phaser.Scene {
     if (this.dialogueOverlay?.isActive()) return this.dialogueOverlay.skip()
     if (this.victoryModal?.isOpen()) return this.victoryModal.confirm()
     if (this.scene.isActive('SystemMenu')) {
-      AudioService.playSfx('pause_resume')
       this.scene.stop('SystemMenu')
       this.onSystemMenuAction('resume')
       return
@@ -978,7 +977,7 @@ export class Game extends Phaser.Scene {
       this.newPlayerRuntime?.cancelPendingCharge()
       this.physics.world.pause()
     } else {
-      this.physics.world.resume()
+      this.physics.world?.resume() // already gone when a paused mission shuts down
     }
 
     this.pauseOverlay?.setVisible(paused)
@@ -1138,7 +1137,6 @@ export class Game extends Phaser.Scene {
 
     if (action === 'stage_select') {
       Save.clearActiveRun()
-      this.setPaused(false)
       this.handleReturnToStageSelect('menu-exit')
     }
   }
@@ -1184,8 +1182,7 @@ export class Game extends Phaser.Scene {
     this.flushStatistics()
     this.victoryModal?.destroy()
     this.victoryModal = undefined
-    this.setPaused(false)
-    returnToStageSelect(this, {
+    returnToStageSelect(this, { // a paused mission stays paused through the fade: nothing in it may still count
       reason,
       toastMessage: options.toastMessage,
       focusBossId: options.focusBossId ?? null,
@@ -1203,7 +1200,7 @@ export class Game extends Phaser.Scene {
   private onTargetDefeated(target: Phaser.Physics.Arcade.Sprite): void {
     const anyTarget = target as any
     const { x, y, displayHeight } = target
-    AudioService.playSfx('enemy_hit')
+    AudioService.playSfx(defeatSfx(target.data?.get?.('maxHp')), { x })
     if (typeof anyTarget.disableBody === 'function') {
       anyTarget.disableBody(true, true)
     } else {

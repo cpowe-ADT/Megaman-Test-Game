@@ -28,7 +28,11 @@ import {
   resolveChainTargets,
   resolveImpactFollowUp,
   shotAngleDeg,
-  streamShouldFire
+  streamShouldFire,
+  advanceStream,
+  NEW_STREAM_HOLD,
+  streamHeldFrames,
+  streamChargeReady
 } from '../src/projectiles/weaponEffects'
 import { GAME_SCENE_ATLASES } from '../src/scenes/game/stageBackgroundLoading'
 import { generateClassicWorld } from '../src/progression/seed'
@@ -169,6 +173,33 @@ test('HydroLance tilts up or down with aim; level without', () => {
   assert.equal(shotAngleDeg(down, -1) < 0, true, 'flipped art mirrors the tilt')
 })
 
+test('V11-03 a held FlameSerpent stream fires, drains and charges at the same rate at 30, 60, 120 and 144 Hz', () => {
+  const run = (hz: number) => {
+    let hold = NEW_STREAM_HOLD
+    let flames = 0
+    let readyAtMs = 0
+    for (let update = 1; update <= hz * 2; update += 1) {
+      const next = advanceStream(hold, 1000 / hz)
+      hold = next.hold
+      if (next.fire) flames += 1
+      if (!readyAtMs && streamChargeReady(hold)) readyAtMs = Math.round((update * 1000) / hz)
+    }
+    return { flames, readyAtMs }
+  }
+  assert.deepEqual(run(60), { flames: 14, readyAtMs: 1000 }, 'the 60 Hz numbers are unchanged')
+  assert.deepEqual(run(30), run(60))
+  assert.deepEqual(run(120), run(60))
+  assert.deepEqual(run(144), run(60))
+  // A stall is worth two frames at most, so a tap across one does not stream.
+  const stalled = advanceStream(NEW_STREAM_HOLD, 400)
+  assert.equal(streamHeldFrames(stalled.hold), 2)
+  assert.equal(stalled.fire, false)
+  // Uneven frames (8 ms, 25 ms) lose no time.
+  let uneven = NEW_STREAM_HOLD
+  for (let update = 0; update < 60; update += 1) uneven = advanceStream(uneven, update % 2 ? 25.4 : 8).hold
+  assert.equal(streamChargeReady(uneven), true)
+})
+
 test('AeroDarts fires a three-dart fan for one energy cost, centre dart first', () => {
   const shot = shoot('AeroDarts')
   assert.equal(shot.spawnRequests.length, 3)
@@ -177,7 +208,7 @@ test('AeroDarts fires a three-dart fan for one energy cost, centre dart first', 
   assert.equal(shot.spawnRequests.every((request) => request.metadata?.bouncesLeft === 1), true)
   const spawned: unknown[] = []
   const fired = firePlayerShot({
-    request: { type: 'pellet', chargeLevel: 0, facing: 1 }, equippedWeaponId: 'AeroDarts', availableEnergy: 10, x: 0, y: 0, activeBusterCount: 3,
+    request: { type: 'pellet', chargeLevel: 0, facing: 1 }, equippedWeaponId: 'AeroDarts', availableEnergy: 10, x: 0, y: 0, activeBusterShots: { pellets: 3, charged: 2 },
     modifiers: { specialEnergyDiscount: 0 } as any, spawn: (request) => (spawned.push(request), { request })
   })
   assert.equal(spawned.length, 3)
@@ -318,7 +349,7 @@ test('collision router: FrostShatter freezes (1.5s hitstun, no knockback)', () =
   const hits: Array<{ target: unknown; damage: number; extras?: unknown }> = []
   const router = routerFor(bullet, { hits })
   router.handlePlayerBulletHitsEnemy(bullet as any, sprite() as any)
-  assert.deepEqual(hits[0].extras, { hitstunMs: 1500, knockback: undefined })
+  assert.deepEqual(hits[0].extras, { chargeLevel: 0, hitstunMs: 1500, knockback: undefined })
   assert.equal(router.lastOnHit?.applied, 'freeze:1500')
 })
 

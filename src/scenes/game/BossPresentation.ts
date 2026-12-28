@@ -13,6 +13,7 @@ import type { BossController } from '../../bosses/BossController'
 import { getBossCombatProfile } from '../../bosses/bossCombatProfiles'
 import type { BossId } from '../../bosses/types'
 import { GAME_HEIGHT, GAME_WIDTH } from '../../config/renderPolicy'
+import { Rumble } from '../../input/rumble'
 import { GAMEPLAY_TEXTURE_KEYS } from '../../ui/gameplay/GameplayTextures'
 import type { HUD } from '../../ui/HUD'
 import { PIXEL_FONT } from '../../ui/menu/menuTheme'
@@ -115,23 +116,31 @@ export class BossPresentation {
     })
   }
 
+  /** A boss met before on this stage: the fight resets and the bar fill follows at once. */
+  playShortIntro(onDone: () => void): void {
+    this.resetFight()
+    this.host.bossController?.beginIntroPresentation()
+    onDone()
+  }
+
   /** After the intro dialogue the bar fills 0 to max, one tick and one tick sound at a time; then `onDone` starts the fight. */
-  fillBar(onShow: () => void, onDone: () => void): void {
+  fillBar(onShow: () => void, onDone: () => void, timing: { barFillMs: number; barFillTicks: number } = BOSS_INTRO_TIMING): void {
     const host = this.host
-    const ticks = BOSS_INTRO_TIMING.barFillTicks
+    const ticks = timing.barFillTicks
     this.mark('bar_fill')
-    Object.assign(this.bar, { tick: 0, fraction: 0, sfxTicks: 0 })
+    Object.assign(this.bar, { tick: 0, ticks, fraction: 0, sfxTicks: 0 })
     host.hud?.setBossBarFill(0)
     onShow()
     this.timers.push(
       host.time.addEvent({
-        delay: BOSS_INTRO_TIMING.barFillMs / ticks,
+        delay: timing.barFillMs / ticks,
         repeat: ticks - 1,
         callback: () => {
           this.bar.tick += 1
           this.bar.fraction = this.bar.tick / ticks
           host.hud?.setBossBarFill(this.bar.fraction)
-          AudioService.playSfx('ui_move')
+          // One semitone up per tick.
+          AudioService.playSfx('bar_fill', { rate: 2 ** (this.bar.tick / 12) })
           this.bar.sfxTicks += 1
           if (this.bar.tick < ticks) return
           host.hud?.setBossBarFill(null)
@@ -151,7 +160,7 @@ export class BossPresentation {
     const arena = resolveDesperationArena(getBossCombatProfile(controller.blueprint.id as BossId).room)
     this.desperation.startedAtMs = host.time.now
     this.desperation.arena = arena
-    AudioService.playSfx('boss_activate')
+    AudioService.playSfx('desperation_alarm')
     if (arena.hazardFractions.length === 0) return
     const pulse = () => {
       if (host.bossEncounterActive && !host.victoryTriggered && host.bossController) this.pulseArena(arena, host.bossController)
@@ -180,6 +189,7 @@ export class BossPresentation {
     this.death.bossGoneAtMs = null
     this.mark('death_hitstop')
     host.cameraDirector.onHitstop(BOSS_DEATH_TIMING.hitstopFrames)
+    Rumble.play({ type: 'boss_death' })
     this.flash()
     this.holdFreeze(true)
     timeline.burstAtMs.forEach((atMs, index) =>
@@ -188,6 +198,8 @@ export class BossPresentation {
         this.burst(origin, index)
       })
     )
+    // The final blast opens with a 0.3 s swell, so it starts early and lands on the flash.
+    this.after(Math.max(0, timeline.explosionEndMs - 300), () => AudioService.playSfx('boss_explode_final'))
     this.after(timeline.explosionEndMs, () => {
       this.flash()
       this.death.bossGoneAtMs = host.time.now
@@ -306,7 +318,7 @@ export class BossPresentation {
     const ring = host.add.circle(origin.x + offset.x, origin.y + offset.y, 5, style.color, style.alpha)
     ring.setDepth(BURST_DEPTH).setScale(offset.scale)
     host.tweens.add({ targets: ring, scale: offset.scale * 3.2, alpha: 0, duration: 280, onComplete: () => ring.destroy() })
-    AudioService.playSfx('enemy_hit')
+    AudioService.playSfx('boss_burst', { x: origin.x + offset.x, rate: 1.18 - index * 0.05 })
     this.death.bursts += 1
   }
 

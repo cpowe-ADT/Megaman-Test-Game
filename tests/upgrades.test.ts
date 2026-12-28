@@ -81,7 +81,7 @@ test('fire adapter accepts exact discounted energy, zero-cost arc and no spend o
   const {firePlayerShot} = await import('../src/projectiles/firePlayerShot')
   const base = resolvePlayerShot({weaponId:'HydroLance',intent:{chargeLevel:0,facing:1},x:0,y:0})
   const availableEnergy = Math.max(1,base.energyCost-1)
-  const options = { request:{type:'pellet' as const,chargeLevel:0 as const,facing:1 as const}, equippedWeaponId:'HydroLance',availableEnergy,x:0,y:0,activeBusterCount:0,modifiers:mods('chip_weapon_plus','arc_slash'),spawn:()=>({live:true}) }
+  const options = { request:{type:'pellet' as const,chargeLevel:0 as const,facing:1 as const}, equippedWeaponId:'HydroLance',availableEnergy,x:0,y:0,activeBusterShots:{pellets:0,charged:0},modifiers:mods('chip_weapon_plus','arc_slash'),spawn:()=>({live:true}) }
   assert.equal(firePlayerShot(options)?.remainingEnergy,0)
   assert.equal(firePlayerShot({...options,spawn:()=>null}),null)
   const arc=firePlayerShot({...options,request:{...options.request,weaponId:'ArcSlash'}})

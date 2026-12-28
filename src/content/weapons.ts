@@ -88,13 +88,13 @@ export type WeaponChargedFormConfig = {
 export const WEAPON_TUNING = {
   /**
    * FlameSerpent: after the first flame, a trigger held `startFrames` frames streams a flame every `intervalFrames`
-   * (counted in frames, so a tap never streams however slow the frame); each streamed flame costs `sustainCost`.
+   * (60 Hz frames of game time, so the display's rate does not change the fire rate); each streamed flame costs `sustainCost`.
    */
   flameStream: {
     startFrames: 12,
     intervalFrames: 8,
     sustainCost: 1,
-    /** 13d (EVAL-P13-008): held this many update ticks (~1s) past the first flame, releasing fires
+    /** 13d (EVAL-P13-008): held this many 60 Hz frames (1s) past the first flame, releasing fires
      * Inferno Coil instead of just ending the stream. */
     chargeReadyFrames: 60
   },

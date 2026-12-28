@@ -1,7 +1,8 @@
 import type Phaser from 'phaser'
 import AudioService from '../../audio'
+import { playerShotGate, shotRefusalReason, weaponShotSfx } from '../../audio/shotSfx'
 import { muzzleAnchor } from '../../combat/heroCombatVisuals'
-import { getWeaponConfig, getWeaponDisplayName, WEAPON_TUNING } from '../../content/weapons'
+import { getWeaponConfig, getWeaponDisplayName } from '../../content/weapons'
 import {
   getHolsteredWeaponRechargeTargets,
   PASSIVE_WEAPON_RECHARGE_AMOUNT,
@@ -12,9 +13,9 @@ import {
 } from '../../content/weaponEnergyEconomy'
 import type { SceneInputActions } from '../../input/InputActions'
 import { resolveUpgradeModifiers } from '../../progression/upgrades'
-import { firePlayerShot } from '../../projectiles/firePlayerShot'
+import { busterSlotFree, firePlayerShot } from '../../projectiles/firePlayerShot'
 import type { ProjectileSystem } from '../../projectiles'
-import { streamShouldFire } from '../../projectiles/weaponEffects'
+import { advanceStream, NEW_STREAM_HOLD, streamChargeReady, type StreamHold } from '../../projectiles/weaponEffects'
 import type { Save } from '../../systems/Save'
 import type { HUD } from '../../ui/HUD'
 import { passiveRechargeTicks, wrapWeaponIndex } from './combatRules'
@@ -57,37 +58,38 @@ export interface WeaponRuntimeHost {
  * `currentWeaponIndex`, `weaponEnergyById`) because saves, the pause menu and smoke read it there.
  */
 export class WeaponRuntime {
-  /** FlameSerpent's held stream: frames held since the first flame, and whether this hold began with a real shot. */
-  private streamHeldFrames = 0
+  /** FlameSerpent's held stream: the hold since the first flame, and whether it began with a real shot. */
+  private streamHold: StreamHold = NEW_STREAM_HOLD
   private streamAnchored = false
 
   constructor(private readonly host: WeaponRuntimeHost) {}
 
   /** Once per frame: weapon cycling, then the held behaviours (prompt 07 phase 7.3). */
-  update(_now?: number): void {
+  update(deltaMs: number): void {
     this.handleCycling()
-    this.updateStream()
+    this.updateStream(deltaMs)
   }
 
   /**
    * FlameSerpent (`hold_stream`): the first flame is the player's own shot; while shoot stays held, more follow on
-   * the frame cadence in `WEAPON_TUNING.flameStream` at the sustain cost. Releasing, switching or running dry ends
-   * it -- and releasing a stream held past `chargeReadyFrames` (13d, `EVAL-P13-008`) fires Inferno Coil, its
+   * the 60 Hz frame cadence in `WEAPON_TUNING.flameStream` (real time, `advanceStream`) at the sustain cost.
+   * Releasing, switching or running dry ends it -- and releasing a stream held past `chargeReadyFrames` (13d, `EVAL-P13-008`) fires Inferno Coil, its
    * charged form, instead of just stopping.
    */
-  private updateStream(): void {
+  private updateStream(deltaMs: number): void {
     const weapon = this.getCurrentWeaponConfig()
     const held = weapon.behavior === 'hold_stream' && Boolean(this.host.actions.snapshot().shoot?.held)
     if (!held) {
-      if (this.streamAnchored && this.streamHeldFrames >= WEAPON_TUNING.flameStream.chargeReadyFrames) {
+      if (this.streamAnchored && streamChargeReady(this.streamHold)) {
         this.fire({ type: 'charge', chargeLevel: 0, facing: this.host.facing ?? 1 }, { forceCharge: true })
       }
       this.streamAnchored = false
       return
     }
     if (!this.streamAnchored) return
-    this.streamHeldFrames += 1
-    if (!streamShouldFire({ held, anchored: true, heldFrames: this.streamHeldFrames })) return
+    const stream = advanceStream(this.streamHold, deltaMs)
+    this.streamHold = stream.hold
+    if (!stream.fire) return
     const fired = this.fire({ type: 'pellet', chargeLevel: 0, facing: this.host.facing ?? 1 }, { sustain: true })
     if (!fired) this.streamAnchored = false
   }
@@ -167,20 +169,28 @@ export class WeaponRuntime {
       availableEnergy: host.weaponEnergyById[currentWeapon.id] ?? currentWeapon.maxEnergy,
       x: player.x + muzzle.x,
       y: player.y + muzzle.y,
-      // The three-on-screen rule counts Buster shots only (weapon shots and their puddles do not).
-      activeBusterCount: countActiveBusterShots(host.playerBullets),
+      // The on-screen caps count Buster shots only (weapon shots and their puddles do not).
+      activeBusterShots: countActiveBusterShots(host.playerBullets),
       modifiers: resolveUpgradeModifiers(host.progressionSave),
       aim,
       sustain: options.sustain,
       forceCharge: options.forceCharge,
       spawn: (request) => host.projectileSystem?.spawn(request) ?? null
     })
+    // The shot's sound and muzzle flash were queued before this ran: tell the gate whether they are true (V11-13).
+    if (!config.weaponId) {
+      const chargeLevel = config.chargeLevel ?? 0
+      playerShotGate.note(fired ? { accepted: true, weaponId: currentWeapon.id, chargeLevel } : { accepted: false, weaponId: currentWeapon.id, chargeLevel, reason: shotRefusalReason(currentWeapon.id) })
+    }
     if (!fired) return false
+    // A held stream (Flame Serpent) spawns without a player event, so its puffs sound here.
+    const stream = options.sustain ? weaponShotSfx(currentWeapon.id, 0) : null
+    if (stream) AudioService.playSfx(stream.key, { x: player.x, rate: stream.rate })
     const { projectile: bullet, shot } = fired
     host.weaponEnergyById[currentWeapon.id] = fired.remainingEnergy
     fired.projectiles.forEach((projectile) => host.devRegister(projectile, 'bullet'))
     if (shot.behavior === 'hold_stream' && !config.weaponId && !options.sustain) {
-      this.streamHeldFrames = 0
+      this.streamHold = NEW_STREAM_HOLD
       this.streamAnchored = true
     }
     this.syncHud()
@@ -216,9 +226,14 @@ export class WeaponRuntime {
     }
   }
 
+  /** Whether a charged release would leave the cannon now; the hero keeps the charge while the Buster's charged cap is full. */
+  hasChargedShotSlot(): boolean {
+    return this.getCurrentWeaponId() !== 'Buster' || busterSlotFree(1, countActiveBusterShots(this.host.playerBullets))
+  }
+
   changeWeapon(delta: number): void {
     this.host.currentWeaponIndex = wrapWeaponIndex(this.host.currentWeaponIndex, delta, this.host.weapons.length)
-    AudioService.playSfx('ui_move')
+    AudioService.playSfx('weapon_switch')
     this.updateLabel()
   }
 
@@ -247,11 +262,11 @@ export class WeaponRuntime {
   }
 }
 
-function countActiveBusterShots(group: Phaser.Physics.Arcade.Group): number {
-  let count = 0
+function countActiveBusterShots(group: Phaser.Physics.Arcade.Group): { pellets: number; charged: number } {
+  const count = { pellets: 0, charged: 0 }
   group.children?.iterate((child) => {
     const shot = child as Phaser.Physics.Arcade.Sprite | null
-    if (shot?.active && shot.data?.get?.('weaponId') === 'Buster') count += 1
+    if (shot?.active && shot.data?.get?.('weaponId') === 'Buster') count[Number(shot.data.get('chargeLevel') ?? 0) > 0 ? 'charged' : 'pellets'] += 1
     return true
   })
   return count

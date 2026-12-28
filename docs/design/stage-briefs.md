@@ -177,7 +177,7 @@
 
 - Fiction: the cryo keep, the cold store of every record the city keeps, sealed with the verdict already inside. Scrapers deice the access lanes; pressure nozzles vent frost.
 - Route: 12 screens. `intro` 1, `teach` 2, `escalate` 2, `secret` 1, `midboss` 1, `master` 3, `preboss` 2.
-- Mechanics: `ice_floor` (friction x0.35, dash +40%) and `icicle` hazards from cracked ceilings with a shadow telegraph; `crumble_group` ice shelves; precise jumps over frozen pits.
+- Mechanics: `ice_floor` (friction x0.12, dash +40%) and `icicle` hazards from cracked ceilings with a shadow telegraph; `crumble_group` ice shelves; precise jumps over frozen pits.
 - Master segment: a walled ice gallery (`walls` are the record stacks) where the floor is ice, the ceiling drops icicles on a rhythm, and the frost turrets cover fixed lanes; the player slides between safe patches.
 - Enemies (18, 7 types): signature `enemy_armored_bot` (ice scraper: one controlled skid, braking recovery), familiar `enemy_frost_turret` (pressure nozzle: fixed two-shot pattern), `enemy_gunner_bot`, `enemy_drone`, `enemy_laser_eye`, `enemy_bouncer`, `enemy_mine_bot`.
 - Mini-boss: `custodian_walker`, Glacier skin, on the ice; it slides further than it means to.
