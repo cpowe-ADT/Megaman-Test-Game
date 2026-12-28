@@ -1349,7 +1349,7 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
     // V11-12: the art is 88 px tall in 128 px frames. The hurtbox takes the shells; only the sphere hurts to touch.
     bodies: { hurtbox: { width: 66, height: 80, offsetY: 4 }, hitbox: { width: 44, height: 50, offsetY: 14 } },
     spritePlan: {
-      frame: PX(64, 64),
+      frame: PX(72, 88),
       origin: { x: 0.5, y: 0.78 },
       animations: [
         {

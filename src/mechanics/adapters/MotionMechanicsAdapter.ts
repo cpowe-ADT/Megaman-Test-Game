@@ -4,6 +4,7 @@ import { NEUTRAL_PLAYER_ENVIRONMENT, type PlayerEnvironment } from '../../player
 import { conveyorBox, conveyorCarryAt, conveyorCarryDeltaX, conveyorShotCarryAt, conveyorSpeed, type ConveyorDefinition } from '../conveyor'
 import type { Box } from '../crumbleGroup'
 import { currentFlowDirection, type CurrentZoneDefinition } from '../currentZone'
+import { flowDabs, flowSeed, type FlowStyle } from '../flowStreaks'
 import type { ZoneRect } from '../forceZone'
 import { resolveHeroEnvironment } from '../heroEnvironment'
 import { iceFloorBox, type IceFloorDefinition } from '../iceFloor'
@@ -45,12 +46,14 @@ type Hideable = Phaser.GameObjects.GameObject & { setVisible(value: boolean): un
 /** `carried`: bodies moved this frame; `shots`: shots moved this frame; `shotFrames`: shot-frames since the stage began. */
 type BeltEntry = { def: ConveyorDefinition; speed: number; box: Box; art?: Phaser.GameObjects.TileSprite; carried: number; shots: number; shotFrames: number }
 type IceEntry = { def: IceFloorDefinition; box: Box; art?: Phaser.GameObjects.TileSprite }
-type CurrentEntry = { def: CurrentZoneDefinition; direction: 1 | -1; art?: Phaser.GameObjects.TileSprite; plain?: Phaser.GameObjects.Rectangle }
+/** `art` keeps the atlas frame, alpha and scroll the automation contract reports; the player sees `streaks`. */
+type CurrentEntry = { def: CurrentZoneDefinition; direction: 1 | -1; art?: Phaser.GameObjects.TileSprite; streaks?: Phaser.GameObjects.Graphics; plain?: Phaser.GameObjects.Rectangle }
 type WindEntry = {
   zone: ResolvedWindZone
   phase: WindPhase
   untilBlowMs: number
   art?: Phaser.GameObjects.TileSprite
+  streaks?: Phaser.GameObjects.Graphics
   plate?: Phaser.GameObjects.Image
   plain?: Phaser.GameObjects.Rectangle
 }
@@ -104,7 +107,10 @@ export class MotionMechanicsAdapter {
     for (const def of arena.currentZones ?? []) {
       const direction = currentFlowDirection(def)
       const entry: CurrentEntry = { def, direction }
-      if (this.art) entry.art = this.createZoneArt(def, 'current', 0).setAlpha(CURRENT_ALPHA).setFlipX(direction < 0)
+      if (this.art) {
+        entry.art = this.createZoneArt(def, 'current', 0).setAlpha(CURRENT_ALPHA).setFlipX(direction < 0).setVisible(false)
+        entry.streaks = this.deps.scene.add.graphics().setDepth(this.zoneDepth)
+      }
       else entry.plain = this.createPlainZone(def, PLAIN_ZONE_COLOR.current, 0.18)
       this.currents.push(entry)
     }
@@ -167,9 +173,11 @@ export class MotionMechanicsAdapter {
     }
     if (zone.kind === 'gust') {
       entry.art = this.createZoneArt(zone.rect, 'wind_gust', 0).setFlipX(zone.direction < 0).setVisible(false)
+      entry.streaks = this.deps.scene.add.graphics().setDepth(this.zoneDepth)
       return entry
     }
-    entry.art = this.createZoneArt(zone.rect, 'wind_lift', 1).setAlpha(magnet ? MAGNET_FIELD_ALPHA : LIFT_ALPHA)
+    entry.art = this.createZoneArt(zone.rect, 'wind_lift', 1).setAlpha(magnet ? MAGNET_FIELD_ALPHA : LIFT_ALPHA).setVisible(false)
+    entry.streaks = this.deps.scene.add.graphics().setDepth(this.zoneDepth)
     if (magnet) {
       entry.art.setTint(MAGNET_FIELD_TINT)
       entry.plate = this.deps.scene.add
@@ -257,8 +265,30 @@ export class MotionMechanicsAdapter {
       if (!entry.art) continue
       setMechanicsV2Frame(entry.art, 'current', flowFrameIndex(clockMs))
       entry.art.tilePositionX = flowTileOffsetX(clockMs, FLOW_SCROLL_PX_PER_S.current, MECHANICS_V2_FRAME_SIZE.current.width)
+      this.drawStreaks(entry.streaks, entry.def.id, entry.def, 'water', entry.direction, 1, clockMs)
     }
     for (const wind of this.winds) this.drawWind(wind, clockMs)
+  }
+
+  /** Redraws one zone's streaks; a calm or off-screen zone costs nothing. */
+  private drawStreaks(
+    graphics: Phaser.GameObjects.Graphics | undefined,
+    id: string,
+    rect: ZoneRect,
+    style: FlowStyle,
+    direction: 1 | -1,
+    alpha: number,
+    clockMs: number
+  ): void {
+    if (!graphics) return
+    const view = this.deps.scene.cameras.main.worldView
+    const seen = alpha > 0 && rect.x < view.right && rect.x + rect.width > view.x && rect.y < view.bottom && rect.y + rect.height > view.y
+    graphics.setVisible(seen)
+    if (!seen) return
+    graphics.clear()
+    for (const dab of flowDabs(rect, style, direction, clockMs, flowSeed(id))) {
+      graphics.fillStyle(dab.color, dab.alpha * alpha).fillRect(dab.x, dab.y, dab.width, dab.height)
+    }
   }
 
   private drawWind(wind: WindEntry, clockMs: number): void {
@@ -271,13 +301,15 @@ export class MotionMechanicsAdapter {
     if (!art) return
     if (zone.kind === 'gust') {
       const alpha = windArtAlpha(phase)
-      art.setVisible(alpha > 0).setAlpha(alpha)
+      art.setAlpha(alpha)
+      this.drawStreaks(wind.streaks, zone.id, zone.rect, 'wind', zone.direction < 0 ? -1 : 1, alpha, clockMs)
       setMechanicsV2Frame(art, 'wind_gust', flowFrameIndex(clockMs))
       art.tilePositionX = flowTileOffsetX(clockMs, FLOW_SCROLL_PX_PER_S.gust, MECHANICS_V2_FRAME_SIZE.wind_gust.width)
       return
     }
     // A lift (or magnet field) shows while blowing, faint while a timed one builds.
-    art.setVisible(phase !== 'calm')
+    const share = phase === 'blowing' ? 1 : phase === 'calm' ? 0 : 0.4
+    this.drawStreaks(wind.streaks, zone.id, zone.rect, zone.style === 'magnet' ? 'magnet' : 'lift', -1, share, clockMs)
     setMechanicsV2Frame(art, 'wind_lift', windLiftFrameIndex(clockMs))
     art.tilePositionY = liftTileOffsetY(clockMs, FLOW_SCROLL_PX_PER_S.lift, MECHANICS_V2_FRAME_SIZE.wind_lift.height)
     if (wind.plate) {
@@ -330,8 +362,8 @@ export class MotionMechanicsAdapter {
   destroy(): void {
     this.belts.forEach((belt) => belt.art?.destroy())
     this.ice.forEach((entry) => entry.art?.destroy())
-    this.currents.forEach((entry) => { entry.art?.destroy(); entry.plain?.destroy() })
-    this.winds.forEach((wind) => { wind.art?.destroy(); wind.plate?.destroy(); wind.plain?.destroy() })
+    this.currents.forEach((entry) => { entry.art?.destroy(); entry.streaks?.destroy(); entry.plain?.destroy() })
+    this.winds.forEach((wind) => { wind.art?.destroy(); wind.streaks?.destroy(); wind.plate?.destroy(); wind.plain?.destroy() })
     this.water.destroy()
   }
 }
