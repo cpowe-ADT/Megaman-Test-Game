@@ -199,11 +199,12 @@ export async function runWeaponIdentityMatrix(page, scenarioDir, { advanceFrames
   }
 
   // The stream counts game time, so a hold is measured in it too: 70 slow frames can be two seconds and run the weapon dry.
+  // One update counts for two 60 Hz frames at most (`advanceStream`), here as in the game, so under 30 fps the hold lasts longer.
   const holdShoot = async (frames) => {
     await page.evaluate(() => {
       const scene = window.__w12.scene()
       window.__w12.heldMs = 0
-      window.__w12.onHeld = (_time, delta) => { window.__w12.heldMs += delta }
+      window.__w12.onHeld = (_time, delta) => { window.__w12.heldMs += Math.min(delta, 2000 / 60) }
       scene.events.on('update', window.__w12.onHeld)
     })
     await page.keyboard.down('x')
