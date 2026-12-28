@@ -6,9 +6,8 @@
 // what the game actually draws. `audit-levels.mjs` (report-only) and `lint-levels.mjs` (enforcing) both
 // call `runAllChecks` and `summarizeStage`.
 import {
-  backdropCoverageTop,
+  backdropClimbShift,
   backdropHorizonY,
-  backdropLayerSpans,
   mainGroundPlatforms,
   stageVerticalTop
 } from '../../src/stage/stageGeometry.ts'
@@ -202,8 +201,8 @@ export function checkHazardsOnSolid(stageId, arena, routeWidth) {
   return { ok: offenders.length === 0, offenders }
 }
 
-/** The backdrop covers every vertical segment: the farthest layer, the one with the opaque sky, must reach the
- *  stage's highest point (`backdropLayerSpans`, reused from `StageBackdrop`'s own render call, not reimplemented). */
+/** A stage taller than one screen has a picture, and from its highest camera position the skyline is still in the
+ *  frame's upper half (`backdropClimbShift`, `StageBackdrop`'s own rule), so a climb never looks out on flat sky. */
 export function checkBackdropCoversVertical(arena) {
   const top = stageVerticalTop(arena, GAME_HEIGHT)
   if (top >= 0) return { ok: true, offenders: [] }
@@ -211,10 +210,8 @@ export function checkBackdropCoversVertical(arena) {
   if (layers.length === 0) {
     return { ok: false, offenders: [{ reason: 'no background layers for a stage with a vertical segment or room lock' }] }
   }
-  const horizonY = backdropHorizonY(layers)
-  const offenders = layers
-    .filter((layer) => layer.y === horizonY && backdropCoverageTop(backdropLayerSpans(layer.y, top, GAME_HEIGHT, horizonY)) > top)
-    .map((layer) => ({ key: layer.key, reason: 'layer spans stop short of the stage top' }))
+  const skyline = backdropHorizonY(layers) + backdropClimbShift(top)
+  const offenders = skyline > GAME_HEIGHT / 2 ? [{ skyline, reason: 'the skyline sinks past the middle of the frame at the top of the stage' }] : []
   return { ok: offenders.length === 0, offenders }
 }
 

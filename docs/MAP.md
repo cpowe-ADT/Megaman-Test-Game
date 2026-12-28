@@ -277,7 +277,7 @@ seed.ts 165: (no header)
 stageRank.ts 50: Stage rank
 state.ts 674: (no header)
 statistics.ts 38: (no header)
-suggestedStage.ts 18: Next stage hint
+suggestedStage.ts 18: Stage hint
 types.ts 136: Progression types: modes...
 upgrades.ts 49: (no header)
 ### src/projectiles
@@ -341,7 +341,7 @@ PickupSystem.ts 215: (no header)
 ProgressionDebugHooks.ts 26: (no header)
 RunState.ts 242: (no header)
 StageAtmosphere.ts 98: Draws a stage's vignette and...
-StageBackdrop.ts 154: (no header)
+StageBackdrop.ts 150: (no header)
 StageBuilder.ts 297: (no header)
 StageIntroSequence.ts 150: (no header)
 StoryDirector.ts 326: (no header)
@@ -350,14 +350,14 @@ atmosphere.ts 74: District weather (V11-11): what...
 cameraFollow.ts 205: (no header)
 combatRules.ts 160: (no header)
 createPauseOverlay.ts 10: (no header)
-forceVictory.ts 14: Debug clear
+forceVictory.ts 14: Debug
 gameOverLogic.ts 41: (no header)
 pauseLogic.ts 12: (no header)
 stageBackgroundLoading.ts 179: (no header)
 stageTileLoading.ts 39: (no header)
-stageVisits.ts 36: Retry memory
+stageVisits.ts 36: Retries
 ### src/scenes/menu
-newCampaignFlow.ts 142: NEW CAMPAIGN rules
+newCampaignFlow.ts 142: Its rules
 newCampaignModel.ts 26: (no header)
 optionsModel.ts 75: (no header)
 systemMenuSelector.ts 80: (no header)
@@ -368,7 +368,7 @@ districtDebrief.ts 21: Which district's return debrief...
 selectionContract.ts 25: (no header)
 ### src/stage
 stageBiome.ts 31: Which per-biome 16px tileset...
-stageGeometry.ts 136: Stage geometry the scene only...
+stageGeometry.ts 112: Stage geometry the scene only...
 tileSkin.ts 115: Pure tile-placement math for the...
 ### src/systems
 Save.ts 868: Save data: the save shape...
@@ -420,7 +420,7 @@ displayOptions.ts 54: The Options screen's display...
 menuTap.ts 30: Taps on menu rows...
 menuTheme.ts 65: Menu theme: shared colours...
 remapModel.ts 121: The remap screen's rules...
-saveNotice.ts 11: Shows the save store's pending...
+saveNotice.ts 11: Save notices
 touchOptions.ts 24: The Options row TOUCH CONTROLS...
 ### src/ui/pickups
 PickupTextures.ts 132: (no header)
@@ -439,13 +439,13 @@ TitleBackdrop.ts 167: (no header)
 titleAttract.ts 69: (no header)
 titleMenu.ts 36: Title rows
 
-## scripts/ (128 files)
+## scripts/ (129 files)
 ### scripts
 check-dist-runtime-assets.mjs 137: (no header)
 check-public-build.mjs 111: Prompt 08 8.5...
 ensure-bullet-asset.ts 25: (no header)
 mission-visual-sweep.mjs 745: (no header)
-smoke-test.mjs 3954: (no header)
+smoke-test.mjs 3956: (no header)
 web_game_playwright_client.js 366: (no header)
 ### scripts/agents
 check.mjs 120: npm run agents:check...
@@ -471,7 +471,7 @@ sfx-synth.mjs 143: Procedural sound-effect...
 audit-levels.mjs 70: Content audit...
 heatmap.mjs 99: Part 13c (EVAL-P6-012)...
 lint-levels.mjs 42: Content lint...
-stageChecks.mjs 256: Pure content-lint rules over...
+stageChecks.mjs 253: Pure content-lint rules over...
 warden-curve.mjs 70: Part 13c...
 ### scripts/credits
 build-credits.mjs 78: Builds src/content/credits.ge...
@@ -482,6 +482,7 @@ build-pixel-font.py 236: Build OmegaPixel, the game's...
 ### scripts/lib
 portGuard.mjs 31: Browser gates start their...
 provenance.mjs 16: Which code a run measured...
+waitBudget.mjs 37: How long a smoke wait lasts
 ### scripts/perf
 clean-artifacts.mjs 70: Clean generated artifacts...
 disk-report.mjs 53: Disk report: where the...
@@ -522,10 +523,11 @@ build-script.mjs 105: Generates docs/story/script.m...
 Data only: scripts/smoke/ (1 json), scripts/smoke/inputs/ (11 json), scripts/sprites/ (11 json), scripts/sprites/derive_specs/ (3 json).
 
 ## tests/
-164 `tests/*.test.ts` files; names drop `.test.ts` and the area prefix. Run one: `node --import ./tools/register-ts-loader.mjs --test tests/<name>.test.ts`. Also here: agent-budget.json, fixtures/, perf-baseline.json, perf-budget.json.
+165 `tests/*.test.ts` files; names drop `.test.ts` and the area prefix. Run one: `node --import ./tools/register-ts-loader.mjs --test tests/<name>.test.ts`. Also here: agent-budget.json, fixtures/, perf-baseline.json, perf-budget.json.
 audio (2): cue-map, sfx-keys
 boss (15): bodies, body-alignment, break, bullet-spawn, combat-profiles, hazard-spawners, hit-feel, intro-logic, phase-kits, projectile-controller, room-layout, roster, runtime-config, scene-event-bindings, telegraphs
 camera (2): director, follow
+campaign (2): flow, session
 dialogue (4): content, playback, portraits, typewriter
 enemy (8): animation-manifest, attack-hitbox, behavior-profiles, charge-attack, ice-slide, ledge-probe, shield-arc, spawner-respawn
 hit (4): contract, resolver, wires-boss-damage, hitFeel
@@ -544,7 +546,7 @@ story (3): surfaces, text-pass, triggers
 sword (2): reflect, trail-profile
 touch (3): controls, fullscreen, overlay
 weapon (3): demo, energy-economy, identities
-other (60): agents-checks, atmosphere, basalt-titan-stage, beats, campaign-session, central-core-names, combat-debug-bus, content-stage-checks, context-packs, custodian-walker, death-sequence, developer-mode-config, difficulty, digital-button-pad, district-debrief, ferro-blade-stage, flow-streaks, frame-stepping, gale-vixen-stage, game-host-seams, glacier-ronin-stage, hd-render, heat-works-stage, hero-combat-visuals, hud-layout, identity-strings, integer-zoom, jump-controller, keyart-screens, loader-directory-import, menu-flow, miniboss-roster, mire-wraith-stage, new-campaign-flow, overlay-layout, pad-remap-options, pellet-hit-evidence, perf-frame-stats, pilot-enemy-config, pixel-font, platform-collision-rules, png-decode, port-guard, render-policy, room-lock, runtime-leak-tracker, saber-sounds, segment-telemetry, settings-cache, sprite-manifest, sprites-coverage, state-snapshot, system-menu-selector, tide-reaver-stage, tile-skin, title-gameover, toast-lane, tutorial-layout, upgrades, volt-hopper-stage
+other (59): agents-checks, atmosphere, basalt-titan-stage, beats, central-core-names, combat-debug-bus, content-stage-checks, context-packs, custodian-walker, death-sequence, developer-mode-config, difficulty, digital-button-pad, district-debrief, ferro-blade-stage, flow-streaks, frame-stepping, gale-vixen-stage, game-host-seams, glacier-ronin-stage, hd-render, heat-works-stage, hero-combat-visuals, hud-layout, identity-strings, integer-zoom, jump-controller, keyart-screens, loader-directory-import, menu-flow, miniboss-roster, mire-wraith-stage, overlay-layout, pad-remap-options, pellet-hit-evidence, perf-frame-stats, pilot-enemy-config, pixel-font, platform-collision-rules, png-decode, port-guard, render-policy, room-lock, runtime-leak-tracker, saber-sounds, segment-telemetry, settings-cache, sprite-manifest, sprites-coverage, state-snapshot, system-menu-selector, tide-reaver-stage, tile-skin, title-gameover, toast-lane, tutorial-layout, upgrades, volt-hopper-stage, wait-budget
 
 ## Smoke scenarios
 77 in `scripts/smoke-test.mjs` (`executeSmokeScenario(summary, '<name>', ...)`), run order. `(fast)` is `SMOKE_TIER=fast` (`scripts/smoke/tiers.json`), `(long)` needs `SMOKE_LONG=1`; `SMOKE_ONLY=<name or number>` runs one. Then its runner under `scripts/smoke/` (none: inline in `smoke-test.mjs`) and a TESTING.md note where one exists (`grep -n '<name>' TESTING.md`).
