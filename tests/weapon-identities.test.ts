@@ -173,7 +173,7 @@ test('HydroLance tilts up or down with aim; level without', () => {
   assert.equal(shotAngleDeg(down, -1) < 0, true, 'flipped art mirrors the tilt')
 })
 
-test('V11-03 a held FlameSerpent stream fires, drains and charges at the same rate at 60, 120 and 144 Hz', () => {
+test('V11-03 a held FlameSerpent stream fires, drains and charges at the same rate at 30, 60, 120 and 144 Hz', () => {
   const run = (hz: number) => {
     let hold = NEW_STREAM_HOLD
     let flames = 0
@@ -187,12 +187,13 @@ test('V11-03 a held FlameSerpent stream fires, drains and charges at the same ra
     return { flames, readyAtMs }
   }
   assert.deepEqual(run(60), { flames: 14, readyAtMs: 1000 }, 'the 60 Hz numbers are unchanged')
+  assert.deepEqual(run(30), run(60))
   assert.deepEqual(run(120), run(60))
   assert.deepEqual(run(144), run(60))
-  // A tap across slow frames still counts frames, not time.
-  let slow = NEW_STREAM_HOLD
-  for (let update = 0; update < 3; update += 1) slow = advanceStream(slow, 200).hold
-  assert.equal(streamHeldFrames(slow), 3)
+  // A stall is worth two frames at most, so a tap across one does not stream.
+  const stalled = advanceStream(NEW_STREAM_HOLD, 400)
+  assert.equal(streamHeldFrames(stalled.hold), 2)
+  assert.equal(stalled.fire, false)
   // Uneven frames (8 ms, 25 ms) lose no time.
   let uneven = NEW_STREAM_HOLD
   for (let update = 0; update < 60; update += 1) uneven = advanceStream(uneven, update % 2 ? 25.4 : 8).hold

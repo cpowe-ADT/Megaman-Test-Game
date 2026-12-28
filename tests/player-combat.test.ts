@@ -353,6 +353,37 @@ test('V11-02 with the charged cap full a release waits for a slot: no flash or s
   assert.deepEqual(projectileEvents(step(1400)), [])
 })
 
+test('V11-02 a shot or charge waiting for the Buster is dropped by a weapon change, never fired from the next weapon', () => {
+  const { combat } = chargedTo(900)
+  let weaponId = 'Buster'
+  const motion = () => ({ chargedSlotFree: () => weaponId !== 'Buster', weaponId })
+  const step = (now: number, intent = createIntent(), canCharge = true) => combat.update(intent, now, 16, 1, true, false, canCharge, motion()).events
+  step(900)
+  assert.deepEqual(projectileEvents(step(916, createIntent({ shootReleased: true }))), [], 'the cap holds the release')
+  weaponId = 'HydroLance'
+  assert.deepEqual(projectileEvents(step(1200)), [], 'the next weapon does not fire it')
+  weaponId = 'Buster'
+  assert.deepEqual(projectileEvents(step(1216)), [])
+
+  const pellet = createCombat({ chargeShot: true }).combat
+  const press = createIntent({ shootPressed: true, shootHeld: true })
+  pellet.update(press, 0, 16, 1, true, false, true, { weaponId: 'Buster' })
+  pellet.update(press, 16, 16, 1, true, false, true, { weaponId: 'Buster' })
+  assert.deepEqual(projectileEvents(pellet.update(createIntent(), 400, 16, 1, true, false, false, { weaponId: 'HydroLance' }).events), [], 'nor a buffered pellet')
+  const fresh = pellet.update(press, 800, 16, 1, true, false, false, { weaponId: 'FerroCutter' }).events
+  assert.equal(projectileEvents(fresh).length, 1, 'a press on the change frame belongs to the new weapon')
+})
+
+test('V11-02 a waiting charge is dropped when the weapon cannot charge', () => {
+  const { combat } = chargedTo(900)
+  let free = false
+  const step = (now: number, canCharge: boolean, intent = createIntent()) => combat.update(intent, now, 16, 1, true, false, canCharge, { chargedSlotFree: () => free }).events
+  step(916, true, createIntent({ shootReleased: true }))
+  free = true
+  assert.deepEqual(projectileEvents(step(1200, false)), [])
+  assert.deepEqual(projectileEvents(step(1400, true)), [])
+})
+
 test('V11-02 three pellets on screen never block a charged shot; charged shots have their own cap of two', () => {
   assert.equal(BUSTER_PELLET_CAP, 3)
   assert.equal(BUSTER_CHARGED_CAP, 2)

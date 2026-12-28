@@ -46,6 +46,8 @@ export class PlayerMotor {
   private dashRemainingMs = 0
   private dashCooldownRemainingMs = 0
   private wallJumpRemainingMs = 0
+  /** From a wall kick until a wall, the floor, a dash or a hit: steering at `wallKickSteerAccel`. */
+  private wallKickSteering = false
   private airDashConsumed = false
   private isAirDashing = false
   private wasGrounded = false
@@ -166,6 +168,7 @@ export class PlayerMotor {
     }
 
     if (grounded) {
+      this.wallKickSteering = false
       this.airDashConsumed = false
       this.isAirDashing = false
       this.dashJumpCarry = false
@@ -188,6 +191,7 @@ export class PlayerMotor {
 
     const wallContact: WallSide = grounded ? 0 : touchingLeftWall ? -1 : touchingRightWall ? 1 : 0
     if (wallContact !== 0) {
+      this.wallKickSteering = false
       this.lastWallSide = wallContact
       this.wallKickGraceRemainingMs = this.movement.wallKickGraceMs
       this.dashJumpCarry = false
@@ -229,6 +233,7 @@ export class PlayerMotor {
       body.setVelocityX(this.movement.wallJumpVelocityX * boostMultiplier * this.wallJumpSpeedMultiplier * away)
       body.setVelocityY(jumpLaunchVelocity(this.movement.wallJumpVelocityY, environment.jumpRiseScale))
       this.wallJumpRemainingMs = this.movement.wallJumpLockMs
+      this.wallKickSteering = true
       this.dashRemainingMs = 0
       this.isAirDashing = false
       this.jumpBufferRemainingMs = 0
@@ -316,6 +321,7 @@ export class PlayerMotor {
       if (dashHeldByCeiling && intent.moveAxis !== 0) {
         this.facing = intent.moveAxis
       }
+      this.wallKickSteering = false
       appliedDriftX = driftX
       body.setVelocityX(this.dash.dashSpeed * this.movementSpeedMultiplier * this.facing + driftX)
       body.setAccelerationX(0)
@@ -336,7 +342,7 @@ export class PlayerMotor {
       const speedDiff = targetSpeed - body.velocity.x
       const accel = grounded
         ? (moveAxis === 0 ? this.movement.decel : this.movement.accel) * (onIce ? ICE_FRICTION_SCALE : 1)
-        : this.movement.airAccel
+        : this.wallKickSteering ? this.movement.wallKickSteerAccel : this.movement.airAccel
       const step = clamp(speedDiff, -accel * dtSeconds, accel * dtSeconds)
       body.setVelocityX(body.velocity.x + step)
 
@@ -424,6 +430,7 @@ export class PlayerMotor {
   applyKnockback(x: number, y: number): void {
     const body = this.player.body as Phaser.Physics.Arcade.Body
     body.setVelocity(x, y)
+    this.wallKickSteering = false
     this.dashRemainingMs = 0
     this.isAirDashing = false
     this.dashJumpCarry = false
@@ -450,6 +457,7 @@ export class PlayerMotor {
     body.setVelocity(0, 0)
     body.setAcceleration(0, 0)
     this.setGravitySuspended(body, false)
+    this.wallKickSteering = false
     this.coyoteRemainingMs = 0
     this.jumpBufferRemainingMs = 0
     this.dashRemainingMs = 0

@@ -6,6 +6,8 @@ export type MovementTuningConfig = {
   accel: number
   decel: number
   airAccel: number
+  /** Air steering after a wall kick, until a wall, the floor, a dash or a hit: gentle, so the kick crosses a shaft. */
+  wallKickSteerAccel: number
   gravity: number
   terminalVelocity: number
   jumpVelocity: number
@@ -252,6 +254,8 @@ export const PLAYER_GAMEPLAY_CONFIG: PlayerGameplayConfig = {
     accel: 4400,
     decel: 6600,
     airAccel: 3300,
+    // The air accel before V11-01. At 3300 a kick died 42px out: no climb without steering, and a lone wall got easier.
+    wallKickSteerAccel: 1050,
     gravity: 1050,
     terminalVelocity: 550,
     jumpVelocity: -400,

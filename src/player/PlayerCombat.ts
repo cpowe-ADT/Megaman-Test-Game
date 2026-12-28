@@ -27,9 +27,10 @@ const LEGACY_SWORD_KNOCKBACK = { x: 100, y: -60 }
 
 /**
  * Facts from outside the class: a jump started this tick cancels recovery, and `chargedSlotFree` says whether a
- * charged shot would leave the cannon now (asked only on a charged release; absent means yes).
+ * charged shot would leave the cannon now (asked only on a charged release; absent means yes);
+ * a change of `weaponId` drops a shot still waiting.
  */
-export type CombatMotionFacts = { justJumped?: boolean; chargedSlotFree?: () => boolean }
+export type CombatMotionFacts = { justJumped?: boolean; chargedSlotFree?: () => boolean; weaponId?: string }
 
 function isHorizontal(direction: Direction8): boolean {
   return direction === 'e' || direction === 'w'
@@ -89,6 +90,7 @@ export class PlayerCombat {
   /** A charged release inside the fire-rate window, or with the charged cap full, fires once both are clear. */
   private deferredReleaseLevel: 0 | 1 | 2 | 3 | 4 = 0
   private chargeLevel: 0 | 1 | 2 | 3 | 4 = 0
+  private lastWeaponId: string | undefined
 
   private slashDirection: Direction8 = 'e'
   private slashPhase: 'startup' | 'active' | 'recovery' | null = null
@@ -145,6 +147,13 @@ export class PlayerCombat {
     this.transientChargeReleased = false
     this.transientReleasedChargeLevel = 0
 
+    // A shot still waiting belongs to the weapon it was fired from: the next one must not spend its energy on it.
+    if (motion.weaponId !== this.lastWeaponId) {
+      this.lastWeaponId = motion.weaponId
+      this.deferredReleaseLevel = 0
+      this.shotBufferRemainingMs = 0
+    }
+
     this.iFramesRemainingMs = Math.max(0, this.iFramesRemainingMs - deltaMs)
     this.hitstunRemainingMs = Math.max(0, this.hitstunRemainingMs - deltaMs)
     this.nextFireAt = Math.max(this.nextFireAt, 0)
@@ -175,6 +184,7 @@ export class PlayerCombat {
 
     if (canAct) {
       const chargedShotReady = () => now >= this.nextFireAt && (motion.chargedSlotFree?.() ?? true)
+      if (!canChargeShot) this.deferredReleaseLevel = 0
       if (this.deferredReleaseLevel > 0 && chargedShotReady()) {
         const level = this.deferredReleaseLevel
         this.deferredReleaseLevel = 0

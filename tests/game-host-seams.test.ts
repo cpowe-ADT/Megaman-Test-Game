@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { CameraDirector, type CameraDirectorHost } from '../src/scenes/game/CameraDirector'
 import { DeathSequence, type DeathSequenceHost } from '../src/scenes/game/DeathSequence'
 import { RunState, type RunStateHost } from '../src/scenes/game/RunState'
+import { OmegaActs } from '../src/scenes/game/OmegaActs'
 import { DevUx, type DevUxHost } from '../src/scenes/game/DevUx'
 import { SHAKES } from '../src/player/hitFeel'
 import { Save } from '../src/systems/Save'
@@ -219,6 +220,61 @@ test('DeathSequence.updateRespawnCheckpoint runs steps in order: save, autosave,
   assert.equal(host.currentCheckpointId, lastCheckpoint.id)
   assert.deepEqual(host.respawnPoint, { x: lastCheckpoint.x, y: lastCheckpoint.y })
   assert.deepEqual(log, ['flushStatistics', 'autosaveActiveRun', 'storyDirector.onCheckpoint', 'activateBossEncounter'])
+})
+
+test('V11-04 Game Over closes every screen opened over the last-life burst', () => {
+  const status: Record<string, string> = { SystemMenu: 'paused', NewCampaign: 'active', Options: 'sleeping', Controls: 'none' }
+  const { host, log } = makeDeathHost()
+  Object.assign(host.scene, {
+    isActive: (key: string) => status[key] === 'active',
+    isPaused: (key: string) => status[key] === 'paused',
+    isSleeping: (key: string) => status[key] === 'sleeping',
+    stop: (key: string) => log.push(`stop:${key}`)
+  })
+  new DeathSequence(host).onPlayerGameOver()
+  assert.deepEqual(log.filter((entry) => entry.startsWith('stop:')), ['stop:SystemMenu', 'stop:NewCampaign', 'stop:Options'])
+})
+
+test('V11-04 the last blow clears the run, and neither autosave nor Save Game writes it back during the burst', (t) => {
+  storageFixture(t)
+  const { host } = makeRunHost({ activeBossId: getCampaignStage(TUTORIAL_STAGE_ID).bossId } as Partial<RunStateHost>)
+  const runState = new RunState(host)
+  assert.equal(runState.autosaveActiveRun(), true)
+  assert.ok(Save.loadActiveRun())
+  const { host: deathHost } = makeDeathHost({ playerLives: 1, activeStageId: TUTORIAL_STAGE_ID })
+  new DeathSequence(deathHost).killPlayer('damage')
+  assert.equal(Save.loadActiveRun(), null, 'cleared at the blow')
+  Object.assign(host, { playerLives: 0, fallingToDeath: true })
+  assert.equal(runState.captureActiveRunSnapshot(), null, 'Save Game and the Omega checkpoints read this')
+  assert.equal(runState.autosaveActiveRun(), false)
+  assert.equal(Save.loadActiveRun(), null)
+  Object.assign(host, { playerLives: 1 })
+  assert.ok(runState.captureActiveRunSnapshot(), 'a death with a life left still saves')
+})
+
+test('V11-04 the archive keeps its run at the last blow: the continue is written while a life is still counted', () => {
+  let livesAtBlow = -1
+  const acts = Object.create(OmegaActs.prototype) as OmegaActs
+  Object.assign(acts, { keepRunAtGameOver: () => ((livesAtBlow = host.playerLives), true) })
+  const { host } = makeDeathHost({ playerLives: 1 })
+  Object.assign(host, { data: { get: () => acts } })
+  new DeathSequence(host).killPlayer('damage')
+  assert.equal(livesAtBlow, 1)
+  assert.equal(host.playerLives, 0)
+})
+
+test('V11-03 a story card opened over a hit-stop resumes the world itself once it closes', () => {
+  const { host, calls } = makeCameraHost()
+  let card = true
+  Object.assign(host, { isPlayInputActive: () => !card })
+  const director = new CameraDirector(host)
+  director.onHitstop(3)
+  tickUntilResolved(director, host, 1000 / 60)
+  assert.equal(calls.includes('resume'), false, 'the hit-stop leaves the world to the card')
+  card = false
+  director.onHitstop(3)
+  tickUntilResolved(director, host, 1000 / 60)
+  assert.equal(calls.filter((call) => call === 'resume').length, 1, 'with no card the hit-stop gives it back')
 })
 
 test('DeathSequence.onPlayerGameOver payload carries the active stage id (stageId fix)', () => {

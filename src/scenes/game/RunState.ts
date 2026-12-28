@@ -34,6 +34,7 @@ export interface RunStateHost {
   paused: boolean
   victoryTriggered: boolean
   gameOverTriggered: boolean
+  fallingToDeath: boolean
   activeStageId: string
   activeBossId?: ActiveRunSaveData['bossId']
   respawnPoint?: Vec2
@@ -169,7 +170,8 @@ export class RunState {
 
   captureActiveRunSnapshot(): ActiveRunSaveData | null {
     const host = this.host
-    if (!host.activeBossId) {
+    // The last life is spent from the blow: nothing may write the run back during the death beats (V11-04).
+    if (!host.activeBossId || (host.fallingToDeath && host.playerLives <= 0)) {
       return null
     }
     host.flushStatistics()

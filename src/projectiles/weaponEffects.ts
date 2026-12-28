@@ -121,24 +121,25 @@ export function landsOnFreezeBlock(playerBottom: number, playerVelocityY: number
   return playerVelocityY >= 0 && playerBottom <= blockTop + tolerancePx
 }
 
-/** FlameSerpent: how long a stream has been held, in updates and in time. */
-export type StreamHold = { updates: number; elapsedMs: number }
-export const NEW_STREAM_HOLD: Readonly<StreamHold> = Object.freeze({ updates: 0, elapsedMs: 0 })
+/** FlameSerpent: how long a stream has been held, and the most its updates allow it to count. */
+export type StreamHold = { maxFrames: number; elapsedMs: number }
+export const NEW_STREAM_HOLD: Readonly<StreamHold> = Object.freeze({ maxFrames: 0, elapsedMs: 0 })
+/** One update counts for at most this many 60 Hz frames: full speed down to 30 Hz, and a stall never streams a tap. */
+const STREAM_MAX_FRAMES_PER_UPDATE = 2
 /** Sums of 1/60 s steps land a hair under the whole frame. */
 const STREAM_FRAME_EPSILON = 1e-6
 
 /**
- * The 60 Hz frames a stream has been held (V11-03, B3): time, so a fast display does not fire or drain faster, but never
- * more than the updates it lasted, so a tap across a slow frame does not stream. The cap is on the total, so a long
- * frame after a short one loses nothing.
+ * The 60 Hz frames a stream has been held (V11-03, B3): time, so no display from 30 Hz up fires or drains
+ * faster or slower. The cap is on the total, so a long frame after a short one loses nothing.
  */
 export function streamHeldFrames(hold: StreamHold): number {
-  return Math.floor(Math.min(hold.updates, hold.elapsedMs / FEEL_FRAME_MS) + STREAM_FRAME_EPSILON)
+  return Math.floor(Math.min(hold.maxFrames, hold.elapsedMs / FEEL_FRAME_MS) + STREAM_FRAME_EPSILON)
 }
 
 /** One update of a held stream; `fire` is true when it reached a cadence frame. */
 export function advanceStream(hold: StreamHold, deltaMs: number): { hold: StreamHold; fire: boolean } {
-  const next = { updates: hold.updates + 1, elapsedMs: hold.elapsedMs + Math.max(0, deltaMs) }
+  const next = { maxFrames: hold.maxFrames + STREAM_MAX_FRAMES_PER_UPDATE, elapsedMs: hold.elapsedMs + Math.max(0, deltaMs) }
   let fire = false
   for (let frame = streamHeldFrames(hold) + 1; frame <= streamHeldFrames(next); frame += 1) {
     fire ||= streamShouldFire({ held: true, anchored: true, heldFrames: frame })

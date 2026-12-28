@@ -233,8 +233,10 @@ export class DeathSequence {
     AudioService.stopMusic()
     AudioService.playSfx('game_over')
     const stageId = host.activeStageId ?? 'unknown'
-    // A pause opened during the last life's burst must not sit over the Game Over screen.
-    if (host.scene.isActive?.('SystemMenu')) host.scene.stop('SystemMenu')
+    // A pause opened during the last life's burst, or a screen opened from it, must not sit over Game Over.
+    for (const key of ['SystemMenu', 'NewCampaign', 'Options', 'Controls']) {
+      if (host.scene.isActive?.(key) || host.scene.isPaused?.(key) || host.scene.isSleeping?.(key)) host.scene.stop(key)
+    }
     if (host.scene.manager.keys['GameOver']) {
       host.scene.start('GameOver', { stageId, checkpointId: host.currentCheckpointId ?? null })
     }
@@ -251,11 +253,12 @@ export class DeathSequence {
       return
     }
 
+    const lastLife = host.playerLives <= 1
+    // The run is over from the blow, not from the screen: leaving through the menu mid-burst does not keep it.
+    // Before the life goes: with none left `RunState` takes no snapshot, and the archive's continue needs one.
+    if (lastLife) this.endActiveRun()
     host.playerLives--
     host.hud?.setLives(host.playerLives)
-    const lastLife = host.playerLives <= 0
-    // The run is over from the blow, not from the screen: leaving through the menu mid-burst does not keep it.
-    if (lastLife) this.endActiveRun()
     // Before the body is disabled: an inactive sprite does not start animations.
     host.newPlayerRuntime?.playDeath()
 

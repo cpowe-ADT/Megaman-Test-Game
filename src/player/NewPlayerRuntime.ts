@@ -42,6 +42,7 @@ type RuntimeHooks = {
   canChargeProjectile: () => boolean
   /** False while the charged-shot cap is full: a released charge waits for a slot instead of being spent for nothing. */
   hasChargedShotSlot?: () => boolean
+  currentWeaponId?: () => string
   /** The equipped weapon's colour for the charge aura (13d, `EVAL-P13-008`); undefined keeps the aura's own per-level colours (the Buster). */
   chargeAuraTint?: () => number | undefined
   /** Called on every active sword frame; `claim` is true the first time a target is claimed in this combo hit. */
@@ -189,7 +190,7 @@ export class NewPlayerRuntime {
       motorSnapshot.grounded,
       motorSnapshot.dashing,
       this.hooks.canChargeProjectile(),
-      { justJumped: motorSnapshot.justJumped, chargedSlotFree: this.hooks.hasChargedShotSlot }
+      { justJumped: motorSnapshot.justJumped, chargedSlotFree: this.hooks.hasChargedShotSlot, weaponId: this.hooks.currentWeaponId?.() }
     )
 
     this.consumeCombatEvents(combatResult.events)
@@ -281,6 +282,8 @@ export class NewPlayerRuntime {
   }
 
   cancelPendingCharge(): void {
+    // A press made in a hit-stop must not fire once the pause, dialogue or lost focus is over.
+    this.latchedPresses = { slash: false, jump: false, shoot: false }
     this.combat.cancelPendingCharge()
     if (this.lastCombatSnapshot) {
       this.lastCombatSnapshot = { ...this.lastCombatSnapshot, charging: false, chargeLevel: 0, chargeElapsedMs: 0 }

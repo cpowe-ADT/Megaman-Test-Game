@@ -794,7 +794,7 @@ export class Game extends Phaser.Scene {
       {
         setAnimation: (key) => this.setPlayerAnimation(key),
         spawnProjectile: (request) => this.fireBulletFromRuntime(request),
-        canChargeProjectile: () => this.getCurrentWeaponConfig().allowCharge, hasChargedShotSlot: () => this.weaponRuntime.hasChargedShotSlot(),
+        canChargeProjectile: () => this.getCurrentWeaponConfig().allowCharge, hasChargedShotSlot: () => this.weaponRuntime.hasChargedShotSlot(), currentWeaponId: () => this.getCurrentWeaponId(),
         chargeAuraTint: () => this.getCurrentWeaponConfig().tint,
         applySwordHitbox: (hitbox, claim) => this.swordHitRouter?.apply(hitbox, claim),
         applyDamage: (damage) => this.commitPlayerDamage(damage)
