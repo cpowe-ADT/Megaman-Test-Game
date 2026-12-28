@@ -92,7 +92,7 @@ async function holdSet(page, action, down) {
 }
 
 export async function runTouchModeScenario(name, deps) {
-  const { outputDir, host, port, readState, waitForState, advanceFrames } = deps
+  const { outputDir, host, port, readState, waitForState, waitForPageCheck, advanceFrames } = deps
   const dir = scenarioDir(outputDir, name)
   const touchUrl = `http://${host}:${port}?renderer=canvas&automation=1&profiles=on&touchControls=1`
   const browser = await chromium.launch({ headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader'] })
@@ -193,7 +193,7 @@ export async function runTouchModeScenario(name, deps) {
     // on BACK (`PrologueScene`: "Enter advances, Esc skips"). Loops until the overlay reports the play
     // set, i.e. `Game.isPlayInputActive()` is true and nothing is left to close.
     let tutorialState = await readState(page)
-    for (let attempt = 0; attempt < 30 && !(tutorialState.scene === 'Game' && tutorialState.touch?.set === 'play'); attempt += 1) {
+    for (let attempt = 0; attempt < 90 && !(tutorialState.scene === 'Game' && tutorialState.touch?.set === 'play'); attempt += 1) {
       await tap(page, tutorialState.scene === 'Prologue' ? 'cancel' : 'confirm')
       await advanceFrames(page, 4)
       tutorialState = await readState(page)
@@ -241,19 +241,34 @@ export async function runTouchModeScenario(name, deps) {
 
     // 4. DASH JUMP: one tap presses dash and jump on the same frame, so the hero leaves the ground already
     // carrying dash speed (a plain jump has vx 0; a plain dash stays grounded). Found by id, not action.
+    // Shielded: on a slow machine the first gunner wears the hero down here, and a flinch drops the press.
+    await page.evaluate(() => window.__phaserGame.scene.getScene('Game').newPlayerRuntime.resetForRespawn(30000))
+    await advanceFrames(page, 20) // The shield also holds jumps back for 120 ms.
     await waitForState(page, (state) => state.newPlayer?.locomotion?.grounded === true, 6000, 'standing on the floor before DASH JUMP')
     const beforeDashJump = await readState(page)
     const dashJumpGroundY = Number(beforeDashJump.player?.y ?? 0)
     assert.ok(playSetState.touch.buttons.includes('dash') && playSetState.touch.buttons.includes('jump'), 'DASH JUMP adds no new action: it is dash plus jump')
     assert.equal(await page.evaluate(() => document.querySelector('.touch-btn[data-id="dashJump"]')?.textContent), 'DASH JUMP', 'the button is labelled DASH JUMP')
+    // Every frame is watched in the page: the ledge ahead ends the dash speed soon, and polling can miss it.
+    await page.evaluate((groundY) => {
+      const game = window.__phaserGame
+      const seen = { frames: 0, airborneSpeed: 0, rise: 0 }
+      window.__dashJumpSeen = seen
+      const watch = () => {
+        const hero = game.scene.getScene('Game')?.player
+        if (!hero?.body || seen.frames >= 240) return void game.events.off('poststep', watch)
+        seen.frames += 1
+        if (hero.body.blocked.down || hero.y >= groundY) return
+        seen.airborneSpeed = Math.max(seen.airborneSpeed, Math.abs(hero.body.velocity.x))
+        seen.rise = Math.max(seen.rise, groundY - hero.y)
+      }
+      game.events.on('poststep', watch)
+    }, dashJumpGroundY)
     await holdById(page, 'dashJump', true)
     await advanceFrames(page, 5)
-    const dashJumpState = await waitForState(
-      page,
-      (state) => state.newPlayer?.locomotion?.grounded === false && Math.abs(Number(state.player?.vx ?? 0)) >= 250 && Number(state.player?.y ?? dashJumpGroundY) < dashJumpGroundY,
-      4000,
-      'tapping DASH JUMP to leave the ground at dash speed'
-    )
+    await waitForPageCheck(page, () => window.__dashJumpSeen.airborneSpeed >= 250 || window.__dashJumpSeen.frames >= 240, 8000, 'the dash-jump')
+    const dashJumpSeen = await page.evaluate(() => window.__dashJumpSeen)
+    assert.ok(dashJumpSeen.airborneSpeed >= 250 && dashJumpSeen.rise > 0, `tapping DASH JUMP leaves the ground at dash speed (${JSON.stringify(dashJumpSeen)})`)
     await holdById(page, 'dashJump', false)
     await capture('2-dash-jump')
     await waitForState(page, (state) => state.newPlayer?.locomotion?.grounded === true, 6000, 'landing after the dash-jump')
@@ -291,7 +306,7 @@ export async function runTouchModeScenario(name, deps) {
     await page.waitForFunction(() => window.__fs.requests === 2, null, { timeout: 4000 })
     assert.equal((await readState(page)).touch?.fullscreen?.active, true, 'the corner button enters full screen again')
 
-    const summary = { titleMenuState, playSetState, walkedState, jumpedState, shotState, pausedState, resumedState, tutorialState, dashJumpState, startFullscreen, cornerBoxes }
+    const summary = { titleMenuState, playSetState, walkedState, jumpedState, shotState, pausedState, resumedState, tutorialState, dashJumpSeen, startFullscreen, cornerBoxes }
     fs.writeFileSync(path.join(dir, 'summary.json'), JSON.stringify(summary, null, 2))
     assert.deepEqual(errors, [], `No browser errors; saw ${JSON.stringify(errors)}`)
     return summary

@@ -3834,7 +3834,7 @@ async function main() {
     // and always against its own `vite preview` of the real production build, never the ambient
     // SMOKE_SERVER for the rest of this run.
     await executeSmokeScenario(summary, '66-production-music', () => runProductionMusicScenario('66-production-music', { outputDir }))
-    await executeSmokeScenario(summary, '67-touch-mode', async () => (await import('./smoke/touch-mode.mjs')).runTouchModeScenario('67-touch-mode', { outputDir, host, port, readState, waitForState, advanceFrames }))
+    await executeSmokeScenario(summary, '67-touch-mode', async () => (await import('./smoke/touch-mode.mjs')).runTouchModeScenario('67-touch-mode', { outputDir, host, port, readState, waitForState, waitForPageCheck, advanceFrames }))
     await executeSmokeScenario(summary, '37-story-replay-skip', () => runStoryReplaySkipScenario('37-story-replay-skip', storyDeps))
     await executeSmokeScenario(summary, '37b-story-triggers', async () => (await import('./smoke/story-surfaces.mjs')).runStoryTriggersScenario('37b-story-triggers', storyDeps))
     const pauseDeps = { outputDir, titleUrl, readState, waitForState, waitForPageCheck, advanceFrames, tapKey }
