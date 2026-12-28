@@ -166,7 +166,7 @@ function section(root, files, max) {
     out.push(`### ${dir}`)
     for (const file of members) {
       const { lines, note } = describe(root, file, max)
-      out.push(`${path.posix.basename(file)} ${lines}: ${note}`)
+      out.push(`${path.posix.basename(file)} ${lines}${note && `: ${note}`}`)
     }
   }
   return out
