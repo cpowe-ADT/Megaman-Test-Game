@@ -34,6 +34,7 @@ export class EnemyAI {
   private lastScanAt = 0
   private patrolDirection: 1 | -1 = 1
   private lastSeenAt = 0
+  private footingY: number
   private beatChecked = false
   private headway = { at: 0, best: -Infinity }
 
@@ -53,6 +54,7 @@ export class EnemyAI {
     this.grounded = definition.movementType === 'walker' || definition.movementType === 'crawler' || definition.movementType === 'hopper'
     this.beat = entity.patrolRange
     this.chaseRange = resolveChaseRange(definition, entity.spawnPosition.x, entity.patrolBounds)
+    this.footingY = entity.sprite.y
   }
 
   update(now: number, _deltaMs: number): void {
@@ -75,7 +77,11 @@ export class EnemyAI {
     const distance = this.motor.distanceToPlayer()
     const deltaX = player.x - sprite.x
     const deltaY = player.y - sprite.y
-    const seesPlayer = this.canSeePlayer(distance, deltaX, deltaY, now)
+    if (this.definition.movementType !== 'hopper' || this.motor.isGrounded()) {
+      this.footingY = sprite.y
+    }
+    // A hopper looks from the floor it left: seen only from the top of its hop, a hero on the ledge above kept it freezing mid-beat.
+    const seesPlayer = this.canSeePlayer(distance, deltaX, player.y - this.footingY, now)
     if (seesPlayer) {
       this.lastSeenAt = now
     }
