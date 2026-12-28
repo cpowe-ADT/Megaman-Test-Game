@@ -159,15 +159,15 @@ export async function runHdRenderScenario(name, { outputDir, url, readState, wai
       `text canvas ${hdState.view.textCanvasWidth}px should be about twice its ${hdState.view.textDisplayWidth}px display width`
     )
 
-    // World pixels: static ground/background samples and the HUD panel border must be identical
+    // World pixels: static ground/background samples and the HUD's rail pixels must be identical
     // at 1x and 2x (nearest-neighbour), which also proves scroll-factor-0 HUD objects did not move.
     // Points that change between two frames on the 1x page (flames, pickups, enemies, the hero)
-    // are dynamic and excluded; text glyphs are avoided by sampling the panel border, not the label.
+    // are dynamic and excluded; text glyphs are avoided by sampling the health rail, not the label.
     const points = []
-    // Ground strip left of the RETRY label (its glyphs reach row 238); HUD border columns 1-7
-    // (column 9 is a half-pixel accent-bar edge that legitimately resolves differently at 2x).
+    // Ground strip, then the health rail (V11-10, hudLayout `health`: frame x 8..19, y 22..56 at 8 HP): its
+    // opaque side lines and cell rows. The rail's plate between them is translucent over the backdrop.
     for (let y = 238; y <= 250; y += 4) for (let x = 2; x < 350; x += 6) points.push([x, y])
-    for (let y = 1; y <= 45; y += 4) for (let x = 1; x <= 7; x += 2) points.push([x, y])
+    for (let y = 24; y <= 52; y += 4) for (const x of [8, 11, 15, 19]) points.push([x, y])
     const baseA = await samplePixels(base, points, 1)
     const cameraAtSampleBase = (await readState(base)).camera
     await advanceFrames(base, 12)
@@ -194,27 +194,22 @@ export async function runHdRenderScenario(name, { outputDir, url, readState, wai
     assert.ok(staticIndices.length >= points.length * 0.6, `too few static sample points (${staticIndices.length}/${points.length})`)
     assert.ok(ratio >= 0.98, `only ${(ratio * 100).toFixed(1)}% of static world/HUD pixels match between 1x and 2x: ${JSON.stringify(diffs)}`)
 
-    // HUD chrome at 2x (05c playtest fix): the points above sit left of the panels, so they passed while
-    // every baked panel and bar was missing under WebGL (Phaser 3.90's DynamicTexture.setSize leaves its
-    // render target at 1x1). Sample inside the player bar (hudLayout playerBar: x 19..177, y 20..30):
-    // at 2x it must not be the bare HUD band, and most points must match the 1x Canvas page (cell edges are
-    // anti-aliased at 1x and solid at 2x, so about 8 of 38 legitimately differ).
+    // HUD rail at 2x (05c playtest fix): once every baked panel and bar was missing under WebGL (Phaser 3.90's
+    // DynamicTexture.setSize leaves its render target at 1x1) while the world samples still passed. Both rows of
+    // each of the eight cells must be a health colour at 2x (full: green, its lit top row included), not the
+    // backdrop showing through, and equal the 1x Canvas page: rails are whole-pixel opaque fills (V11-10).
     const barPoints = []
-    for (const y of [23, 27]) for (let x = 24; x <= 168; x += 8) barPoints.push([x, y])
-    const bandPoint = [[4, 26]]
-    const [baseBar, hdBar, hdBand] = [
-      await samplePixels(base, barPoints, 1),
-      await samplePixels(hd, barPoints, 2),
-      (await samplePixels(hd, bandPoint, 2))[0]
-    ]
+    for (let cell = 0; cell < 8; cell += 1) for (const row of [24, 26]) for (const x of [11, 14, 17]) barPoints.push([x, row + cell * 4])
+    const [baseBar, hdBar] = [await samplePixels(base, barPoints, 1), await samplePixels(hd, barPoints, 2)]
+    const isHealthGreen = ([r, g, b]) => g >= 240 && r < 200 && b < 220
     const barSame = barPoints.filter((_, index) => equal(baseBar[index], hdBar[index])).length
-    const barDrawn = hdBar.filter((pixel) => !equal(pixel, hdBand)).length
+    const barDrawn = hdBar.filter(isHealthGreen).length
     fs.writeFileSync(
       path.join(dir, 'hud-bar-compare.json'),
-      JSON.stringify({ points: barPoints.length, barSame, barDrawn, hdBand, baseBar: baseBar.slice(0, 6), hdBar: hdBar.slice(0, 6) }, null, 2)
+      JSON.stringify({ points: barPoints.length, barSame, barDrawn, baseBar: baseBar.slice(0, 6), hdBar: hdBar.slice(0, 6) }, null, 2)
     )
-    assert.ok(barDrawn >= barPoints.length * 0.5, `2x HUD player bar not drawn: ${barDrawn}/${barPoints.length} points differ from the band`)
-    assert.ok(barSame >= barPoints.length * 0.7, `2x HUD player bar differs from 1x: ${barSame}/${barPoints.length} points match`)
+    assert.equal(barDrawn, barPoints.length, `2x HUD health rail not drawn: ${barDrawn}/${barPoints.length} points are the health colour`)
+    assert.ok(barSame >= barPoints.length * 0.98, `2x HUD health rail differs from 1x: ${barSame}/${barPoints.length} points match`)
 
     // Hero-in-frame at 2x (prompt 05 §5.3b, EVAL-P5-004 fix): this is where the review found the
     // hero outside the frame (commit 610fe2c, shot-0.png at scale 2), because the old deadzone math

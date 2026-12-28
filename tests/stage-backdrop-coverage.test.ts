@@ -2,46 +2,52 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CAMPAIGN_STAGES } from '../src/content/campaign.ts'
 import {
-  backdropCoverageTop,
-  backdropLayerSpans,
-  bandWorldRows,
+  backdropClimbShift,
+  backdropHorizonY,
   blendOpaqueColor,
   cameraScrollRange,
-  hudMaskBand,
-  stageVerticalTop
+  skyBands,
+  stageVerticalTop,
+  CLIMB_SHIFT_MAX_PX,
+  tintColor
 } from '../src/stage/stageGeometry.ts'
 import { initialCameraFollowState, snapScrollToGamePixel, stepCameraFollow } from '../src/scenes/game/cameraFollow.ts'
 import { verticalSegmentRoom } from '../src/mechanics/roomLock.ts'
-import { GAMEPLAY_VIEWPORT_TOP } from '../src/config/gameplayLayout.ts'
 import { GAME_HEIGHT, GAME_WIDTH } from '../src/config/renderPolicy.ts'
 
-// 13b.2 (EVAL-P13-003): "graphics disappear at the top of the stage" was a gap between each parallax
-// layer's upward copy and its first-screen copy. For every campaign stage (tutorial included, now that
-// its wall-kick shaft has a verticalSegments entry), every background layer's tiled spans must reach at
-// least as high as the camera can scroll, with no gap between the two copies.
-test('every stage backdrop layer covers the camera\'s full vertical bounds', () => {
+// 13b.2 (EVAL-P13-003): "graphics disappear at the top of the stage". The picture goes with the camera, so from
+// every reachable height it must fill the frame from its skyline down, with the skyline in the upper half.
+test('every stage backdrop fills the frame from any height the camera can reach', () => {
+  let tallStages = 0
   for (const [stageId, stage] of Object.entries(CAMPAIGN_STAGES)) {
-    const top = stageVerticalTop(stage.arena, GAME_HEIGHT)
+    const range = cameraScrollRange(stageVerticalTop(stage.arena, GAME_HEIGHT))
+    if (range.min < 0) tallStages += 1
     const layers = stage.arena.background?.layers ?? []
-    for (const layer of layers) {
-      const spans = backdropLayerSpans(layer.y, top, GAME_HEIGHT, GAMEPLAY_VIEWPORT_TOP)
-      assert.ok(
-        backdropCoverageTop(spans) <= top,
-        `${stageId} layer '${layer.key}': spans reach ${backdropCoverageTop(spans)}, camera can scroll to ${top}`
-      )
-      if (top < 0) {
-        const upward = spans.find((span) => span.y === top)
-        assert.ok(upward, `${stageId} layer '${layer.key}': missing its upward copy`)
-        const joinY = upward.y + upward.height
-        const firstScreenTop = Math.min(layer.y, GAMEPLAY_VIEWPORT_TOP)
-        assert.equal(
-          joinY,
-          firstScreenTop,
-          `${stageId} layer '${layer.key}': upward copy ends at ${joinY}, first-screen copy starts at ${firstScreenTop}`
-        )
-      }
+    let last = -1
+    for (let scrollY = range.max; scrollY >= range.min; scrollY -= 1) {
+      const shift = backdropClimbShift(scrollY)
+      assert.ok(shift >= Math.max(0, last) && shift - Math.max(0, last) <= 1, `${stageId}: the skyline sinks without a jump at ${scrollY}`)
+      last = shift
+      assert.ok(backdropHorizonY(layers) + shift <= GAME_HEIGHT / 2, `${stageId}: the skyline stays in the upper half at ${scrollY}`)
     }
   }
+  assert.ok(tallStages > 0, 'the campaign still has a stage taller than one screen')
+  assert.equal(backdropClimbShift(0), 0, 'at rest the art stands where it was authored')
+  assert.equal(backdropClimbShift(40), 0)
+  assert.equal(backdropClimbShift(-10000), CLIMB_SHIFT_MAX_PX)
+})
+
+// V11-10: with the HUD band gone, the rows over the skyline are on screen at rest.
+test('at rest the rows over the skyline are sky in the art\'s own colour, stepping darker to the frame\'s top', () => {
+  const sky = 0x0d192e
+  const bands = skyBands(60, sky)
+  assert.deepEqual(bands.map((band) => band.y), [0, 12, 24, 36, 48])
+  assert.equal(bands.reduce((sum, band) => sum + band.height, 0), 60)
+  assert.equal(bands[bands.length - 1].color, sky, 'the lowest band meets the art without a line')
+  assert.ok(bands[0].color < sky, 'and the frame\'s top is darker')
+  assert.deepEqual(skyBands(0, sky), [])
+  assert.equal(tintColor(0xff8040, 0xffffff), 0xff8040)
+  assert.equal(tintColor(0xff8040, 0x808080), 0x804020)
 })
 
 test('the tutorial wall-kick shaft is wired into stageVerticalTop', () => {
@@ -49,51 +55,15 @@ test('the tutorial wall-kick shaft is wired into stageVerticalTop', () => {
   assert.equal(top, -252, 'the tutorial shaft is a 2-screen verticalSegments room, so the world top is -252')
 })
 
-// EVAL-P13-003 fix: StageBackdrop.drawBand pre-blends its fill instead of a live alpha fill, so the
-// strip under the HUD (now covered once a tall room's upward band joins at the viewport top) renders
-// the same opaque bytes on every renderer, matching between 1x and 2x (40-hd-render).
+// EVAL-P13-003 fix: a pre-blended opaque fill renders the same bytes on every renderer (40-hd-render).
 test('blendOpaqueColor composites like a live alpha fill, opaquely', () => {
   assert.equal(blendOpaqueColor(0x000000, 0xffffff, 0), 0x000000, 'alpha 0 is pure base')
   assert.equal(blendOpaqueColor(0x000000, 0xffffff, 1), 0xffffff, 'alpha 1 is pure overlay')
   assert.equal(blendOpaqueColor(0x102030, 0x4a8cff, 0.1), 0x162b45, '10% overlay rounds per channel')
 })
 
-// Final fixes (2026-10-01), "the screen disappears when jumping": the strip under the HUD was painted in
-// world rows 0 to 58, so any camera scroll above 0 (a jump in a tall room scrolls ~20px; a climb up to
-// 252) slid a flat, layer-less band down the playfield. The reachable camera range must show only
-// backdrop the stage drew, and the HUD strip must be screen-fixed so it never lands in the playfield.
-test('the HUD mask is screen-fixed and exactly the HUD band wide and tall', () => {
-  const band = hudMaskBand(GAME_WIDTH, GAMEPLAY_VIEWPORT_TOP)
-  assert.equal(band.scrollFactor, 0, 'a world-space strip slides through the playfield once the camera scrolls up')
-  assert.equal(band.y, 0)
-  assert.equal(band.height, GAMEPLAY_VIEWPORT_TOP)
-  assert.ok(band.x <= 0 && band.x + band.width >= GAME_WIDTH, 'covers the whole view, with margin for a shake')
-})
-
-test('at every camera scroll the playfield is covered by the backdrop and never by the HUD mask', () => {
-  const band = hudMaskBand(GAME_WIDTH, GAMEPLAY_VIEWPORT_TOP)
-  for (const [stageId, stage] of Object.entries(CAMPAIGN_STAGES)) {
-    const top = stageVerticalTop(stage.arena, GAME_HEIGHT)
-    const range = cameraScrollRange(top)
-    const layers = stage.arena.background?.layers ?? []
-    for (let scrollY = range.min; scrollY <= range.max; scrollY += 1) {
-      const playTop = scrollY + GAMEPLAY_VIEWPORT_TOP
-      const playBottom = scrollY + GAME_HEIGHT
-      assert.ok(scrollY >= top && playBottom <= GAME_HEIGHT, `${stageId}: scroll ${scrollY} shows rows past the drawn backdrop [${top}, ${GAME_HEIGHT}]`)
-      const hidden = bandWorldRows(band, scrollY)
-      assert.ok(hidden.bottom <= playTop, `${stageId}: at scroll ${scrollY} the HUD mask hides world rows ${hidden.top}..${hidden.bottom}, into the playfield from ${playTop}`)
-    }
-    // Every layer keeps a copy above the first screen's, down to the camera's highest row (13b.2).
-    for (const layer of layers) {
-      const spans = backdropLayerSpans(layer.y, top, GAME_HEIGHT, GAMEPLAY_VIEWPORT_TOP)
-      const covered = (row: number) => spans.some((span) => row >= span.y && row < span.y + span.height)
-      for (let row = top; row < Math.min(layer.y, GAMEPLAY_VIEWPORT_TOP); row += 1) {
-        assert.ok(covered(row), `${stageId} layer '${layer.key}': row ${row} above the first screen has no layer copy`)
-      }
-    }
-  }
-})
-
+// Final fixes (2026-10-01), "the screen disappears when jumping": the reachable camera range must show only
+// backdrop the stage drew. (The strip under the HUD that caused it left with the HUD band, V11-10.)
 test('the camera follow never leaves the covered range through a jump, a dash-jump arc or a full climb', () => {
   const FRAME_MS = 1000 / 60
   for (const [stageId, stage] of Object.entries(CAMPAIGN_STAGES)) {

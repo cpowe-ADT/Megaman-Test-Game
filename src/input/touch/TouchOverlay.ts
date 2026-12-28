@@ -175,6 +175,10 @@ export class TouchOverlay {
 
     window.addEventListener('resize', () => this.layout())
     window.addEventListener('orientationchange', () => this.layout())
+    // A finger down when focus goes never gets its pointerup, and the next press would count as a second finger and
+    // send nothing. `InputActions` and Phaser drop their keys on blur themselves; a keyup here could fire a held charge.
+    window.addEventListener('blur', () => this.forgetHeld())
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.releaseAllHeld() })
     Settings.onChange(() => this.poll())
     game.events.on('prestep', () => this.poll())
     this.poll()
@@ -346,6 +350,10 @@ export class TouchOverlay {
     this.actionHolds.forEach((holds, action) => {
       if (holds > 0) this.dispatchKey(action, 'keyup')
     })
+    this.forgetHeld()
+  }
+
+  private forgetHeld(): void {
     this.actionHolds.clear()
     this.pressCounts.clear()
     this.buttons.forEach(({ el }) => el.classList.remove('pressed'))

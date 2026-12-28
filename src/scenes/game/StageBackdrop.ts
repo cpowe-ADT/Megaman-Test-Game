@@ -1,10 +1,10 @@
 import Phaser from 'phaser'
-import { GAMEPLAY_VIEWPORT_TOP } from '../../config/gameplayLayout'
 import { GAME_HEIGHT, GAME_WIDTH } from '../../config/renderPolicy'
 import { getCampaignStage } from '../../content/campaign'
-import { backdropLayerSpans, blendOpaqueColor, hudMaskBand, stageVerticalTop } from '../../stage/stageGeometry'
+import { backdropClimbShift, backdropHorizonY, CLIMB_SHIFT_MAX_PX, skyBands, tintColor } from '../../stage/stageGeometry'
 import { hazardStripPattern } from '../../mechanics/mechanicsVisuals'
 import { killPitGaps } from '../../boss/bossRoomLayout'
+import { StageAtmosphere } from './StageAtmosphere'
 
 const PIT_SLAG_COLOR = 0xff5a1f
 const PIT_SLAG_SURFACE_COLOR = 0xffe08a
@@ -13,11 +13,12 @@ const PIT_SLAG_PATTERN_COLOR = 0x6a1606
 const PIT_SLAG_DEPTH_PX = 10
 
 /**
- * The stage backdrop (base fill, accent bands, parallax layers) and the slag at the bottom of each
- * pit; moved out of `Game.ts` (EVAL-P6-009). It covers the stage's whole vertical extent: a stage
- * with a two-screen room (Heat Works' climb, the tutorial shaft) gets backdrop and layers above the
- * first screen too, where the climb used to show a blank band; the first screen draws as before. Game pixels throughout, not
- * `scene.scale` (canvas pixels: the parallax canvases were 252*scale tall, 32MB at scale 6).
+ * The stage backdrop (sky, parallax layers) and the slag at the bottom of each pit; moved out of `Game.ts`
+ * (EVAL-P6-009). The picture stays with the camera: in a two-screen room (Heat Works' climb, the tutorial
+ * shaft) it only sinks a little as the camera climbs. Over the skyline the sky takes the far layer's own top
+ * colour (V11-10: the HUD band used to hide those rows).
+ * Game pixels throughout, not `scene.scale` (canvas pixels: the parallax canvases were 252*scale tall, 32MB
+ * at scale 6).
  *
  * Each parallax layer is a TileSprite one view wide, not one world wide: a Phaser TileSprite keeps a
  * texture the size of its display, so a world-wide layer cost width x height x 4 bytes (Heat Works,
@@ -27,6 +28,8 @@ const PIT_SLAG_DEPTH_PX = 10
  */
 /** Width of a parallax strip: the view plus a margin for sub-pixel scroll. */
 export const PARALLAX_STRIP_WIDTH = GAME_WIDTH + 8
+/** The sky reaches past the frame, so a camera shake never shows its edge. */
+const SKY_MARGIN_PX = 16
 
 /** Where a view-wide strip sits for a camera scroll: world x `scrollX * factor` shows on screen at 0. */
 export function parallaxStripX(scrollX: number, scrollFactorX: number): number {
@@ -35,16 +38,15 @@ export function parallaxStripX(scrollX: number, scrollFactorX: number): number {
 
 export class StageBackdrop {
   private layers: Phaser.GameObjects.TileSprite[] = []
-  private strips: Array<{ sprite: Phaser.GameObjects.TileSprite; factor: number }> = []
+  private strips: Array<{ sprite: Phaser.GameObjects.TileSprite; factor: number; y: number }> = []
   private followingCamera = false
   private graphics?: Phaser.GameObjects.Graphics
   private slag?: Phaser.GameObjects.Graphics
-  private hudMask?: Phaser.GameObjects.Graphics
-  private hudEdge?: Phaser.GameObjects.Graphics
+  private atmosphere?: StageAtmosphere
 
   constructor(private readonly scene: Phaser.Scene) {}
 
-  /** Parallax layer sprites drawn, the upward copies included (`render_game_to_text().visuals.backgroundLayerCount`). */
+  /** Parallax layer sprites drawn (`render_game_to_text().visuals.backgroundLayerCount`). */
   get layerCount(): number {
     return this.layers.length
   }
@@ -62,10 +64,8 @@ export class StageBackdrop {
     this.graphics = undefined
     this.slag?.destroy()
     this.slag = undefined
-    this.hudMask?.destroy()
-    this.hudMask = undefined
-    this.hudEdge?.destroy()
-    this.hudEdge = undefined
+    this.atmosphere?.destroy()
+    this.atmosphere = undefined
   }
 
   render(stageId: string, worldWidth: number): void {
@@ -73,47 +73,31 @@ export class StageBackdrop {
     const { scene } = this
     const stage = getCampaignStage(stageId)
     const height = GAME_HEIGHT
-    const top = stageVerticalTop(stage.arena, height)
     const layers = stage.arena.background?.layers ?? []
     const baseColor = Phaser.Display.Color.HexStringToColor(stage.arena.background.baseColor).color
-    const accentColor = layers.find((layer) => typeof layer.tint === 'number')?.tint ?? 0x4a8cff
-    const backdrop = scene.add.graphics().setDepth(-50)
-    backdrop.fillStyle(baseColor, 1).fillRect(0, top, worldWidth, height - top)
-    // The first screen keeps its look exactly (under the HUD band it is the opaque base colour only, so
-    // the 1x and 2x renders match there); a tall stage repeats the band above the first screen.
-    this.drawBand(backdrop, baseColor, accentColor, worldWidth, GAMEPLAY_VIEWPORT_TOP, height)
-    // 13b.2 (EVAL-P13-003): the upward repeat joins the first screen's band at the viewport top, not at
-    // world y 0, or a tall room shows a flat, pattern-less strip between them (13a-music-backdrop.md).
-    if (top < 0) this.drawBand(backdrop, baseColor, accentColor, worldWidth, top, GAMEPLAY_VIEWPORT_TOP)
+    const horizonY = backdropHorizonY(layers)
+    const skyColor = this.skyColor(layers.find((layer) => layer.y === horizonY), baseColor)
+    const sky = skyBands(horizonY, skyColor)
+    const skyWidth = GAME_WIDTH + SKY_MARGIN_PX * 2
+    const overhead = CLIMB_SHIFT_MAX_PX + SKY_MARGIN_PX
+    const backdrop = scene.add.graphics().setDepth(-50).setScrollFactor(0)
+    backdrop.fillStyle(skyColor, 1).fillRect(-SKY_MARGIN_PX, 0, skyWidth, height + SKY_MARGIN_PX)
+    backdrop.fillStyle(sky[0]?.color ?? skyColor, 1).fillRect(-SKY_MARGIN_PX, -overhead, skyWidth, overhead)
+    sky.forEach((band) => backdrop.fillStyle(band.color, 1).fillRect(-SKY_MARGIN_PX, band.y, skyWidth, band.height))
     this.graphics = backdrop
-    // The accent rule under the HUD is screen-fixed too (same depth and pixels at rest): in a tall room a
-    // world-space rule at row 58 crossed the view mid-climb.
-    const edgeBand = hudMaskBand(GAME_WIDTH, GAMEPLAY_VIEWPORT_TOP)
-    this.hudEdge = scene.add.graphics().setDepth(-50).setScrollFactor(edgeBand.scrollFactor)
-    this.hudEdge.fillStyle(accentColor, 0.45).fillRect(edgeBand.x, GAMEPLAY_VIEWPORT_TOP, edgeBand.width, 2)
     layers.forEach((layer, index) => {
       if (!scene.textures.exists(layer.key)) {
         return
       }
-      // Above the first screen the layer tiles upward, in phase with its first-screen copy (13b.2,
-      // EVAL-P13-003: the two copies now join with no gap at the viewport top).
-      const spans = backdropLayerSpans(layer.y, top, height, GAMEPLAY_VIEWPORT_TOP)
-      for (const span of spans) {
-        const tileSprite = scene.add
-          .tileSprite(0, span.y, Math.min(worldWidth, PARALLAX_STRIP_WIDTH), span.height, layer.key)
-          .setOrigin(0, 0)
-          .setScrollFactor(layer.scrollFactorX, 1)
-          .setDepth(-40 + index)
-        tileSprite.tilePositionY = span.tileY
-        if (typeof layer.alpha === 'number') {
-          tileSprite.setAlpha(layer.alpha)
-        }
-        if (typeof layer.tint === 'number') {
-          tileSprite.setTint(layer.tint)
-        }
-        this.layers.push(tileSprite)
-        this.strips.push({ sprite: tileSprite, factor: layer.scrollFactorX })
-      }
+      const tileSprite = scene.add
+        .tileSprite(0, layer.y, Math.min(worldWidth, PARALLAX_STRIP_WIDTH), Math.max(16, height - layer.y), layer.key)
+        .setOrigin(0, 0)
+        .setScrollFactor(layer.scrollFactorX, 0)
+        .setDepth(-40 + index)
+      if (typeof layer.alpha === 'number') tileSprite.setAlpha(layer.alpha)
+      if (typeof layer.tint === 'number') tileSprite.setTint(layer.tint)
+      this.layers.push(tileSprite)
+      this.strips.push({ sprite: tileSprite, factor: layer.scrollFactorX, y: layer.y })
     })
     if (this.strips.length > 0) {
       this.followCamera()
@@ -121,50 +105,28 @@ export class StageBackdrop {
       scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.clear, this)
       this.followingCamera = true
     }
-    // EVAL-P13-003 fix (40-hd-render): draw the strip under the HUD in plain, opaque baseColor, above
-    // the band and layers. The HUD's own chrome blends over it at a live alpha (HUD.ts drawChrome):
-    // Phaser's Canvas and WebGL renderers round that blend a channel or two apart for tinted/textured
-    // colours underneath, which 40-hd-render reads as a 1x/2x pixel mismatch. This keeps the HUD's input
-    // exactly what it was before 13b.2 (the one combination already proven to round the same both ways).
-    // Screen-fixed (scrollFactor 0), not world rows 0 to 58: in a tall room (Heat Works, the tutorial
-    // shaft) the camera scrolls above 0 even in an ordinary jump, and a world-space strip slid a flat,
-    // layer-less band down the screen ("the screen disappears when jumping", final-fixes 2026-10-01).
-    // Screen-fixed it is the same pixels at rest and always exactly the HUD's footprint.
-    const hudBand = hudMaskBand(GAME_WIDTH, GAMEPLAY_VIEWPORT_TOP)
-    this.hudMask = scene.add.graphics().setDepth(-20).setScrollFactor(hudBand.scrollFactor)
-    this.hudMask.fillStyle(baseColor, 1).fillRect(hudBand.x, hudBand.y, hudBand.width, hudBand.height)
+    this.atmosphere = new StageAtmosphere(scene, stageId)
     // A boss room channel (12f wave 6) has a bed under its cut: no kill-plane strip there.
     this.renderPitSlag(killPitGaps(stage.arena), height)
   }
 
+  /** The sky colour the far layer was painted on: its top-left pixel under the layer's tint, or the stage's base colour. */
+  private skyColor(layer: { key: string; tint?: number } | undefined, fallback: number): number {
+    if (!layer || !this.scene.textures.exists(layer.key)) return fallback
+    const pixel = this.scene.textures.getPixel(0, 0, layer.key)
+    return pixel && pixel.alpha === 255 ? tintColor(pixel.color, layer.tint) : fallback
+  }
+
   /** Keeps each view-wide strip under the camera and its texture in phase with the world-wide layer it replaces. */
   private followCamera(): void {
-    const scrollX = this.scene.cameras.main.scrollX
-    for (const { sprite, factor } of this.strips) {
+    const { scrollX, scrollY } = this.scene.cameras.main
+    const shift = backdropClimbShift(scrollY)
+    this.graphics?.setY(shift)
+    for (const { sprite, factor, y } of this.strips) {
+      sprite.y = y + shift
       const x = parallaxStripX(scrollX, factor)
       sprite.x = x
       sprite.tilePositionX = x
-    }
-  }
-
-  /**
-   * The accent band between `from` and `to`: a faint fill, horizontal rules getting stronger downward,
-   * diagonals. The fill and rules are pre-blended to opaque colours against `baseColor` (EVAL-P13-003
-   * fix, `blendOpaqueColor`): this band's upward copy now covers the strip under the HUD in a tall room,
-   * where a live alpha fill rounds a channel or two apart between the Canvas and WebGL renderers that
-   * 40-hd-render compares. The diagonal hazard lines stay a live low-alpha stroke (unsampled by that
-   * check, same as the existing half-pixel accent-bar edge it already tolerates).
-   */
-  private drawBand(backdrop: Phaser.GameObjects.Graphics, baseColor: number, accentColor: number, worldWidth: number, from: number, to: number): void {
-    const bandColor = blendOpaqueColor(baseColor, accentColor, 0.1)
-    backdrop.fillStyle(bandColor, 1).fillRect(0, from, worldWidth, to - from)
-    for (let y = from; y < to; y += 14) {
-      const depthAlpha = 0.08 + ((y - from) / Math.max(1, to - from)) * 0.1
-      backdrop.fillStyle(blendOpaqueColor(bandColor, accentColor, depthAlpha), 1).fillRect(0, y, worldWidth, 1)
-    }
-    backdrop.lineStyle(1, accentColor, 0.1)
-    for (let x = 0; x < worldWidth; x += 64) {
-      backdrop.lineBetween(x, from, x + 32, to)
     }
   }
 

@@ -14,6 +14,7 @@ import http from 'node:http'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { chromium } from 'playwright'
+import { assertPortFree } from '../lib/portGuard.mjs'
 
 const root = path.resolve('.')
 const distDir = path.join(root, 'dist')
@@ -61,6 +62,7 @@ function staticMetrics() {
 }
 
 async function startServer() {
+  await assertPortFree(host, port, 'PERF_PORT')
   const vite = path.join(root, 'node_modules/.bin/vite')
   const child = spawn(vite, ['preview', '--host', host, '--port', String(port), '--strictPort'], {
     stdio: ['ignore', 'pipe', 'pipe'],

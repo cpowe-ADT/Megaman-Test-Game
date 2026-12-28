@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import { getSelectableBossStages, TUTORIAL_STAGE_ID } from '../src/content/campaign'
 import { STAGE_BACKGROUND_ASSETS } from '../src/content/stageBackgroundCatalog'
 import { getHudLayout } from '../src/ui/hudLayout'
-import { bossPortraitFrameForLabel, hudBossPortraitPlacement } from '../src/ui/hudBossPortrait'
+import { bossPortraitFrameForLabel } from '../src/ui/hudBossPortrait'
 import { cameraFlashAlpha, chargeRingStyle, deathBurstStyle, styleExplosion } from '../src/ui/effects/flashSafety'
 import { firstVisitControlsLines, loadingBarFill, showsFirstVisitNote } from '../src/ui/loading/loadingScreenModel'
 import { districtPreviewPlan, previewKeysToEvict, tileFlipScaleX, TILE_FLIP_MS } from '../src/ui/stageSelect/districtPreview'
@@ -114,19 +114,17 @@ test('district preview drops what it loaded except the district on screen and th
   assert.deepEqual([0, TILE_FLIP_MS / 2, TILE_FLIP_MS].map(tileFlipScaleX), [1, 0, 1])
 })
 
-test('HUD: the boss portrait comes from the boss label and hangs beside the bar inside the HUD band', () => {
+test('HUD: the boss portrait comes from the boss label and heads the boss rail', () => {
   assert.equal(bossPortraitFrameForLabel('PYRO MAW'), 'pyro_maw')
   assert.equal(bossPortraitFrameForLabel('Sentinel ROOK'), 'rook')
   assert.equal(bossPortraitFrameForLabel('OMEGA CORE'), 'omega_core')
   assert.equal(bossPortraitFrameForLabel('??'), null)
   assert.equal(bossPortraitFrameForLabel(''), null)
   const layout = getHudLayout(448)
-  const badge = hudBossPortraitPlacement(layout)
-  assert.equal(badge.size, 24, 'the 48px portrait at exactly half scale')
-  assert.ok(badge.y + badge.size <= layout.height, 'inside the 58px HUD band')
-  assert.ok(badge.y >= layout.bossBar.y + layout.bossBar.height, 'below the bar, never over it')
-  assert.ok(badge.x >= layout.bossPanel.x && badge.x + badge.size <= layout.bossBar.x + layout.bossBar.width, 'under the boss panel')
-  assert.ok(badge.x + badge.size < layout.livesLabel.x - 60, 'clear of the LIVES readout')
+  const { bossPortrait: badge, boss, bossLabel } = layout
+  assert.equal(badge.width, 16, 'the 48px portrait at exactly a third')
+  assert.ok(badge.y + badge.height <= boss.frame.y, 'above the rail, never over it')
+  assert.ok(badge.x > bossLabel.x, 'clear of the name, which ends at its left')
 })
 
 test('Reduced Flashing dims the charge ring, the boss death flash and bursts, and the enemy explosion', () => {

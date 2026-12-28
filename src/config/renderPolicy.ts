@@ -33,14 +33,14 @@ export function currentPixelScaling(): PixelScaling {
 }
 
 /**
- * Pixel art and 7px text only stay crisp at whole-number zoom, so both modes use the largest integer
- * zoom that fits. Below 2x, `smooth` falls back to the exact ratio so a small window is not a 448px
- * postage stamp; `integer` keeps `floor(min(w/448, h/252))` (at least 1) and letterboxes.
+ * Screen size of one game pixel. `smooth` (the default) fills the window on its limiting axis at any size
+ * (V11-11: whole-number zoom left a third of a 1280x720 window black); the canvas itself is still drawn at a
+ * whole number of pixels per game pixel and the browser scales it (`hdRenderMath.ts`). `integer` keeps
+ * `floor(min(w/448, h/252))` (at least 1) and letterboxes, for exact square pixels.
  */
 export function resolveGameZoom(parentWidth: number, parentHeight: number, pixelScaling: PixelScaling = currentPixelScaling()): number {
   const raw = Math.min(parentWidth / GAME_WIDTH, parentHeight / GAME_HEIGHT)
   if (!Number.isFinite(raw) || raw <= 0) return 1
-  const whole = Math.floor(raw)
-  if (pixelScaling === 'integer') return Math.max(1, whole)
-  return whole >= 2 ? whole : Math.max(0.25, raw)
+  if (pixelScaling === 'integer') return Math.max(1, Math.floor(raw))
+  return Math.max(0.25, raw)
 }

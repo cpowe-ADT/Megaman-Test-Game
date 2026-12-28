@@ -1,5 +1,7 @@
 import { runInputFocusLossScenario } from './smoke/input-focus-loss.mjs'
 import { provenance } from './lib/provenance.mjs'
+import { assertPortFree, serverExit } from './lib/portGuard.mjs'
+import { createWaitBudget } from './lib/waitBudget.mjs'
 import { runEndingFlowScenario, runPrologueFlowScenario, runRadioTickerScenario, runStoryReplaySkipScenario } from './smoke/story-surfaces.mjs'
 import { runOptionsPersistScenario, runPauseWeaponSelectScenario, runTitleContinueScenario } from './smoke/pause-options.mjs'
 import { runBossGroundingScenario } from './smoke/boss-grounding.mjs'
@@ -502,11 +504,12 @@ async function executeSmokeScenario(summary, name, runScenario) {
 
 // 15s by default: a wait still needs its condition to become true, so a longer wait cannot pass a broken build;
 // it only stops scene transitions and page opens timing out on a loaded machine (2x software WebGL opens in 12s).
-// Checks that something happens within a time budget pass their own shorter timeout.
+// Checks that something happens within a time budget pass their own shorter timeout. `waitBudget.mjs`: the limit
+// stretches only while the machine starves the game of frames.
 async function waitForState(page, predicate, timeoutMs = 15000, description = 'state condition') {
-  const startedAt = Date.now()
+  const budget = createWaitBudget(page, timeoutMs)
   let lastState = null
-  while (Date.now() - startedAt < timeoutMs) {
+  while (!(await budget.spent())) {
     await advanceFrames(page, 2)
     const state = await readState(page)
     lastState = state
@@ -515,7 +518,7 @@ async function waitForState(page, predicate, timeoutMs = 15000, description = 's
     }
     await page.waitForTimeout(25)
   }
-  const error = new Error(`Timed out waiting for state condition (${description}) after ${timeoutMs}ms`)
+  const error = new Error(`Timed out waiting for state condition (${description}) after ${budget.describe()}`)
   error.name = 'TimeoutError'
   error.timeoutMs = timeoutMs
   error.lastState = lastState
@@ -523,8 +526,8 @@ async function waitForState(page, predicate, timeoutMs = 15000, description = 's
 }
 
 async function waitForPageCheck(page, predicate, timeoutMs = 8000, description = 'page condition') {
-  const startedAt = Date.now()
-  while (Date.now() - startedAt < timeoutMs) {
+  const budget = createWaitBudget(page, timeoutMs)
+  while (!(await budget.spent())) {
     await advanceFrames(page, 2)
     let passed = false
     try {
@@ -546,7 +549,7 @@ async function waitForPageCheck(page, predicate, timeoutMs = 8000, description =
     }
     await page.waitForTimeout(25)
   }
-  const error = new Error(`Timed out waiting for page condition (${description}) after ${timeoutMs}ms`)
+  const error = new Error(`Timed out waiting for page condition (${description}) after ${budget.describe()}`)
   error.name = 'TimeoutError'
   error.timeoutMs = timeoutMs
   throw error
@@ -3650,6 +3653,7 @@ async function main() {
   if (!fs.existsSync(webGameClient)) {
     throw new Error(`Missing Playwright client script at ${webGameClient}`)
   }
+  await assertPortFree(host, port, 'SMOKE_PORT')
 
   fs.rmSync(outputDir, { recursive: true, force: true })
   fs.mkdirSync(outputDir, { recursive: true })
@@ -3695,7 +3699,7 @@ async function main() {
   vite.stderr.on('data', relayErr)
 
   try {
-    await Promise.race([waitForServerReady(serverUrl), readyFromOutput])
+    await Promise.race([waitForServerReady(serverUrl), readyFromOutput, serverExit(vite, smokeServer.label)])
 
     await executeSmokeScenario(summary, '1-click-select', async () => {
       const clickOnlyLast = await runClickOnlyStageSelectScenario('1-click-select')
