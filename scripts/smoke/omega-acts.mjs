@@ -305,6 +305,13 @@ export async function runOmegaActsScenario(name, { outputDir, storyUrl, readStat
         assert.equal(await probe(), false, 'no hit lands while the beat plays')
         await advanceFrames(page, 120)
         assert.equal(await probe(), false, 'still none after a long wait on the beat')
+        const field = () => page.evaluate(() => {
+          const game = window.__phaserGame.scene.getScene('Game')
+          const shots = game.bossProjectileController
+          return { shots: game.bossBullets.getChildren().filter((shot) => shot.active).length, queued: shots.pendingAttacks.length + shots.scheduledShots.length, attack: game.bossController.bossBrain.attackController.activeAttackId ?? null }
+        })
+        evidence.finaleField = await field()
+        assert.deepEqual(evidence.finaleField, { shots: 0, queued: 0, attack: null }, 'no shot, queued attack or running attack waits behind the beat')
         await page.evaluate(() => window.stageDebug?.skipDialogue?.())
         await advanceFrames(page, 20)
         assert.equal((await readState(page)).dialogue?.active ?? false, false, 'skipping ends the beat')

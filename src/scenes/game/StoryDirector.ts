@@ -204,7 +204,10 @@ export class StoryDirector {
    */
   showHint(owner: 'lock' | 'wall', verb: HintVerb): void {
     this.hintOwner = owner
-    this.deps.lane()?.setStickyHint(() => hintText(verb, inputDevice.current, Settings.get().bindings, Settings.get().padBindings))
+    this.deps.lane()?.setStickyHint(() => {
+      if (owner === 'wall') chargeWallHintGiven = true // the lane reads it only when it shows it: a tip that never got a turn is still owed
+      return hintText(verb, inputDevice.current, Settings.get().bindings, Settings.get().padBindings)
+    })
   }
 
   /** The hint's verb was done, or the hero left its room: only the owner that set it can end it. */
@@ -221,7 +224,6 @@ export class StoryDirector {
   onBreakableWallNear(near: boolean): void {
     if (!near) return this.clearHint('wall')
     if (chargeWallHintGiven || !currentStoryPolicy().enabled || this.hintOwner === 'lock') return
-    chargeWallHintGiven = true
     this.showHint('wall', 'charge_wall')
   }
 
@@ -254,14 +256,19 @@ export class StoryDirector {
     this.beatShield.begin()
     this.deps.freeze()
     overlay.play(resolvePlaybackLines(sequence.id, sequence.lines, this.deps.values()), () => {
-      this.beatShield.end(this.deps.scene.time.now)
+      this.beatShield.end()
       this.deps.resume()
     })
   }
 
   /** True while a fight beat plays and just after: `HitWires` refuses damage to the hero. */
   isBeatShielded(): boolean {
-    return this.beatShield.active(this.deps.scene.time.now)
+    return this.beatShield.active()
+  }
+
+  /** One frame of play (not while paused or in dialogue). */
+  tickPlay(deltaMs: number): void {
+    this.beatShield.tick(deltaMs)
   }
 
   /**

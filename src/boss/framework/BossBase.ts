@@ -280,6 +280,12 @@ export class BossBase implements IBoss {
     return result
   }
 
+  /** Ends the running attack with no stun: a story beat holds the fight, and must hand it back the same however long it is read. */
+  interruptAttack(): void {
+    const interrupted = this.attackController.interruptActive(this.lastAttackContext ?? this.idleAttackContext())
+    if (interrupted) this.hooks.onAttackInterrupted?.(interrupted)
+  }
+
   private idleAttackContext(): AttackContext {
     return this.createAttackContext({
       nowMs: 0,

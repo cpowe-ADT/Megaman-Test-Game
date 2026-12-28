@@ -54,6 +54,7 @@ export interface BossBeatsState {
   hud?: Pick<HUD, 'setBossBarVisible' | 'updateBossHp' | 'setBossBarFill'>
   activeBossRoom?: { x: number; width: number }
   hitstopRemainingFrames: number
+  readonly fallingToDeath: boolean
   readonly cameraDirector: Pick<CameraDirector, 'onHitstop'>
   bossUiBinder?: Pick<BossUIBinder, 'onFightStart' | 'onBossDeath'>
   storyDirector?: Pick<StoryDirector, 'playBossIntro' | 'playBossDefeat' | 'onBossPhaseTwo' | 'onFinalePhase' | 'playFinaleOffer' | 'buildWeaponGetCard'>
@@ -121,8 +122,9 @@ export class BossBeats {
       // Phase three is the blocking offer and refusal; the field is cleared first so the hero is not hit on the way back.
       if (host.stageId === FINAL_STAGE_ID && !omegaActsOf(host)?.isRematch()) {
         const phase = Number(event?.phaseIndex ?? 0)
-        if (phase === 3) host.storyDirector?.playFinaleOffer(() => this.clearFieldForBeat())
-        else host.storyDirector?.onFinalePhase(phase)
+        // Not over a dying hero: the line is not marked seen, so the next try at the Core plays it.
+        if (phase === 3 && !host.fallingToDeath) host.storyDirector?.playFinaleOffer(() => this.clearFieldForBeat())
+        else if (phase !== 3) host.storyDirector?.onFinalePhase(phase)
       }
     }
     host.events.on('boss-attack-interrupted', onInterrupted)
@@ -138,7 +140,8 @@ export class BossBeats {
 
   /** Every boss shot, hazard and pending attack goes while a story beat holds the fight (`StoryDirector.playFinaleOffer`). */
   private clearFieldForBeat(): void {
-    this.host.bossProjectileController?.cancelPendingAttack('')
+    this.host.bossController?.interruptForBeat()
+    this.host.bossProjectileController?.cancelAllPending()
     this.hazards.clear()
     this.host.disableProjectileGroups()
   }

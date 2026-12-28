@@ -906,6 +906,7 @@ export class Game extends Phaser.Scene {
       return
     }
     this.toastLane?.update(delta)
+    this.storyDirector?.tickPlay(delta)
 
     if (pauseState.skipUpdate) {
       this.bossBeats.update()

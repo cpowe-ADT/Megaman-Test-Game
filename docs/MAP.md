@@ -64,10 +64,10 @@ BossFireDiagnostics.ts 103
 ArenaController.ts 22
 AttackModules.ts 106
 BossAttackController.ts 236
-BossBase.ts 323
+BossBase.ts 329
 BossDamageController.ts 95
 BossPhaseController.ts 53
-BossProjectileController.ts 524
+BossProjectileController.ts 530
 BossSceneEventBindings.ts 74
 BossStateMachine.ts 50
 BossUIBinder.ts 41
@@ -79,7 +79,7 @@ hazardSpawners.ts 573
 cooldown.ts 40
 pattern.ts 62
 ### src/bosses
-BossController.ts 946
+BossController.ts 956
 BossMotionController.ts 271
 bossBodies.ts 88
 bossBodyAlignment.ts 108: Boss body alignment
@@ -211,7 +211,7 @@ menuInputBinder.ts 20
 rumble.ts 89: Gamepad rumble (V11-04): a pure...
 visibilityPause.ts 40
 ### src/input/touch
-TouchOverlay.ts 373: The one touch layer for the...
+TouchOverlay.ts 374: The one touch layer for the...
 fullscreen.ts 96: Phone full screen...
 touchButtonSets.ts 152: The two touch button sets and...
 touchKeyMap.ts 67: Touch button -> key, pure...
@@ -319,7 +319,7 @@ Boot.ts 26
 BossIntroScene.ts 151
 ControlsScene.ts 290
 EndingScene.ts 300
-Game.ts 1374
+Game.ts 1376
 GameOverScene.ts 164
 NewCampaignScene.ts 210
 OptionsScene.ts 306
@@ -334,7 +334,7 @@ sceneFades.ts 63: Fades between full-screen scenes...
 ### src/scenes/bossIntro
 BossIntroLogic.ts 106: Pure boss-intro timing and...
 ### src/scenes/game
-BossBeats.ts 444
+BossBeats.ts 447
 BossBodies.ts 103
 BossDamageRouter.ts 219
 BossHazards.ts 246
@@ -350,15 +350,15 @@ JumpController.ts 30
 OmegaActs.ts 276
 PickupSystem.ts 215
 ProgressionDebugHooks.ts 26
-RunState.ts 245
+RunState.ts 240
 StageAtmosphere.ts 98: Draws a stage's vignette and...
 StageBackdrop.ts 150
 StageBuilder.ts 300
 StageIntroSequence.ts 150
-StoryDirector.ts 386
+StoryDirector.ts 393
 WeaponRuntime.ts 273
 atmosphere.ts 74: District weather (V11-11): what...
-beatShield.ts 24: The hero cannot be hit while a...
+beatShield.ts 29: The hero cannot be hit while a...
 cameraFollow.ts 205
 combatRules.ts 160
 createPauseOverlay.ts 10
@@ -402,7 +402,7 @@ HUD.ts 354: The HUD rails (V11-10): hero...
 HudStatusLabel.ts 52: The line under the boss name...
 StageClearCards.ts 422
 StageIntroPresenter.ts 174
-ToastLane.ts 180
+ToastLane.ts 185
 dialogueFit.ts 50: Does a dialogue line fit its box?
 dialoguePortraits.ts 36: Maps a resolved dialogue speaker...
 dialogueTypewriter.ts 33: Pure typewriter timing for the...

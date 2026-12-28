@@ -249,6 +249,7 @@ export class TouchOverlay {
 
     const visible = nextSet !== null && touchControlsVisible({ mode: Settings.get().touchControls, touchScreen, forced })
     this.shown = visible
+    if (visible) inputDevice.guess('touch') // hints name the buttons on screen before the first press
     if (!visible) {
       this.releaseAllHeld()
       this.root.style.display = 'none'

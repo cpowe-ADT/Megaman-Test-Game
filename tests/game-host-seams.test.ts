@@ -342,6 +342,24 @@ function makeRunHost(overrides: Partial<RunStateHost> = {}) {
   return { host, log }
 }
 
+test('RunState.disableProjectileGroups clears every live shot, not only the first in the group (V11-16)', () => {
+  const shot = (active: boolean) => {
+    const sprite: any = { active, visible: active, body: { enable: active, setVelocity: () => {} } }
+    sprite.setActive = (value: boolean) => ((sprite.active = value), sprite)
+    sprite.setVisible = (value: boolean) => ((sprite.visible = value), sprite)
+    return sprite
+  }
+  const shots = [shot(false), shot(true), shot(true), shot(true)]
+  const pooled = shots[2]
+  // Phaser's Set.iterate stops on false; the fake keeps that so the old code fails here.
+  const group = (children: any[]): any => ({ getChildren: () => children, children: { iterate: (visit: (child: any) => unknown) => void children.some((child) => visit(child) === false) } })
+  const recycle = (sprite: any) => (sprite === pooled ? ((sprite.active = false), true) : false)
+  const { host } = makeRunHost({ playerBullets: group([]), bossBullets: group(shots), projectileSystem: { recycle } } as unknown as Partial<RunStateHost>)
+  new RunState(host).disableProjectileGroups()
+  assert.deepEqual(shots.map((entry) => entry.active), [false, false, false, false])
+  assert.equal(shots[3].body.enable, false)
+})
+
 test('RunState capture then apply round-trips position, checkpoint, weapon energy and lives', () => {
   const stage = getCampaignStage(TUTORIAL_STAGE_ID)
   const lastCheckpoint = stage.arena.checkpoints.at(-1)!
