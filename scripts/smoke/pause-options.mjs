@@ -184,6 +184,47 @@ export async function runTitleContinueScenario(name, { outputDir, titleUrl, read
     assert.equal(resumed.stageIntro.phase, 'idle', 'a resumed run shows no card or briefing')
     await capture('resumed')
     assert.deepEqual(errors, [])
+    // V11-11 with fades on: CONTINUE pressed while Title is still fading in must be answered, and Quit to Warden Select
+    // must leave the mission paused for the length of its fade.
+    const faded = await open(browser, readState, dir)
+    await faded.page.addInitScript(() => localStorage.setItem('save.v1', JSON.stringify({ tutorialCleared: true, progressionWorld: { progressionMode: 'classic' } })))
+    await faded.page.goto(`${titleUrl}&fx=on`)
+    await waitForState(faded.page, (state) => state.scene === 'Title')
+    const pressedAt = await faded.page.evaluate(() => new Promise((resolve) => {
+      const title = window.__phaserGame.scene.getScene('Title')
+      title.events.once('create', () => {
+        const press = () => {
+          const fade = title.cameras.main.fadeEffect
+          if (!fade.isRunning || !title.scene.isActive()) return requestAnimationFrame(press)
+          window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', key: 'Enter' }))
+          setTimeout(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Enter', key: 'Enter' })), 120)
+          resolve({ running: fade.isRunning, progress: fade.progress })
+        }
+        requestAnimationFrame(press)
+      })
+      title.scene.restart()
+    }))
+    assert.ok(pressedAt.running && pressedAt.progress < 1, 'the press lands inside the fade-in')
+    await waitForState(faded.page, (state) => state.scene === 'StageSelect', 8000, 'CONTINUE pressed during the fade-in')
+    await waitForState(faded.page, (state) => state.stageSelect?.confirmArmed === true)
+    await tapKey(faded.page, 'Enter')
+    await waitForState(faded.page, (state) => state.scene === 'Game' && state.newPlayer?.locomotion?.grounded === true, 20000)
+    await tapKey(faded.page, 'Escape')
+    await faded.page.waitForFunction(() => window.__phaserGame.scene.isActive('SystemMenu'), {}, { timeout: 4000 })
+    const leaving = await faded.page.evaluate(() => new Promise((resolve) => {
+      const game = window.__phaserGame.scene.getScene('Game')
+      const seen = []
+      const watch = () => seen.push({ paused: game.paused, physics: game.physics.world.isPaused, fading: game.cameras.main.fadeEffect.isRunning })
+      game.events.on('postupdate', watch)
+      game.events.once('shutdown', () => { game.events.off('postupdate', watch); resolve(seen) })
+      window.__phaserGame.scene.stop('SystemMenu')
+      game.onSystemMenuAction('stage_select')
+    }))
+    assert.ok(leaving.some((frame) => frame.fading), 'the mission fades out')
+    // The world itself is let go on the last frame, once the fade is over and the scene is already on its way out.
+    assert.ok(leaving.every((frame) => frame.paused && (frame.physics || !frame.fading)), `paused on every frame of it: ${JSON.stringify(leaving)}`)
+    await waitForState(faded.page, (state) => state.scene === 'StageSelect')
+    assert.deepEqual(faded.errors, [])
     // 5.6: new-versus-continue reads the profile's campaignStarted, so an Options visit (which writes the
     // save key) no longer skips the difficulty pick and the prologue on the next Enter.
     const fresh = await open(browser, readState, dir)

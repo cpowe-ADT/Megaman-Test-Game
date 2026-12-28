@@ -237,7 +237,7 @@ export class StageSelect extends Phaser.Scene {
   }
 
   private computeLayout(width: number, height: number): Layout {
-    const headerRect = new Phaser.Geom.Rectangle(8, 4, width - 16, 28)
+    const headerRect = new Phaser.Geom.Rectangle(8, 3, width - 16, 31)
     const gridRect = new Phaser.Geom.Rectangle(8, 36, width - 16, 146)
     const previewRect = new Phaser.Geom.Rectangle(8, 186, width - 16, 40)
     const footerRect = new Phaser.Geom.Rectangle(8, height - 22, width - 16, 18)
@@ -288,7 +288,7 @@ export class StageSelect extends Phaser.Scene {
       { font: FONT.subtitle, color: COLOR.textMuted }).setOrigin(1, 0).setName('identity-stage-caption')
 
     this.headerProgress = this.add
-      .text(layout.headerRect.centerX, layout.headerRect.bottom - 1, '', {
+      .text(layout.headerRect.centerX, layout.headerRect.bottom - 3, '', {
         font: FONT.subtitle,
         color: COLOR.textMuted,
         align: 'center',
@@ -352,10 +352,10 @@ export class StageSelect extends Phaser.Scene {
 
         const rank = this.add.text(x + layout.slotWidth / 2 - 5, y - layout.slotHeight / 2 + 24, '', { font: pixelFont(2), fixedHeight: 16 }).setOrigin(1, 0)
         const secrets = [0, 1].map((pip) => this.add.rectangle(x + layout.slotWidth / 2 - 15 + pip * 8, y - layout.slotHeight / 2 + 8, 5, 5).setVisible(false))
-        const portrait = this.add.rectangle(x - layout.slotWidth / 2 + 20, y - layout.slotHeight / 2 + 20, 32, 32).setStrokeStyle(1, COLOR.borderMuted).setFillStyle(0x07142a, .5)
+        const portrait = this.add.rectangle(x - layout.slotWidth / 2 + 20, y - layout.slotHeight / 2 + 19, 32, 32).setStrokeStyle(1, COLOR.borderMuted).setFillStyle(0x07142a, .5)
         const portraitSprite = this.add.image(portrait.x, portrait.y, 'px').setVisible(false)
         // A fixed 8px box: Linux's monospace fallback measures 9px and crossed the selection outline (CI run 36099719476).
-        const weakness = this.add.text(x - layout.slotWidth / 2 + 4, y - layout.slotHeight / 2 + 37, '', { font: FONT.slotMeta, color: COLOR.textMuted, fixedHeight: 8 })
+        const weakness = this.add.text(x - layout.slotWidth / 2 + 4, y - layout.slotHeight / 2 + 35, '', { font: FONT.slotMeta, color: COLOR.textMuted, fixedHeight: 8 })
         this.slots.push(new Phaser.Math.Vector2(x, y))
         this.slotEntries.push({ rect, name, meta, badge, portrait, portraitSprite, weakness, rank, secrets, stageIndex: null })
       }
@@ -481,7 +481,7 @@ export class StageSelect extends Phaser.Scene {
   private layoutSlotText(slot: SlotEntry): void {
     const left = slot.rect.x - slot.rect.width / 2, top = slot.rect.y - slot.rect.height / 2
     slot.name.setOrigin(0, 0).setPosition(left + 40, top + 4).setWordWrapWidth(slot.rect.width - 44)
-    slot.meta.setOrigin(0, 0).setPosition(left + 40, top + 27)
+    slot.meta.setOrigin(0, 0).setPosition(left + 40, top + 25)
   }
 
   private registerKeyboardShortcuts(): void {

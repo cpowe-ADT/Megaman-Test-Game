@@ -326,8 +326,8 @@ test('a replaced campaign leaves no copy to come back from', async (t) => {
   Save.addWeapon('AeroDarts')
   assert.ok(storage.values.has('save.v1.bak'))
   Profiles.beginNew(1, 'AVA')
-  Profiles.commitNewCampaign()
   Save.startNewCampaign()
+  Profiles.commitNewCampaign()
   assert.equal(storage.values.has('save.v1.bak'), false)
   Save.addWeapon('AeroDarts')
   const file = Profiles.exportSlot(1)!
@@ -338,7 +338,9 @@ test('a replaced campaign leaves no copy to come back from', async (t) => {
 /** The slot picker's OVERWRITE, a name, and START, as the scene calls them. */
 function overwrite(tab: Awaited<ReturnType<typeof openTab>>, slot: 1 | 2 | 3, pilotName: string): boolean {
   tab.Profiles.beginNew(slot, pilotName)
-  return tab.Profiles.commitNewCampaign() && tab.Save.startNewCampaign()
+  if (!tab.Save.startNewCampaign()) return false
+  tab.Profiles.commitNewCampaign()
+  return true
 }
 
 test('a replaced campaign and its pilot can come back until the new one has real progress', async (t) => {
@@ -412,6 +414,72 @@ test('a slot whose own save holds a campaign is never EMPTY, whatever the profil
     assert.equal(Profiles.anyStarted(), true, 'so NEW GAME opens the slot picker')
     assert.equal(Profiles.slotStarted(1), false)
   }
+})
+
+test('RESTORE is offered under the name it will really return, and only while nothing newer would be lost', async (t) => {
+  const storage = browserStorage(t)
+  storage.values.set('save.v1', V6_SAVE)
+  const tab = await openTab()
+  tab.Profiles.debugSetProfile({ slot: 1, pilotName: 'AVA' })
+  assert.deepEqual(tab.Profiles.afterReplacing(1), { pilotName: 'AVA', thisOne: true })
+  overwrite(tab, 1, 'BO')
+  tab.Save.markStorySeen('prologue')
+  assert.deepEqual(tab.Profiles.afterReplacing(1), { pilotName: 'AVA', thisOne: false }, 'BO has barely begun, so AVA stays the one kept')
+  overwrite(tab, 1, 'CY')
+  assert.equal(tab.Profiles.previous(1)?.pilotName, 'AVA', 'as the question said')
+  // A browser that will not remove the copy: RESTORE must not lie in wait to undo the new campaign's progress.
+  storage.state.noDelete = true
+  tab.Save.markTutorialCleared()
+  assert.ok(storage.values.has('save.v1.previous'))
+  assert.equal(tab.Profiles.previous(1), null)
+  assert.equal(tab.Profiles.restorePrevious(1), false)
+  assert.equal(JSON.parse(storage.values.get('save.v1')!).tutorialCleared, true)
+  assert.deepEqual(tab.Profiles.afterReplacing(1), { pilotName: 'CY', thisOne: true })
+})
+
+test('a new campaign whose own write is refused leaves the save, the pilot and the session as they were', async (t) => {
+  quiet(t)
+  const storage = browserStorage(t)
+  storage.values.set('save.v1', V6_SAVE)
+  const tab = await openTab()
+  tab.Profiles.debugSetProfile({ slot: 1, pilotName: 'AVA' })
+  const profiles = storage.values.get('profiles.v1')
+  const { setItem } = storage
+  storage.setItem = (key, value) => {
+    if (key === 'save.v1') throw new Error('QuotaExceededError')
+    setItem(key, value)
+  }
+  assert.equal(overwrite(tab, 1, 'BO'), false)
+  assert.equal(storage.values.get('save.v1'), V6_SAVE)
+  assert.equal(storage.values.get('profiles.v1'), profiles)
+  assert.equal(tab.Save.load().clearedBosses.length, 3, 'the session is back on it too')
+  assert.equal(tab.Profiles.previous(1), null)
+  storage.setItem = setItem
+  tab.Save.addWeapon('AeroDarts')
+  assert.equal(bosses(storage.values.get('save.v1')), 3)
+})
+
+test('a browser that refuses every write still starts a first campaign for the session', async (t) => {
+  quiet(t)
+  const storage = browserStorage(t)
+  storage.state.blocked = true
+  const tab = await openTab()
+  assert.equal(overwrite(tab, 1, 'BO'), true)
+  assert.equal(tab.Profiles.active()?.pilotName, 'BO')
+})
+
+test('the replaced campaign is let go only once the new progress is on disk', async (t) => {
+  quiet(t)
+  const storage = browserStorage(t)
+  storage.values.set('save.v1', V6_SAVE)
+  const tab = await openTab()
+  overwrite(tab, 1, 'BO')
+  storage.state.blocked = true
+  tab.Save.markTutorialCleared()
+  assert.ok(storage.values.has('save.v1.previous'), 'the refused write must not cost the copy')
+  storage.state.blocked = false
+  tab.Save.markStorySeen('q')
+  assert.equal(storage.values.has('save.v1.previous'), false)
 })
 
 test('a campaign exported and imported into another slot is the same campaign', async (t) => {

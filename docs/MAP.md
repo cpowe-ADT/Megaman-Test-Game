@@ -308,9 +308,9 @@ Boot.ts 26: (no header)
 BossIntroScene.ts 151: (no header)
 ControlsScene.ts 290: (no header)
 EndingScene.ts 298: (no header)
-Game.ts 1377: (no header)
+Game.ts 1375: (no header)
 GameOverScene.ts 164: (no header)
-NewCampaignScene.ts 206: (no header)
+NewCampaignScene.ts 210: (no header)
 OptionsScene.ts 306: (no header)
 Preload.ts 256: (no header)
 ProfileScene.ts 304: (no header)
@@ -357,9 +357,9 @@ stageBackgroundLoading.ts 179: (no header)
 stageTileLoading.ts 39: (no header)
 stageVisits.ts 36: Retries
 ### src/scenes/menu
-newCampaignFlow.ts 142: Its rules
+newCampaignFlow.ts 156: Its rules
 newCampaignModel.ts 26: (no header)
-optionsModel.ts 75: (no header)
+optionsModel.ts 82: (no header)
 systemMenuSelector.ts 80: (no header)
 ### src/scenes/stage-select
 StageSelectHeadlessScene.ts 34: (no header)
@@ -371,7 +371,7 @@ stageBiome.ts 31: Which per-biome 16px tileset...
 stageGeometry.ts 112: Stage geometry the scene only...
 tileSkin.ts 115: Pure tile-placement math for the...
 ### src/systems
-Save.ts 868: Save data: the save shape...
+Save.ts 897: Save data: the save shape...
 Settings.ts 143: Settings: defaults and...
 saveStorage.ts 234: Save copies
 subTanks.ts 26: Sub tank fill rules

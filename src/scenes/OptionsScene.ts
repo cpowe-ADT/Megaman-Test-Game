@@ -2,11 +2,11 @@ import Phaser from 'phaser'
 import AudioService from '../audio'
 import InputActions from '../input/InputActions'
 import bindMenuConfirmCancel from '../input/menuInputBinder'
-import { Save } from '../systems/Save'
+import { Profiles, Save } from '../systems/Save'
 import { Settings, VOLUME_STEPS } from '../systems/Settings'
 import { addMenuBackdrop, addMenuPanel, MENU_COLORS, styleMenuHeading, PIXEL_FONT, pixelFontSize } from '../ui/menu/menuTheme'
 import { applyDisplayOptionChange, DISPLAY_OPTION_HINTS, displayOptionsRows, isDisplayOptionId, withDisplayRows, type DisplayOptionsRow, type FullscreenState } from '../ui/menu/displayOptions'
-import { advanceDeleteConfirmation, applyOptionsChange, DELETE_HOLD_MS, DELETE_WORD, deleteHold, optionsRows, VOLUME_PIP, volumeFromPip, type OptionsRow } from './menu/optionsModel'
+import { advanceDeleteConfirmation, applyOptionsChange, deleteHint, DELETE_HOLD_MS, DELETE_WORD, deleteHold, optionsRows, VOLUME_PIP, volumeFromPip, type OptionsRow } from './menu/optionsModel'
 import { selectMenuIndex } from './menu/systemMenuSelector'
 import { GAME_SIZE } from '../config/renderPolicy'
 import { cycleTouchControls, TOUCH_CONTROLS_HINT, touchOptionsRow, withTouchRow, type TouchOptionsRow } from '../ui/menu/touchOptions'
@@ -162,7 +162,7 @@ export class OptionsScene extends Phaser.Scene {
     if (row && this.cursor) this.cursor.setPosition(row.x - 10, row.y)
     const selected = this.rows[this.index]
     this.hint.setText(
-      this.deleting ? `TYPE ${DELETE_WORD}, OR HOLD CONFIRM, TO ERASE IT ALL   ESC KEEPS IT`
+      this.deleting ? deleteHint(Profiles.previous(Profiles.activeSlot())?.pilotName ?? null)
         : selected?.id === 'fullscreen' && this.fullscreenFailed ? 'THE BROWSER REFUSED FULLSCREEN: TRY AGAIN WITH A KEY OR CLICK'
           : selected && isDisplayOptionId(selected.id) ? DISPLAY_OPTION_HINTS[selected.id]
             : selected?.id === 'touchControls' ? TOUCH_CONTROLS_HINT

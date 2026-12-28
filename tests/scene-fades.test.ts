@@ -30,3 +30,17 @@ test('a second press during the fade starts nothing, and the next visit can leav
   heard.get('shutdown')?.()
   assert.equal(isLeaving(scene), false)
 })
+
+test('leaving during the fade-in still leaves: the fade-out is forced', () => {
+  const started: string[] = []
+  let finish: (() => void) | undefined
+  // As Phaser's Fade: a start while one is running does nothing unless it is forced.
+  const fadeEffect = { isRunning: true, start(_out: boolean, _ms: number, _r: number, _g: number, _b: number, force = false) { if (!this.isRunning || force) finish?.() } }
+  const scene = {
+    cameras: { main: { fadeEffect, once: (_event: string, run: () => void) => { finish = run } } },
+    events: { once() {} },
+    scene: { isActive: () => true, start: (key: string) => void started.push(key) }
+  } as unknown as Phaser.Scene
+  fadeToScene(scene, 'Game')
+  assert.deepEqual(started, ['Game'])
+})

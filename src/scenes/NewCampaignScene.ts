@@ -10,7 +10,7 @@ import type { Difficulty } from '../progression/types'
 import { Profiles, Save } from '../systems/Save'
 import { addMenuBackdrop, addMenuPanel, MENU_COLORS, PIXEL_FONT, pixelFontSize, styleMenuHeading } from '../ui/menu/menuTheme'
 import { currentStoryPolicy } from './game/StoryDirector'
-import { ANSWER_BOX, difficultyCardBox, NewCampaignFlow, ROW, rowY, type ReplaceAnswer } from './menu/newCampaignFlow'
+import { ANSWER_BOX, difficultyCardBox, NewCampaignFlow, restoreNote, ROW, rowY, type ReplaceAnswer } from './menu/newCampaignFlow'
 import { CAMPAIGN_DIFFICULTIES, difficultyLines, NewCampaignModel } from './menu/newCampaignModel'
 
 type Entry = { source: string; randomizerAvailable: boolean; onCancel?: () => void }
@@ -44,6 +44,7 @@ export class NewCampaignScene extends Phaser.Scene {
   private cards: Array<{ plate: Phaser.GameObjects.Rectangle; name: Phaser.GameObjects.Text }> = []
   private answers!: Record<ReplaceAnswer, { plate: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }>
   private notice!: Phaser.GameObjects.Text
+  private restoreNote = ''
   /** The cards and the question; one is hidden while the other shows. `view` is the one being built. */
   private cardsView!: Phaser.GameObjects.Container
   private view!: Phaser.GameObjects.Container
@@ -77,9 +78,11 @@ export class NewCampaignScene extends Phaser.Scene {
     addMenuPanel(this, width / 2, height / 2, 432, 236)
     this.buildCards()
     this.buildQuestion(Profiles.cards()[slot - 1])
+    this.restoreNote = restoreNote(Profiles.afterReplacing(slot))
 
     const actions = InputActions.forScene(this)
     const moved = (change: () => void) => () => {
+      if (this.flow.deaf) return
       change()
       AudioService.playSfx('ui_move')
       this.render()
@@ -176,7 +179,7 @@ export class NewCampaignScene extends Phaser.Scene {
       card.name.setColor(chosen ? '#ffffff' : '#8faed8')
     })
     this.notice
-      .setText(flow.refused ? 'NO ROOM TO KEEP A COPY OF IT, SO NOTHING WAS CHANGED' : 'PILOT SLOTS CAN RESTORE IT\nUNTIL THE NEW TUTORIAL IS CLEARED')
+      .setText(flow.refused ? 'THE BROWSER REFUSED TO SAVE, SO NOTHING WAS CHANGED' : this.restoreNote)
       .setColor(flow.refused ? '#ff8f8f' : '#a9c9f2')
     for (const id of ['keep', 'replace'] as const) {
       const chosen = flow.answer === id
@@ -187,7 +190,8 @@ export class NewCampaignScene extends Phaser.Scene {
   }
 
   private begin(): boolean {
-    if (!Profiles.commitNewCampaign() || !Save.startNewCampaign(this.model.selection())) return false
+    if (!Save.startNewCampaign(this.model.selection())) return false
+    Profiles.commitNewCampaign()
     AudioService.playSfx('ui_confirm')
     this.scene.stop(this.entry.source)
     const stage = getCampaignStage(TUTORIAL_STAGE_ID)

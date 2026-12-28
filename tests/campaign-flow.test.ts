@@ -3,8 +3,9 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { forceVictory } from '../src/scenes/game/forceVictory'
-import { ANSWER_BOX, difficultyCardBox, NewCampaignFlow, PRESS_QUIET_MS, ROW, rowBox } from '../src/scenes/menu/newCampaignFlow'
+import { ANSWER_BOX, difficultyCardBox, NewCampaignFlow, PRESS_QUIET_MS, restoreNote, ROW, rowBox } from '../src/scenes/menu/newCampaignFlow'
 import { CAMPAIGN_DIFFICULTIES, NewCampaignModel } from '../src/scenes/menu/newCampaignModel'
+import { deleteHint } from '../src/scenes/menu/optionsModel'
 
 const V6_SAVE = readFileSync(new URL('./fixtures/saves/v6-mid-campaign.json', import.meta.url), 'utf8')
 /** New Campaign's row in Stage Select's console: inside the NORMAL card. */
@@ -22,7 +23,11 @@ async function open(t: TestContext, save: string | null, randomizer = false) {
   const { Profiles, Save }: typeof import('../src/systems/Save') = await import(`../src/systems/Save.ts?flow=${sessions}`)
   if (save) Profiles.touch()
   const model = new NewCampaignModel(randomizer, null)
-  const flow = new NewCampaignFlow(model, Profiles.slotStarted(1), () => Profiles.commitNewCampaign() && Save.startNewCampaign(model.selection()))
+  const flow = new NewCampaignFlow(model, Profiles.slotStarted(1), () => {
+    if (!Save.startNewCampaign(model.selection())) return false
+    Profiles.commitNewCampaign()
+    return true
+  })
   const settle = () => { for (let ms = 0; ms <= PRESS_QUIET_MS; ms += 16) flow.tick(16, true) }
   return { flow, model, settle, saved: () => values.get('save.v1') ?? null }
 }
@@ -72,6 +77,27 @@ test('replacing takes a second answer, by tap or by the cursor keys and pad shar
     }
     assert.deepEqual(JSON.parse(saved()!).clearedBosses, [], by)
   }
+})
+
+test('a direction pressed right after the question opens does not move it off KEEP', async (t) => {
+  for (const press of [(flow: NewCampaignFlow) => flow.change(1), (flow: NewCampaignFlow) => flow.move(1)]) {
+    const { flow, settle, saved } = await open(t, V6_SAVE)
+    settle()
+    flow.confirm()
+    press(flow)
+    assert.equal(flow.answer, 'keep')
+    settle()
+    flow.confirm()
+    assert.equal(saved(), V6_SAVE)
+  }
+})
+
+test('the question and the delete prompt name the campaign that is really kept or lost', () => {
+  assert.match(restoreNote({ pilotName: 'BO', thisOne: true }), /RESTORE BO\n/)
+  assert.match(restoreNote({ pilotName: 'AVA', thisOne: false }), /NOT KEPT\n.*EARLIER AVA$/)
+  assert.match(restoreNote({ pilotName: null, thisOne: false }), /CANNOT/)
+  assert.match(deleteHint('AVA'), /ERASES AVA'S KEPT CAMPAIGN TOO/)
+  assert.doesNotMatch(deleteHint(null), /KEPT CAMPAIGN/)
 })
 
 test('cancel on the question keeps the campaign and closes only the question', async (t) => {

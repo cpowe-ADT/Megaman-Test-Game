@@ -33,12 +33,19 @@ export const ANSWER_BOX: Readonly<Record<ReplaceAnswer, MenuPlateBounds>> = {
   replace: { x: 134, y: 216, width: 180, height: 22 }
 }
 
+/** What the question says about getting a campaign back: always the pilot RESTORE would really return. */
+export function restoreNote(after: { pilotName: string | null; thisOne: boolean }): string {
+  if (!after.pilotName) return 'IT CANNOT BE BROUGHT BACK'
+  if (after.thisOne) return `PILOT SLOTS CAN RESTORE ${after.pilotName}\nUNTIL THE NEW TUTORIAL IS CLEARED`
+  return `THIS ONE HAS BARELY BEGUN AND IS NOT KEPT\nPILOT SLOTS CAN STILL RESTORE THE EARLIER ${after.pilotName}`
+}
+
 export class NewCampaignFlow {
   row: number = ROW.difficulty
   /** The question is up: starting would replace a campaign. */
   asking = false
   answer: ReplaceAnswer = 'keep'
-  /** The old campaign could not be kept, so nothing was replaced. */
+  /** The old campaign could not be kept or written over, so nothing was replaced. */
   refused = false
   armed = false
   private quietMs = 0
@@ -59,13 +66,20 @@ export class NewCampaignFlow {
     return this.model.mode === 'classic' ? [ROW.difficulty, ROW.mode, ROW.start] : [ROW.difficulty, ROW.mode, ROW.seed, ROW.start]
   }
 
+  /** The question ignores even the cursor until it is armed: a quick direction press must not move it off KEEP. */
+  get deaf(): boolean {
+    return this.asking && !this.armed
+  }
+
   move(delta: number): void {
+    if (this.deaf) return
     if (this.asking) return this.otherAnswer()
     const rows = this.activeRows()
     this.row = rows[(rows.indexOf(this.row) + delta + rows.length) % rows.length]
   }
 
   change(delta: number): void {
+    if (this.deaf) return
     if (this.asking) return this.otherAnswer()
     if (this.row === ROW.mode) this.model.toggleMode()
     else if (this.row === ROW.seed) this.model.reroll()

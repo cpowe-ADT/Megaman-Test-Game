@@ -9,6 +9,13 @@ export const DELETE_WORD = 'DELETE'
 /** A pad or a finger cannot type the word: holding confirm, or the row, this long erases instead. */
 export const DELETE_HOLD_MS = 3000
 
+/** The line under the delete question; a kept earlier campaign goes with the slot, so it is named. */
+export function deleteHint(keptPilot: string | null): string {
+  return keptPilot
+    ? `ERASES ${keptPilot}'S KEPT CAMPAIGN TOO  HOLD CONFIRM  ESC KEEPS BOTH`
+    : `TYPE ${DELETE_WORD}, OR HOLD CONFIRM, TO ERASE IT ALL   ESC KEEPS IT`
+}
+
 export type OptionsState = { settings: Pick<KnownSettings, 'musicVolume' | 'sfxVolume' | 'screenShake' | 'storyReplay'>; difficulty: Difficulty }
 
 export function optionsRows(state: OptionsState): OptionsRow[] {

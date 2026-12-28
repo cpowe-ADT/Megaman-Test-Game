@@ -20,7 +20,7 @@ import { buildWeaponOrder } from '../content/weapons'
 import { DIALOGUE_REGISTRY } from '../content/dialogue/index'
 import { markStorySeen, sanitizeStoryFlags } from '../narrative/storyFlags'
 import { normalizeSubTankFill } from './subTanks'
-import { dropPrevious, keepPrevious, readPrevious, readsAsObject, removeBackup, removeCopies, removeStored, SAVE_NOTICE_TEXT, SaveNotices, SaveVault } from './saveStorage'
+import { dropPrevious, keepPrevious, readPrevious, readsAsObject, removeBackup, removeCopies, removeStored, SAVE_NOTICE_TEXT, SaveNotices, SaveVault, type PreviousCampaign } from './saveStorage'
 import { IDENTITY, setHeroCallsignResolver } from '../content/identity'
 import { normalizeOmegaRunFields } from '../content/omegaArchive'
 import type { BossId } from '../bosses/types'
@@ -479,18 +479,39 @@ const persistKey = (key: string, data: SaveData): boolean => {
  */
 const underway = (save: LegacySaveHint): boolean => Boolean(save.tutorialCleared) || (save.clearedBosses?.length ?? 0) > 0
 
-/** Before a new campaign: copies the slot's started one aside. False when it could not be, and nothing may be replaced. */
-function keepReplaced(slot: ProfileSlot): boolean {
+type ReplacePlan = {
+  /** The slot's save now, or null; `started` when it holds a campaign. */
+  text: string | null
+  started: boolean
+  /** Whether that campaign is the one to copy aside; otherwise an earlier copy, if any, is the one that stays. */
+  copies: boolean
+  /** Whose campaign RESTORE would bring back afterwards. */
+  pilotName: string | null
+}
+
+/** What replacing a slot's campaign would do to it and to the copy already kept. */
+function planReplace(slot: ProfileSlot): ReplacePlan {
   const storage = getStorage()
   const key = slotSaveKey(slot)
   const text = storage ? storedText(storage, key) : null
-  if (!storage || text === null) return true
-  const save = JSON.parse(text) as LegacySaveHint
-  if (!legacySaveStarted(save)) return true
-  const kept = readPrevious(storage, key, readsAsCampaign)
+  const kept = storage ? readPrevious<ProfileMeta>(storage, key, readsAsCampaign) : null
+  const keptName = kept ? kept.profile?.pilotName ?? DEFAULT_PILOT_NAME : null
+  const save = text === null ? null : (JSON.parse(text) as LegacySaveHint)
+  if (!save || !legacySaveStarted(save)) return { text, started: false, copies: false, pilotName: keptName }
   // Already kept, with its own pilot; and restarting a campaign that has barely begun must not push out the one it replaced.
-  if (kept && (!underway(save) || kept.save === JSON.stringify(save))) return true
-  return keepPrevious(storage, key, text, profilesState().slots[slot])
+  if (kept && (!underway(save) || kept.save === JSON.stringify(save))) return { text, started: true, copies: false, pilotName: keptName }
+  return { text, started: true, copies: true, pilotName: profilesState().slots[slot]?.pilotName ?? DEFAULT_PILOT_NAME }
+}
+
+/** The copy RESTORE may use: none once the slot's own campaign has progress of its own, even if the browser kept the file. */
+function restorable(slot: ProfileSlot): PreviousCampaign<ProfileMeta> | null {
+  const storage = getStorage()
+  const key = slotSaveKey(slot)
+  const kept = storage ? readPrevious<ProfileMeta>(storage, key, readsAsCampaign) : null
+  const text = storage && kept ? storedText(storage, key) : null
+  if (!kept || text === null) return kept
+  const save = JSON.parse(text) as LegacySaveHint
+  return underway(save) && JSON.stringify(save) !== kept.save ? null : kept
 }
 /** A cleared campaign or an import: once it is safely written, nothing of the old one may come back. */
 const replaceKey = (key: string, data: SaveData): void => {
@@ -566,16 +587,25 @@ export const Save = {
     }
     return true
   },
-  /** Writes a new campaign over the active slot. False, with nothing changed, when the one it replaces could not be kept. */
+  /**
+   * Writes a new campaign over the pending pilot's slot, or the active one; `Profiles.commitNewCampaign` follows, so the
+   * pilot changes only once the save has. False, with the slot as it was, when a campaign there could not be copied aside
+   * or written over. With none to lose, a browser that refuses to save still gets a campaign for this session.
+   */
   startNewCampaign(options: { mode?: ProgressionMode; seed?: string; difficulty?: Difficulty } = {}): boolean {
-    const slot = profilesState().activeSlot
-    if (!keepReplaced(slot)) return false
+    const slot = pendingProfile?.slot ?? profilesState().activeSlot
     const key = slotSaveKey(slot)
-    vault.forget(key)
-    const written = persistKey(key, { ...FALLBACK, stats: freshStatistics(), difficulty: options.difficulty ?? 'normal', ...createFreshProgressionState(options.seed ?? 'classic', options.mode ?? 'classic') })
     const storage = getStorage()
-    if (written && storage) removeBackup(storage, key)
-    return true
+    const plan = planReplace(slot)
+    if (storage && plan.copies && !keepPrevious(storage, key, plan.text ?? '', profilesState().slots[slot])) return false
+    const written = persistKey(key, { ...FALLBACK, stats: freshStatistics(), difficulty: options.difficulty ?? 'normal', ...createFreshProgressionState(options.seed ?? 'classic', options.mode ?? 'classic') })
+    if (!storage) return true
+    if (written) removeBackup(storage, key)
+    if (written || !plan.started || plan.text === null) return true
+    // Refused: this session goes back to the old campaign too, with whatever of it the store had not taken.
+    vault.write(storage, key, plan.text, readsAsCampaign)
+    if (plan.copies) dropPrevious(storage, key)
+    return false
   },
   addWeapon(weaponId: string): void {
     if (!weaponId) {
@@ -774,15 +804,19 @@ export const Profiles = {
   },
   /** The campaign the slot's new one replaced, while it can still come back (until the new one has real progress). */
   previous(slot: ProfileSlot): { pilotName: string } | null {
-    const storage = getStorage()
-    const previous = storage ? readPrevious<ProfileMeta>(storage, slotSaveKey(slot), readsAsCampaign) : null
+    const previous = restorable(slot)
     return previous ? { pilotName: previous.profile?.pilotName ?? DEFAULT_PILOT_NAME } : null
+  },
+  /** Whose campaign RESTORE would return were the slot replaced now, and whether that is the campaign in it. */
+  afterReplacing(slot: ProfileSlot): { pilotName: string | null; thisOne: boolean } {
+    const plan = planReplace(slot)
+    return { pilotName: plan.pilotName, thisOne: plan.copies }
   },
   /** Puts the replaced campaign and its pilot back, in place of the barely begun one. False when it could not be written. */
   restorePrevious(slot: ProfileSlot): boolean {
     const storage = getStorage()
     const key = slotSaveKey(slot)
-    const previous = storage ? readPrevious<ProfileMeta>(storage, key, readsAsCampaign) : null
+    const previous = restorable(slot)
     if (!storage || !previous) return false
     vault.forget(key)
     if (!writeText(storage, key, previous.save)) return false
@@ -792,21 +826,16 @@ export const Profiles = {
     dropPrevious(storage, key)
     return true
   },
-  /**
-   * NEW CAMPAIGN start: a pending pilot takes its slot; the campaign counts as started. False, with nothing changed,
-   * when the campaign it would replace could not be kept.
-   */
-  commitNewCampaign(): boolean {
+  /** After `Save.startNewCampaign` wrote the campaign: a pending pilot takes its slot; the campaign counts as started. */
+  commitNewCampaign(): void {
     const now = Date.now()
-    if (!keepReplaced(pendingProfile?.slot ?? profilesState().activeSlot)) return false
     if (pendingProfile) {
       const { slot, pilotName } = pendingProfile
       pendingProfile = null
       writeProfiles({ ...withSlot(profilesState(), { ...newProfileMeta(slot, pilotName, now), campaignStarted: true }), activeSlot: slot })
-      return true
+      return
     }
     updateActive((meta) => ({ ...meta, campaignStarted: true, lastPlayedAt: now }))
-    return true
   },
   /** CONTINUE: stamps the slot and folds the save's play time into the card. */
   touch(): void {
