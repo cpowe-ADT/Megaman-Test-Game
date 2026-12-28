@@ -268,7 +268,8 @@ export const GLACIER_RONIN_ENEMIES: EnemyLevelMarker[] = [
   enemy('glacier_teach_eye', 'enemy_laser_eye', 1140, laneOver(FLOOR)),
   enemy('glacier_esc_scraper', 'enemy_armored_bot', 1608, standingOn(FLOOR), [1588, 1622]),
   enemy('glacier_esc_mine', 'enemy_mine_bot', 1752, standingOn(196), [1736, 1760]),
-  enemy('glacier_store_drone', 'enemy_drone', 1880, 40),
+  // Low under the ice ledge: at launch height its patrol crossed the dash jump from the ice ledge to the sub tank.
+  enemy('glacier_store_drone', 'enemy_drone', 1810, 180, [1790, 1830]),
   enemy('glacier_store_gunner', 'enemy_gunner_bot', 2150, standingOn(FLOOR), [2096, 2190]),
   enemy('glacier_store_turret', 'enemy_frost_turret', 2228, 180),
   enemy('glacier_secret_bouncer', 'enemy_bouncer', 2470, standingOn(168)),
