@@ -3,6 +3,34 @@
 All notable changes to OMEGA Relay. Versions follow the prompt batches in `docs/prompts/`; the ledger
 (`docs/prompts/EVAL_LEDGER.md`) holds the evidence for each eval id named here.
 
+## Unreleased: v1.1 (prompt 14, 2026-12-28)
+
+An audit of v1.0, eighteen tickets (`docs/prompts/14-v1.1-overnight.md`) and the fixes that came out of it.
+
+### Added
+- 28 original songs of 60 to 90 seconds, one for every screen, stage and warden, joined at measured loop points; boss
+  music changes on the bar at phase two and ducks under dialogue. A sound for each weapon, enemy attack and boss tell (V11-13).
+- Best time, best rank (S to C) and secrets found, on the results card and on Stage Select (V11-07).
+- WREN's refusal: a short story beat at the Core's last phase break, set up by a line in the prologue (V11-16).
+- Hints name the control on the device in use (key, pad button or touch button) and stay until it has been used (V11-16).
+- Weather in each district and a vignette, both behind the play layer; wind and water drawn as moving streaks (V11-11).
+- Gamepad rumble for the pad in use (V11-04); not yet felt on a real pad.
+
+### Changed
+- Movement: no freeze on landing, a crisp start and stop, one second of safety after a hit, lighter hit-stop. The wall
+  kick, dash and held weapons behave the same at 60, 120 and 144 Hz (V11-01, V11-03).
+- Charging: a charge survives a hit or a slash, outruns the small shots, and is never spent when no slot is free (V11-02).
+- The playfield fills the window with the HUD floating over it; CHECKPOINT is a small pill; scenes fade (V11-10, V11-11).
+- The hero stands out from the background, and OMEGA CORE is drawn at final-boss size (V11-12).
+- Title, Options and Game Over rebuilt; a new game reaches the controls in fewer presses, and a retry skips the boss
+  talk (V11-08, V11-09).
+- Dialogue uses the pixel font; the weapon demo shows the hero, one of the district's enemies and its backdrop (V11-16).
+
+### Fixed
+- Saves keep a backup, recover from damage, and no stray press can replace a campaign (V11-07, V11-09).
+- The last life's death plays out; the hero and a boss cannot both fall in one frame (V11-04).
+- Pausing during hit-stop no longer restarts the world; a belt carries an idle hero off its end (V11-03).
+
 ## Unreleased: v1.0.0 candidate (prompts 12 and 13, 2026-09)
 
 Prompt 12 (finish the game) and prompt 13 (polish from Craig's playtest, parts 13a to 13h) on top of 0.5.0.
