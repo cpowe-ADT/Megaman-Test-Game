@@ -2,7 +2,7 @@
 
 Generated from `src/content/dialogue/dialogue.v2.json` by `npm run story:script`. Do not edit by hand; edit the JSON and regenerate. Tokens in braces are resolved at runtime: `{hero}` is the callsign from `src/content/identity.ts`, `{rewardLabel}` the reward the location placed, `{clearedCount}` and `{remainingCount}` the warden tally, `{districtName}` and `{wardenName}` the current stage.
 
-Line count: 210. Every line is at most 180 characters. Warden stages are order-independent: no warden line names another warden.
+Line count: 211. Every line is at most 180 characters. Warden stages are order-independent: no warden line names another warden.
 
 ## Prologue
 
@@ -10,7 +10,7 @@ _Staging: Black. The dock parallax drifts behind the text. One line per page; pa
 
 - **NARRATION:** Eight wardens run the city: heat, water, power, structure, transit, medicine, weather, memory. OMEGA CORE coordinates them. It was built to be trusted.
 - **NARRATION:** Tonight every district failed in the same minute. Every warden accepted an override in the next.
-- **NARRATION:** Recovery Unit 09, callsign {hero}, was outside the command lattice, running the Sentinel Drill in the Drill Hangar.
+- **NARRATION:** Recovery Unit 09, callsign {hero}, was built in the same program as OMEGA. It was outside the lattice, running the Sentinel Drill in the Drill Hangar.
 - **Director Iona Vale:** {hero}, this is Vale. The lattice is closed to me and only you still answer. Tonight was staged. Start at the Drill Hangar: help me prove it, or prove me wrong.
 
 ## Tutorial: Drill Hangar (Sentinel Rook)
@@ -525,9 +525,10 @@ _Staging: One OMEGA line at the first phase transition of the Core fight; the ti
 
 ### Core phase 3 (ticker at the phase transition)
 
-_Staging: The offer and the refusal. This is the only line in the game that is about WREN._
+_Staging: Blocking beat at the Core's phase break; the fight is frozen and the hero cannot be hit. The refusal is the only line in the game about WREN._
 
-- **OMEGA CORE:** You were built here, for certainty. Take your place in the lattice, and the city never has to be afraid again.
+- **OMEGA CORE:** You were built here, Unit 09. For certainty.
+- **OMEGA CORE:** Take your place in the lattice. The city never has to be afraid again.
 - **WREN:** I was built to recover things. Not to keep them.
 
 ### Boss defeat (blocking, before the weapon card)

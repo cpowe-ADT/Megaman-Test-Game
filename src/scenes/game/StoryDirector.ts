@@ -1,4 +1,5 @@
 import { stageVisits } from './stageVisits'
+import { BeatShield } from './beatShield'
 import type Phaser from 'phaser'
 import { AUTOMATION } from '../../config/automation'
 import { getCampaignStage, resolveCheckpointRadioId, type CampaignStageId } from '../../content/campaign'
@@ -23,6 +24,8 @@ import type { DialoguePlaybackLine } from '../../narrative/DialoguePlayback'
 import { shouldPlayStory, type StoryPolicy } from '../../narrative/storyFlags'
 import { Save } from '../../systems/Save'
 import { Settings } from '../../systems/Settings'
+import { inputDevice } from '../../input/inputDevice'
+import { hintText, type HintVerb } from '../../input/inputHints'
 import type { DialogueOverlayController } from '../../ui/DialogueOverlayController'
 import { StageIntroPresenter } from '../../ui/StageIntroPresenter'
 import type { ToastLane, ToastLaneItem } from '../../ui/ToastLane'
@@ -73,9 +76,14 @@ export function currentStoryPolicy(): StoryPolicy {
  * low-water line once this flag is seen. `tideReaver.ts` owns the level parameter this gates. */
 const WATER_LEVEL_FLAG_BY_STAGE: Partial<Record<CampaignStageId, string>> = { tide_reaver: 'tide_reaver_radio' }
 
+/** The cracked-wall tip is given once per page load (a retry of the stage does not repeat it). */
+let chargeWallHintGiven = false
+
 export class StoryDirector {
   private readonly intro: StageIntroPresenter
   private introRunning = false
+  private readonly beatShield = new BeatShield()
+  private hintOwner: 'lock' | 'wall' | null = null
   private lastWeaponGetCard: WeaponGetCardData | null = null
   /** A cheap, in-memory mirror of `Save.load().storyFlags` for per-frame reads (the water-level gate
    * mechanic polls this every frame; it must never touch localStorage/JSON that often). Read once at
@@ -176,7 +184,7 @@ export class StoryDirector {
    * on. Both replace any coach items still queued, so the lane never trails the hero by a segment.
    * Neither opens the gate; only the verb does.
    */
-  onRoomLockArmed(lockIndex: number, keyHint: string): void {
+  onRoomLockArmed(lockIndex: number, keyHint: string, verb?: HintVerb): void {
     const lane = this.deps.lane()
     if (!lane) return
     const items: ToastLaneItem[] = [{ kind: 'hint', text: keyHint, durationMs: KEY_HINT_MS }]
@@ -187,6 +195,34 @@ export class StoryDirector {
       items.push({ kind: 'radio', speaker: resolved.speakerName, text: resolved.text, durationMs: RADIO_LINE_MS })
     }
     lane.supersede(COACH_LANE_CHANNEL, items)
+    if (verb) this.showHint('lock', verb)
+  }
+
+  /**
+   * A verb hint that stays (V11-16): the lane shows it whenever nothing else is on, in the words of the device in
+   * use right now (keyboard binding, pad button after a remap, touch button), until `clearHint(owner)`.
+   */
+  showHint(owner: 'lock' | 'wall', verb: HintVerb): void {
+    this.hintOwner = owner
+    this.deps.lane()?.setStickyHint(() => hintText(verb, inputDevice.current, Settings.get().bindings, Settings.get().padBindings))
+  }
+
+  /** The hint's verb was done, or the hero left its room: only the owner that set it can end it. */
+  clearHint(owner: 'lock' | 'wall'): void {
+    if (this.hintOwner !== owner) return
+    this.hintOwner = null
+    this.deps.lane()?.setStickyHint(null)
+  }
+
+  /**
+   * A cracked wall is near (V11-16): the first time one is, the lane tells the player to charge the shot, in the
+   * device's own words. Once per session; it ends when the wall is gone or the hero walks away. Story on only.
+   */
+  onBreakableWallNear(near: boolean): void {
+    if (!near) return this.clearHint('wall')
+    if (chargeWallHintGiven || !currentStoryPolicy().enabled || this.hintOwner === 'lock') return
+    chargeWallHintGiven = true
+    this.showHint('wall', 'charge_wall')
   }
 
   /** The mid-boss room locked: the stage's `miniboss_callout` plays on the radio lane once (never blocks, grants nothing). */
@@ -199,9 +235,33 @@ export class StoryDirector {
     this.playTickerOnce(DIALOGUE_REGISTRY.getStageSequence(this.deps.stageId, 'warden_phase'))
   }
 
-  /** The Core's phase transitions (1, 2, then desperation 3): the `finale_phase` line for each, once, on the radio lane. */
+  /** The Core's first two phase transitions: the `finale_phase` line for each, once, on the radio lane. Phase 3 is `playFinaleOffer`. */
   onFinalePhase(phaseIndex: number): void {
-    if (phaseIndex === 1 || phaseIndex === 2 || phaseIndex === 3) this.playTickerOnce(DIALOGUE_REGISTRY.getFinalePhase(phaseIndex))
+    if (phaseIndex === 1 || phaseIndex === 2) this.playTickerOnce(DIALOGUE_REGISTRY.getFinalePhase(phaseIndex))
+  }
+
+  /**
+   * The Core's desperation break (V11-16): OMEGA's offer and WREN's refusal as a short blocking beat, once per
+   * campaign (story on). `clearFight` runs only when the beat will play: it empties the field of shots and hazards so
+   * nothing waits to hit the hero on the first frame back. The beat grants nothing and ends the same way read or skipped.
+   */
+  playFinaleOffer(clearFight: () => void): void {
+    const overlay = this.deps.overlay()
+    const sequence = DIALOGUE_REGISTRY.getFinalePhase(3)
+    if (!overlay || !sequence || overlay.isActive() || !shouldPlayStory(Save.load().storyFlags, sequence.id, currentStoryPolicy())) return
+    Save.markStorySeen(sequence.id)
+    clearFight()
+    this.beatShield.begin()
+    this.deps.freeze()
+    overlay.play(resolvePlaybackLines(sequence.id, sequence.lines, this.deps.values()), () => {
+      this.beatShield.end(this.deps.scene.time.now)
+      this.deps.resume()
+    })
+  }
+
+  /** True while a fight beat plays and just after: `HitWires` refuses damage to the hero. */
+  isBeatShielded(): boolean {
+    return this.beatShield.active(this.deps.scene.time.now)
   }
 
   /**

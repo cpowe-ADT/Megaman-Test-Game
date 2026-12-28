@@ -292,7 +292,28 @@ export async function runOmegaActsScenario(name, { outputDir, storyUrl, readStat
       }
       await until(async () => { const next = await readState(page); return next.story?.flags?.includes(`finale_phase_${phase}`) ? next : null }, `finale_phase_${phase}`, 120)
       await advanceFrames(page, 20)
-      if (phase === 3) await capture('finale')
+      if (phase === 3) {
+        // V11-16: phase three is a blocking beat (OMEGA's offer, WREN's refusal), and the hero cannot be hit during it or just after.
+        const beat = await readState(page)
+        assert.equal(beat.dialogue?.active, true, 'the offer and the refusal block the fight')
+        assert.equal(beat.dialogue.sequenceId, 'finale_phase_3')
+        assert.equal(beat.dialogue.lineCount, 3)
+        await capture('finale')
+        const probe = () => page.evaluate(() => window.__phaserGame.scene.getScene('Game').requestPlayerDamage({ amount: 1, sourceType: 'boss_projectile', sourceId: 'smoke_probe' }).accepted)
+        await page.evaluate(() => window.__phaserGame.scene.getScene('Game').newPlayerRuntime.resetForRespawn(1))
+        await advanceFrames(page, 4)
+        assert.equal(await probe(), false, 'no hit lands while the beat plays')
+        await advanceFrames(page, 120)
+        assert.equal(await probe(), false, 'still none after a long wait on the beat')
+        await page.evaluate(() => window.stageDebug?.skipDialogue?.())
+        await advanceFrames(page, 20)
+        assert.equal((await readState(page)).dialogue?.active ?? false, false, 'skipping ends the beat')
+        assert.equal(await probe(), false, 'the frames just after the beat are covered too')
+        await advanceFrames(page, 90)
+        evidence.finaleBeatShieldEnds = await probe()
+        assert.equal(evidence.finaleBeatShieldEnds, true, 'the shield is a short tail, not a permanent state')
+        await shield()
+      }
     }
     evidence.finaleLines = ['finale_phase_1', 'finale_phase_2', 'finale_phase_3']
     for (let hit = 0; hit < 20 && Number((await readState(page)).bossState?.hp?.current ?? 1) > 0; hit += 1) {

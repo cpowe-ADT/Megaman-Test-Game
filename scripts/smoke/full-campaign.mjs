@@ -389,6 +389,11 @@ async function runOnce(mode, { runDir, storyUrl, readState, waitForState, advanc
         await advanceFrames(page, 14)
       }
       await until(async () => { const s = await readState(page); return s.story?.flags?.includes(`finale_phase_${phase}`) ? s : null }, `finale_phase_${phase}`, 150)
+      // V11-16: phase three is a blocking beat (the offer and the refusal); read or skipped, it ends in the same state.
+      if (phase === 3) {
+        const seen = await drainDialogue('the Core offer and refusal')
+        assert.ok(seen.has('finale_phase_3'), 'the offer and the refusal played as a blocking beat')
+      }
     }
     await capture('omega_fortress-finale')
     for (let hit = 0; hit < 20 && Number((await readState(page)).bossState?.hp?.current ?? 1) > 0; hit += 1) {

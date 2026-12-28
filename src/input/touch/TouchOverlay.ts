@@ -15,6 +15,7 @@ import { GAME_WIDTH } from '../../config/renderPolicy'
 import { Settings } from '../../systems/Settings'
 import { cycleTouchControls } from '../../ui/menu/touchOptions'
 import { keyEventInitFor } from './touchKeyMap'
+import { inputDevice } from '../inputDevice'
 import { cssBoxForSpec, touchActionsOf, touchButtonsFor, touchControlsVisible, touchSetForScene, type TouchSet } from './touchButtonSets'
 import { autoFullscreenOnStartTap, fullscreenSupported, isFullscreen, isPhoneOrTablet, toggleFullscreen, type FullscreenEnvironment } from './fullscreen'
 
@@ -360,7 +361,8 @@ export class TouchOverlay {
   }
 
   private dispatchKey(action: ActionName, type: 'keydown' | 'keyup'): void {
-    window.dispatchEvent(new KeyboardEvent(type, keyEventInitFor(action, Settings.get().bindings)))
+    if (type === 'keydown') inputDevice.note('touch')
+    inputDevice.touchDispatch(() => window.dispatchEvent(new KeyboardEvent(type, keyEventInitFor(action, Settings.get().bindings))))
   }
 }
 

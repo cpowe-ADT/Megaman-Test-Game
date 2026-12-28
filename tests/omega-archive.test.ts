@@ -138,5 +138,5 @@ test('rematch: 90 s a rematch and 12 minutes for the archive on the reference No
 test('finale: the Core has three phase transitions and a finale_phase line for each', () => {
   assert.equal(resolvePhaseKits(BOSS_ROSTER.omega_core).length, 4)
   for (const phase of [1, 2, 3] as const) assert.ok(DIALOGUE_REGISTRY.getFinalePhase(phase)?.lines.length)
-  assert.deepEqual(DIALOGUE_REGISTRY.getFinalePhase(3)?.lines.map((line) => line.speakerId), ['omega_core', 'hero'])
+  assert.deepEqual(DIALOGUE_REGISTRY.getFinalePhase(3)?.lines.map((line) => line.speakerId), ['omega_core', 'omega_core', 'hero'])
 })
