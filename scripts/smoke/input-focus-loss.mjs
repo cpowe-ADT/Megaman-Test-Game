@@ -38,6 +38,8 @@ export async function runInputFocusLossScenario(name, { outputDir, titleUrl, rea
     },type)
     const lit=()=>page.evaluate(()=>document.querySelector('.touch-overlay-root [data-action="shoot"]').classList.contains('pressed'))
     const shots=evidence.activeAfter.combatDebug.player.shotsFiredTotal
+    // Past the fire-rate gap: a press inside it is only queued, and losing focus rightly drops a queued shot.
+    await advanceFrames(page,20)
     assert.equal(await finger('pointerdown'),true)
     await waitForState(page,s=>s.newPlayer?.combat?.charging);await blur();await advanceFrames(page,3)
     evidence.touchBlur={lit:await lit(),state:await readState(page)}
