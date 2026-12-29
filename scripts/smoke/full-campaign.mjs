@@ -255,9 +255,20 @@ async function runOnce(mode, { runDir, storyUrl, readState, waitForState, advanc
     // stage), the boss warp, the defeat, and the item card (arc_slash is not a special weapon id, so no demo).
     const card = await waitForState(page, (state) => state.scene === 'Game' && state.stageIntro?.phase === 'card', 20000, 'the tutorial stage card')
     assert.equal(card.stageRuntime.stageId, 'tutorial_sentinel')
+    // Each READY blink is lit for 140 ms: the page notes READY's first frame itself, or a slow machine reads a gap.
+    await page.evaluate(() => {
+      const scene = window.__phaserGame.scene.getScene('Game')
+      const note = () => {
+        const intro = JSON.parse(window.render_game_to_text()).stageIntro
+        if (intro?.phase !== 'ready') return
+        window.__firstReady = { lit: intro.readyVisible }
+        scene.events.off('postupdate', note)
+      }
+      scene.events.on('postupdate', note)
+    })
     await drainStageIntro('tutorial')
-    const ready = await waitForState(page, (state) => state.stageIntro?.phase === 'ready', 10000, 'READY')
-    assert.equal(ready.stageIntro.readyVisible, true, 'READY is lit on its first blink')
+    const firstReady = await until(async () => page.evaluate(() => window.__firstReady ?? null), 'READY')
+    assert.equal(firstReady.lit, true, 'READY is lit on its first blink')
     await capture('tutorial-ready')
     await until(async () => (await readState(page)).stageIntro?.phase === 'done', 'READY clears')
     await fightBoss('tutorial_sentinel')
