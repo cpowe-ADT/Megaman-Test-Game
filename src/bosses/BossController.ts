@@ -243,7 +243,8 @@ export class BossController extends Phaser.GameObjects.Container {
             attackProfile,
             this.x,
             playerX,
-            attack.signature ? BOSS_ROOM_FLOOR_Y - this.contactOffsetY : this.lastGroundY || this.y,
+            // Where the body rests on the room's floor, so the boss neither floats nor sinks a pixel in a signature.
+            attack.signature ? this.y + BOSS_ROOM_FLOOR_Y - this.body.bottom : this.lastGroundY || this.y,
             { bounds: this.getSafeMovementBounds(), playerY: this.scene.registry.get('player_y') ?? this.y }
           )
           this.lastLifecyclePhase = 'windup'
