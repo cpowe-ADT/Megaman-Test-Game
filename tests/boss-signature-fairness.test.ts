@@ -24,7 +24,7 @@ const reaction = 250
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(n, b))
 const stages = [getCampaignStage(TUTORIAL_STAGE_ID), ...getRobotMasterStages(), getCampaignStage(FINAL_STAGE_ID)]
 const promised: Record<SignatureId, [number, number]> = {
-  giga_hop: [500, 700], ignition_dash: [600, 700], riptide_crash: [650, 800], storm_grid: [600, 650],
+  giga_hop: [700, 700], ignition_dash: [600, 700], riptide_crash: [650, 800], storm_grid: [750, 650],
   crustquake: [650, 850], vector_slice: [550, 600], toxic_slide: [650, 750], turbine_slice: [600, 700],
   frost_draw: [480, 650], lockdown_pulse: [800, 900]
 }
@@ -228,7 +228,7 @@ for (const stage of stages) {
       })!
       const env = { hero: null, boss: { x: bounds[0], y: floor } }
       const marks = locked.sample(0, env).pieces
-      if (id === 'giga_hop') assert.equal(at(500).setX, marks[0].x)
+      if (id === 'giga_hop') assert.equal(at(windupTime).setX, marks[0].x)
       if (id === 'riptide_crash') assert.equal(at(650).setX, marks[2].x)
       if (id === 'vector_slice') {
         assert.equal(at(550).setX, marks[0].x)
@@ -290,17 +290,17 @@ test('V12-06 room dimensions, moving fronts and second strikes match the preview
   assert.ok(acid[2].size!.width >= 96)
   assert.equal(pieces('toxic_slide', 1650)[1].body!.width - acid[1].body!.width, 120)
   const dark = (t: number) => pieces('storm_grid', t).findIndex((p) => p.cue === 'dark')
-  for (const start of [0, 820]) {
+  for (const [start, tell] of [[0, 750], [970, 950]]) {
     assert.ok(dark(start) >= 0)
-    assert.equal(dark(start), dark(start + 600))
-    assert.equal(pieces('storm_grid', start + 599).filter((p) => p.body).length, 0)
-    assert.equal(pieces('storm_grid', start + 600).filter((p) => p.body).length, 2)
+    assert.equal(dark(start), dark(start + tell))
+    assert.equal(pieces('storm_grid', start + tell - 1).filter((p) => p.body).length, 0)
+    assert.equal(pieces('storm_grid', start + tell).filter((p) => p.body).length, 2)
   }
-  assert.notEqual(dark(0), dark(820))
+  assert.notEqual(dark(0), dark(970))
   const waves = pieces('lockdown_pulse', 0)
   assert.ok(Math.abs(gapCentre(waves[0], waves[1]) - gapCentre(waves[2], waves[3])) <= 72)
   for (const i of [0, 1]) {
-    const t = 800 + i * 600
+    const t = 800 + i * 900
     const row = pieces('lockdown_pulse', t).slice(2 * i)
     assert.equal(gap(row), 104)
     assert.equal(row[0].x, waves[2 * i].x)
@@ -322,12 +322,12 @@ test('V12-06 scene uses the aim snapshot, masks room damage, then retires every 
   const zones: Array<{ enable: boolean; x: number }> = []
   const graphics = {
     clear() {}, destroy() {}, setDepth() { return this }, lineStyle() { return this }, fillStyle() { return this },
-    fillRect() { return this }, strokeRect() { return this }, lineBetween() { return this }
+    fillRect() { return this }, strokeRect() { return this }, lineBetween() { return this }, strokePoints() { return this }, fillTriangle() { return this }
   }
   const sprite = {
     setOrigin() { return this }, setPosition() { return this }, setFrame() { return this }, setAlpha() { return this },
     setScale() { return this }, setFlipX() { return this }, setVisible() { return this }, setDepth() { return this },
-    setDisplaySize() {}, destroy() {}
+    frame: { realWidth: 56, realHeight: 28 }, setCrop() { return this }, setDisplaySize() { return this }, destroy() {}
   }
   const scene = {
     activeBossRoom: { x: 0, width: 448 }, bossController: controller, hazards: { getChildren: () => room },
@@ -350,19 +350,19 @@ test('V12-06 scene uses the aim snapshot, masks room damage, then retires every 
   assert.equal(hazards.countActive(), 1)
   assert.deepEqual(room.map((o) => o.body.checkCollision.none), [false, true, true])
   room.push(obstacle(200))
-  hazards.update(600)
+  hazards.update(750)
   assert.equal(room[3].body.checkCollision.none, true)
   assert.deepEqual(zones.filter((z) => z.enable).map((z) => z.x), [224, 378])
-  controller.activeSignature!.elapsedMs = 600
-  hazards.update(1040)
+  controller.activeSignature!.elapsedMs = 750
+  hazards.update(1390)
   assert.ok(zones.every((z) => !z.enable))
-  controller.activeSignature!.elapsedMs = 1640
+  controller.activeSignature!.elapsedMs = 2140
   hazards.update(650)
   assert.ok(room.every((o) => !o.body.checkCollision.none && o.body.enable))
   assert.equal(hazards.countActive(), 0)
   controller.activeSignature!.elapsedMs = 0
   hazards.spawn(spec, 'Storm Grid')
-  hazards.update(600)
+  hazards.update(750)
   controller.activeSignature = undefined
   hazards.update(16)
   assert.ok(room.every((o) => !o.body.checkCollision.none))

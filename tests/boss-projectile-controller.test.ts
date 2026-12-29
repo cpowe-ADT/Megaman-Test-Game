@@ -216,7 +216,7 @@ test('V12-03/06: Rail Shot keeps the locked bolt and orb. Storm Grid starts one 
     h.controller.onBossAttack(toAttackPatternFromDefinition(attack), attack)
     if (id === 'storm_grid') {
       assert.deepEqual(h.hazards, ['storm_grid'])
-      assert.equal(warning(h).durationMs, 600)
+      assert.equal(warning(h).durationMs, 750)
       h.update(attack.windupTime)
       assert.deepEqual(h.hazards, ['storm_grid'])
       assert.equal(h.requests.length, 0)

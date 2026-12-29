@@ -1,3 +1,4 @@
+/** The second boss atlas (V12-08): four drawn poses per attack, named `<boss>_attacks/<attack>/000-003`. */
 const drawnAttacks = new Map<string, readonly string[]>([
   ['sentinel_rook', ['giga_hop', 'guard_shot', 'stomp_shock', 'rook_barrage']],
   ['ferro_blade', ['vector_slice', 'mag_disc', 'polar_snare', 'disc_storm']],
@@ -10,6 +11,15 @@ const drawnAttacks = new Map<string, readonly string[]>([
   ['glacier_ronin', ['glacier_slide', 'frost_draw', 'shard_rain', 'absolute_zero']],
   ['omega_core', ['directive_volley', 'lockdown_pulse', 'core_ram', 'override_cascade', 'final_directive', 'signature']]
 ])
+
+export function bossAttackAtlasKey(bossId: string): string {
+  return `atlas_${bossId}_attacks`
+}
+
+/** The row a signature is drawn on: its own gesture where the sheet has one, else the attack's row. */
+export function signatureRow(bossId: string, attackId: string): string {
+  return drawnAttacks.get(bossId)?.includes('signature') ? 'signature' : attackId
+}
 
 /** Progress is normalized within the current lifecycle stage. */
 export function resolveBossAttackFrame(

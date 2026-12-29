@@ -1,5 +1,6 @@
 import { BOSS_ROOM_FLOOR_Y } from '../boss/bossRoomLayout'
 import Phaser from 'phaser'
+import { bossAttackAtlasKey, resolveBossAttackFrame, signatureRow } from './bossAttackFrames'
 import { GAME_WIDTH } from '../config/renderPolicy'
 import { computeBossBodyOffset, measureContactOffset } from './bossBodyAlignment'
 import { BossBlueprint, AttackPattern, type BossGroundReport, type BossId } from './types'
@@ -910,6 +911,7 @@ export class BossController extends Phaser.GameObjects.Container {
     this.sprite.setScale(1)
     this.sprite.setAngle(0)
     if (runtimeState !== 'ATTACKING') return
+    if (this.showDrawnAttack(lifecycle)) return
 
     if (lifecycle === 'windup') {
       this.sprite.setTint(this.blueprint.theme.glow)
@@ -922,12 +924,28 @@ export class BossController extends Phaser.GameObjects.Container {
       }
     } else if (lifecycle === 'recovery') {
       this.sprite.setAlpha(0.88)
-      if (this.motionController?.signature?.id === 'giga_hop') this.sprite.setScale(1.12, 0.72)
-      else this.sprite.setScale(1.03, 0.97)
+      this.sprite.setScale(1.03, 0.97)
     } else if (lifecycle === 'landing') {
       this.sprite.setScale(1.1, 0.88)
       this.sprite.setTint(this.blueprint.theme.primary)
     }
+  }
+
+  /** The drawn pose for this moment of the attack (V12-08); false when the boss has no sheet, so the old pose shows. */
+  private showDrawnAttack(lifecycle: BossAttackLifecyclePhase): boolean {
+    const id = this.lastFiredAttackId
+    const key = bossAttackAtlasKey(this.blueprint.id)
+    if (!id || !this.scene.textures.exists(key)) return false
+    const attack = this.runtimeDefinition.attacks.find((entry) => entry.id === id)
+    const windupMs = this.motionController?.activeAttack?.windupTime ?? attack?.windupTime ?? 1
+    const progress = (this.bossBrain.activeAttackElapsedMs ?? 0) / Math.max(1, windupMs)
+    const row = attack?.signature ? signatureRow(this.blueprint.id, id) : id
+    const frame = resolveBossAttackFrame(this.blueprint.id, row, lifecycle, progress)
+    if (!frame) return false
+    this.sprite.anims.stop()
+    this.sprite.setTexture(key, frame)
+    if (lifecycle === 'windup') this.sprite.setTint(this.blueprint.theme.glow)
+    return true
   }
 
   private pushRuntimeTrace(event: BossRuntimeTrace['event']): void {

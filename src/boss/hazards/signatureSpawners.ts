@@ -11,16 +11,16 @@ const travelMs = (distance: number, speed: number) => (distance * 1000) / speed
 
 /** Combat milliseconds, including the tell and opening. Phase speed changes the other attacks only. */
 export const SIGNATURES = {
-  giga_hop: { tell: 500, active: 140, opening: 700, damage: 1, width: 36, height: 34, inset: 28, lift: 86 },
+  giga_hop: { tell: 700, active: 140, opening: 700, damage: 1, width: 36, height: 34, inset: 28, lift: 86 },
   ignition_dash: { tell: 600, get active() { return travelMs(WIDTH + this.width, this.speed) }, opening: 700, damage: 2, width: 32, height: 28, speed: 180 },
   riptide_crash: { tell: 650, get active() { return this.dive + this.splash }, opening: 800, damage: 2, dive: 280, splash: 300, lift: 120, width: 40, gap: 88, height: 160 },
-  storm_grid: { tell: 600, get active() { return this.strike * 2 + this.tell }, opening: 650, damage: 2, strike: 220, height: 158, switchRange: 48 },
+  storm_grid: { tell: 750, get active() { return this.strike * 2 + this.retell }, opening: 650, damage: 2, strike: 220, /** The second dark lane can be a lane and a half away: 470 ms on foot. */ retell: 950, height: 158, switchRange: 48 },
   crustquake: { tell: 650, active: 420, opening: 850, damage: 2, gap: 96, offset: 64, height: 160, lift: 78, rise: 180 },
   vector_slice: { tell: 550, active: 1100, opening: 600, damage: 2, width: 32, height: 30, speed: 300, stop: 72 },
   toxic_slide: { tell: 650, get active() { return travelMs(channels[0][0], this.speed) + this.hold }, opening: 750, damage: 2, speed: 60, gap: 112, height: 12, hold: 300 },
   turbine_slice: { tell: 600, get active() { return travelMs(WIDTH + this.width, this.speed) }, opening: 700, damage: 2, width: 44, height: 36, speed: 220 },
   frost_draw: { tell: 480, get active() { return travelMs(WIDTH + this.width, this.speed) }, opening: 650, damage: 2, width: 64, height: 8, speed: 260, clearance: 20 },
-  lockdown_pulse: { tell: 800, get active() { return this.delay + travelMs(this.drop + this.height, this.speed) }, opening: 900, damage: 2, gap: 104, shift: 72, delay: 600, speed: 200, drop: 96, height: 20 }
+  lockdown_pulse: { tell: 800, get active() { return this.delay + travelMs(this.drop + this.height, this.speed) }, opening: 900, damage: 2, gap: 104, shift: 72, delay: 900, speed: 200, drop: 96, height: 20 }
 } as const
 
 export type SignatureId = keyof typeof SIGNATURES
@@ -111,7 +111,7 @@ const plans: Record<SignatureId, (s: HazardSpec) => Plan> = {
       pieces(t) {
         const round = c.tell + c.strike
         const dark = t < round ? first : first === 1 ? outer : 1
-        const live = t % round >= c.tell
+        const live = t < round ? t >= c.tell : t >= round + c.retell
         return edges.slice(1).map((end, i) => {
           const x = (end + edges[i]) / 2
           return i === dark ? strip(x, s.floorY, end - edges[i], 4, false, 'dark')

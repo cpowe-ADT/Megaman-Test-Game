@@ -66,13 +66,13 @@ test('a stage-scoped atlas loads only for the stages that place it or fight its 
   const keys = STAGE_SCOPED_ATLASES.map((entry) => entry.atlasKey)
   assert.ok(keys.includes('atlas_custodian_walker'), `the custodian walker is stage-scoped (${keys})`)
   assert.equal(keys.filter((key) => /^atlas_(sentinel_rook|pyro_maw|omega_core)$/.test(key)).length, 3, 'boss atlases are stage-scoped')
-  assert.deepEqual(stageScopedAtlases('pyro_maw').map((entry) => entry.atlasKey), ['atlas_custodian_walker', 'atlas_pyro_maw'])
-  assert.deepEqual(stageScopedAtlases('tutorial_sentinel').map((entry) => entry.atlasKey), ['atlas_sentinel_rook'])
+  assert.deepEqual(stageScopedAtlases('pyro_maw').map((entry) => entry.atlasKey), ['atlas_custodian_walker', 'atlas_pyro_maw', 'atlas_pyro_maw_attacks'])
+  assert.deepEqual(stageScopedAtlases('tutorial_sentinel').map((entry) => entry.atlasKey), ['atlas_sentinel_rook', 'atlas_sentinel_rook_attacks'])
   // Automation may run another boss in a stage: its atlas is the one queued.
-  assert.deepEqual(stageScopedAtlases('tutorial_sentinel', 'volt_hopper').map((entry) => entry.atlasKey), ['atlas_volt_hopper'])
+  assert.deepEqual(stageScopedAtlases('tutorial_sentinel', 'volt_hopper').map((entry) => entry.atlasKey), ['atlas_volt_hopper', 'atlas_volt_hopper_attacks'])
   assert.deepEqual(
-    stageScopedAtlasKeysToEvict(['atlas_custodian_walker', 'atlas_pyro_maw', 'atlas_sentinel_rook', 'atlas_player_main'], 'tutorial_sentinel'),
-    ['atlas_custodian_walker', 'atlas_pyro_maw']
+    stageScopedAtlasKeysToEvict(['atlas_custodian_walker', 'atlas_pyro_maw', 'atlas_pyro_maw_attacks', 'atlas_sentinel_rook', 'atlas_player_main'], 'tutorial_sentinel'),
+    ['atlas_custodian_walker', 'atlas_pyro_maw', 'atlas_pyro_maw_attacks']
   )
   assert.deepEqual(stageScopedAtlasKeysToEvict(['atlas_custodian_walker', 'atlas_pyro_maw'], 'pyro_maw'), [])
 })
@@ -87,7 +87,7 @@ test('preload and create resolve the same stage and boss', () => {
 test('the mini-boss lab loads every mini-boss atlas and skin; Heat Works still loads only its walker; leaving the lab evicts them', () => {
   const families = ['custodian_walker', 'custodian_walker_basalt', 'custodian_walker_glacier', 'relay_turret_nest', 'relay_turret_nest_ferro', 'sentry_twin', 'sentry_twin_gale', 'drill_serpent']
   const lab = stageScopedAtlases('miniboss_lab').map((entry) => entry.atlasKey)
-  assert.deepEqual([...lab].sort(), [...families.map((key) => `atlas_${key}`), 'atlas_pyro_maw'].sort())
-  assert.deepEqual(stageScopedAtlases('pyro_maw').map((entry) => entry.atlasKey), ['atlas_custodian_walker', 'atlas_pyro_maw'])
+  assert.deepEqual([...lab].sort(), [...families.map((key) => `atlas_${key}`), 'atlas_pyro_maw', 'atlas_pyro_maw_attacks'].sort())
+  assert.deepEqual(stageScopedAtlases('pyro_maw').map((entry) => entry.atlasKey), ['atlas_custodian_walker', 'atlas_pyro_maw', 'atlas_pyro_maw_attacks'])
   assert.deepEqual(stageScopedAtlasKeysToEvict(lab, 'pyro_maw').sort(), families.filter((key) => key !== 'custodian_walker').map((key) => `atlas_${key}`).sort())
 })

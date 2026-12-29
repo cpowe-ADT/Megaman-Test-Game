@@ -743,7 +743,8 @@
         "localDataPath": "assets/sprites/bosses/sentinel_rook_attacks.json"
       },
       "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from sentinel_rook_attacks.png.",
-      "bossId": "sentinel_rook_attacks"
+      "bossId": "sentinel_rook_attacks",
+      "loadScope": "stage"
     },
     {
       "id": "boss-ferro-blade-attacks",
@@ -760,7 +761,8 @@
         "localDataPath": "assets/sprites/bosses/ferro_blade_attacks.json"
       },
       "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from ferro_blade_attacks.png.",
-      "bossId": "ferro_blade_attacks"
+      "bossId": "ferro_blade_attacks",
+      "loadScope": "stage"
     },
     {
       "id": "boss-pyro-maw-attacks",
@@ -777,7 +779,8 @@
         "localDataPath": "assets/sprites/bosses/pyro_maw_attacks.json"
       },
       "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from pyro_maw_attacks.png.",
-      "bossId": "pyro_maw_attacks"
+      "bossId": "pyro_maw_attacks",
+      "loadScope": "stage"
     },
     {
       "id": "boss-tide-reaver-attacks",
@@ -794,7 +797,8 @@
         "localDataPath": "assets/sprites/bosses/tide_reaver_attacks.json"
       },
       "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from tide_reaver_attacks.png.",
-      "bossId": "tide_reaver_attacks"
+      "bossId": "tide_reaver_attacks",
+      "loadScope": "stage"
     },
     {
       "id": "boss-volt-hopper-attacks",
@@ -811,7 +815,8 @@
         "localDataPath": "assets/sprites/bosses/volt_hopper_attacks.json"
       },
       "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from volt_hopper_attacks.png.",
-      "bossId": "volt_hopper_attacks"
+      "bossId": "volt_hopper_attacks",
+      "loadScope": "stage"
     },
     {
       "id": "boss-basalt-titan-attacks",
@@ -828,7 +833,8 @@
         "localDataPath": "assets/sprites/bosses/basalt_titan_attacks.json"
       },
       "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from basalt_titan_attacks.png.",
-      "bossId": "basalt_titan_attacks"
+      "bossId": "basalt_titan_attacks",
+      "loadScope": "stage"
     },
     {
       "id": "boss-mire-wraith-attacks",
@@ -845,7 +851,8 @@
         "localDataPath": "assets/sprites/bosses/mire_wraith_attacks.json"
       },
       "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from mire_wraith_attacks.png.",
-      "bossId": "mire_wraith_attacks"
+      "bossId": "mire_wraith_attacks",
+      "loadScope": "stage"
     },
     {
       "id": "boss-gale-vixen-attacks",
@@ -862,7 +869,8 @@
         "localDataPath": "assets/sprites/bosses/gale_vixen_attacks.json"
       },
       "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from gale_vixen_attacks.png.",
-      "bossId": "gale_vixen_attacks"
+      "bossId": "gale_vixen_attacks",
+      "loadScope": "stage"
     },
     {
       "id": "boss-glacier-ronin-attacks",
@@ -879,7 +887,8 @@
         "localDataPath": "assets/sprites/bosses/glacier_ronin_attacks.json"
       },
       "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from glacier_ronin_attacks.png.",
-      "bossId": "glacier_ronin_attacks"
+      "bossId": "glacier_ronin_attacks",
+      "loadScope": "stage"
     },
     {
       "id": "boss-omega-core-attacks",
@@ -896,7 +905,8 @@
         "localDataPath": "assets/sprites/bosses/omega_core_attacks.json"
       },
       "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from omega_core_attacks.png.",
-      "bossId": "omega_core_attacks"
+      "bossId": "omega_core_attacks",
+      "loadScope": "stage"
     }
   ]
 }

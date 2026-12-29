@@ -94,6 +94,11 @@ export class BossMotionController {
     return this.room.anchorFractions
   }
 
+  /** The running attack with its timings as locked at the start. */
+  get activeAttack(): BossAttackDefinition | undefined {
+    return this.active?.attack
+  }
+
   get signature(): BossHazard | undefined {
     return this.active?.signature
   }

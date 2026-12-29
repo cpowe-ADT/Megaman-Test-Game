@@ -206,6 +206,7 @@ def update_manifest(args: argparse.Namespace, image_path: Path, json_path: Path,
     }
     if args.category == "bosses":
         payload["bossId"] = args.type_key
+        payload["loadScope"] = "stage"
     existing = next((e for e in manifest["entries"] if e.get("atlasKey") == atlas_key), None)
     if existing:
         existing.update(payload)

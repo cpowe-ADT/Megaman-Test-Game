@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { attackIdFromName } from '../src/boss/phaseKit'
-import { resolveBossAttackFrame } from '../src/bosses/bossAttackFrames'
+import { resolveBossAttackFrame, signatureRow } from '../src/bosses/bossAttackFrames'
+import { BOSS_ROSTER } from '../src/bosses/roster'
+import { isSignature } from '../src/boss/hazards/signatureSpawners'
 
 for (const [boss, names] of Object.entries({
   sentinel_rook: ['Giga Hop', 'Guard Shot', 'Stomp Shock', 'Rook Barrage'],
@@ -40,4 +42,15 @@ test('undrawn bosses, attacks and stages fall back to the base atlas', () => {
   assert.equal(resolveBossAttackFrame('pyro_maw', 'guard_shot', 'active', 0), null)
   assert.equal(resolveBossAttackFrame('ferro_blade', 'guard_shot', 'active', 0), null)
   assert.equal(resolveBossAttackFrame('sentinel_rook', 'guard_shot', 'idle', 0), null)
+})
+
+test('every authored attack of every boss has a drawn row, signatures included', () => {
+  for (const boss of Object.values(BOSS_ROSTER)) {
+    for (const attack of [...boss.attacks, boss.desperation?.attack]) {
+      if (!attack) continue
+      const id = attackIdFromName(attack.name)
+      const row = isSignature(attack.spawns?.[0]) ? signatureRow(boss.id, id) : id
+      assert.ok(resolveBossAttackFrame(boss.id, row, 'active', 0), `${boss.id}: ${attack.name}`)
+    }
+  }
 })

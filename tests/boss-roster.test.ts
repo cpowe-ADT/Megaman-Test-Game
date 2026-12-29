@@ -45,7 +45,7 @@ test('Sentinel Rook: the 13c health and damage stay put with the marked hop', ()
   const phaseTwo = rook.phases[1]
   assert.equal(phaseTwo.threshold, 0.4)
   assert.equal(phaseTwo.cadenceMultiplier, 1.1)
-  assert.equal(gigaHop.telegraph.telegraphMs, 500)
+  assert.equal(gigaHop.telegraph.telegraphMs, 700, 'V12-06: at 500 a 450ms reaction could not clear the hop')
   const stompRetime = phaseTwo.retimeAttacks?.['Stomp Shock']
   assert.deepEqual(stompRetime, { telegraphMs: 300, cooldownMs: 560 })
 
