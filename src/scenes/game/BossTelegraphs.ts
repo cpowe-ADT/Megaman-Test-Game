@@ -1,3 +1,4 @@
+import type { HazardPiece } from '../../boss/hazards/hazardSpawners'
 import type Phaser from 'phaser'
 import { resolveBossMuzzleY, type PendingBossTelegraph } from '../../boss/framework/BossProjectileController'
 import { TELEGRAPHS_ATLAS, telegraphFrame } from '../../boss/telegraphArt'
@@ -164,5 +165,32 @@ export class BossTelegraphs {
   private destroyView(view: TelegraphView): void {
     view.marks.forEach(({ sprite }) => sprite.destroy())
     view.graphics?.destroy()
+  }
+}
+
+/** Signatures draw directly from the spawner, including second-round tells during the active phase. */
+export function drawSignatureCues(g: Phaser.GameObjects.Graphics, pieces: HazardPiece[], elapsed: number): void {
+  g.clear()
+  for (const piece of pieces) {
+    if (!piece.visible || !piece.size) continue
+    const { width, height } = piece.size
+    const x = piece.x - width / 2
+    const y = piece.y - height
+    const safe = piece.cue === 'safe' || piece.cue === 'dark'
+    const color = safe ? 0x80ffda : piece.body ? 0xff6348 : 0xffda76
+    const pulse = 0.72 + 0.24 * Math.sin(elapsed / 64)
+    if (piece.cue === 'dark') g.fillStyle(0x10172a, 1).fillRect(x, piece.y - 28, width, 28)
+    g.fillStyle(color, piece.body ? 0.2 : 0.12).fillRect(x, y, width, height)
+    g.lineStyle(1, color, piece.body ? 1 : pulse).strokeRect(x, y, width, height)
+    if (piece.cue === 'arrows') {
+      const dx = piece.flipX ? -6 : 6
+      for (let at = x + 14; at < x + width - 8; at += 32) {
+        const mid = y + height / 2
+        g.lineBetween(at, mid - 4, at + dx, mid).lineBetween(at + dx, mid, at, mid + 4)
+      }
+    }
+    if (safe) {
+      g.lineBetween(piece.x - 5, y - 8, piece.x, y - 3).lineBetween(piece.x, y - 3, piece.x + 5, y - 8)
+    }
   }
 }

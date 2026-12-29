@@ -1,3 +1,4 @@
+import { SIGNATURES, isSignature, spawnSignature, type SignatureId, type SignaturePose } from './signatureSpawners'
 import { rectsOverlap, type BossRect } from '../../bosses/bossBodies'
 
 /**
@@ -10,7 +11,7 @@ import { rectsOverlap, type BossRect } from '../../bosses/bossBodies'
  * state between calls.
  */
 
-export const BOSS_HAZARD_IDS = [
+const STANDARD_IDS = [
   'icicle_fall',
   'charge_mine',
   'tornado_pillar',
@@ -27,6 +28,7 @@ export const BOSS_HAZARD_IDS = [
   'blaze_lob'
 ] as const
 
+export const BOSS_HAZARD_IDS = [...STANDARD_IDS, ...Object.keys(SIGNATURES) as SignatureId[]] as const
 export type BossHazardId = (typeof BOSS_HAZARD_IDS)[number]
 
 export type HazardSheet = 'hazards_v1' | 'mechanics_v2' | 'weapons_v1'
@@ -38,7 +40,7 @@ export interface HazardArt {
   frames: number
 }
 
-export const BOSS_HAZARD_ART: Record<BossHazardId, HazardArt> = {
+const ART: Record<typeof STANDARD_IDS[number], HazardArt> = {
   icicle_fall: { sheet: 'mechanics_v2', group: 'icicle', frames: 2 },
   charge_mine: { sheet: 'hazards_v1', group: 'charge_mine', frames: 4 },
   tornado_pillar: { sheet: 'hazards_v1', group: 'tornado_pillar', frames: 4 },
@@ -53,6 +55,20 @@ export const BOSS_HAZARD_ART: Record<BossHazardId, HazardArt> = {
   wind_hitbox: { sheet: 'mechanics_v2', group: 'wind_gust', frames: 4 },
   mag_disc: { sheet: 'weapons_v1', group: 'magcut_disc', frames: 4 },
   blaze_lob: { sheet: 'weapons_v1', group: 'boss_orb', frames: 4 }
+}
+
+export const BOSS_HAZARD_ART: Record<BossHazardId, HazardArt> = {
+  ...ART,
+  giga_hop: ART.ground_shockwave,
+  ignition_dash: ART.burn_puddle,
+  riptide_crash: ART.splash_pillar,
+  storm_grid: { sheet: 'mechanics_v2', group: 'power_rail', frames: 4 },
+  crustquake: ART.stone_pillar,
+  vector_slice: ART.mag_disc,
+  toxic_slide: ART.acid_trail,
+  turbine_slice: ART.wind_hitbox,
+  frost_draw: ART.icicle_fall,
+  lockdown_pulse: ART.ground_shockwave
 }
 
 /** The spawner for an authored spawn id; `ground_slam_hazard` (an unauthored slam) quakes, `fire_orb` is the lob. */
@@ -78,6 +94,8 @@ export interface HazardSpec {
   /** Towards the hero when the attack started. */
   facing: 1 | -1
   heroX: number
+  heroY?: number
+  anchorX?: number
   minX: number
   maxX: number
   damage: number
@@ -103,6 +121,9 @@ export interface HazardPiece {
   solid?: { width: number; height: number } | null
   /** A floor warning under the piece (`telegraphs_v1` floor_marker). */
   marker?: boolean
+  /** A signature strip is drawn to the exact extent of its preview or live hitbox. */
+  size?: { width: number; height: number }
+  cue?: 'danger' | 'safe' | 'dark' | 'arrows'
 }
 
 export interface HazardFrame {
@@ -125,6 +146,7 @@ export interface HazardEnv {
 export interface BossHazard {
   readonly id: BossHazardId
   readonly damage: number
+  pose?: (elapsedMs: number) => SignaturePose
   sample(elapsedMs: number, env: HazardEnv): HazardFrame
 }
 
@@ -551,7 +573,7 @@ const blazeLob: Spawner = (spec) => {
   }
 }
 
-const SPAWNERS: Record<BossHazardId, Spawner> = {
+const SPAWNERS: Record<typeof STANDARD_IDS[number], Spawner> = {
   icicle_fall: icicleFall,
   charge_mine: chargeMine,
   tornado_pillar: tornadoPillar,
@@ -569,5 +591,6 @@ const SPAWNERS: Record<BossHazardId, Spawner> = {
 }
 
 export function createBossHazard(spec: HazardSpec): BossHazard {
+  if (isSignature(spec.id)) return spawnSignature(spec)
   return { id: spec.id, damage: spec.damage, ...SPAWNERS[spec.id](spec) }
 }
