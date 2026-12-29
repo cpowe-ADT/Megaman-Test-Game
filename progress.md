@@ -83,7 +83,7 @@ The rolling handoff log for every agent (Claude, Codex, ChatGPT). Read **Now** a
   - Tokens: far over the lean default on purpose ("Use the tokens. Just do it.").
 - 2026-12-29, prompt 15 v1.2 (bosses, story, sheets), Claude Code (orchestrating; ChatGPT lanes through the Codex CLI; seats game-director, principal-engineer, narrative-designer, art-director)
   - Changed: ten signature attacks (`src/boss/hazards/signatureSpawners.ts`, `src/scenes/game/SignatureArt.ts`), one attack clock, boss placement (`src/bosses/BossController.ts`), attack sheets, five story beats, smokes 47, 53, 60.
-  - Gates: tests `# pass 1209`; sweep exit 0; `footprint: 21/22`; 47-full-campaign passes. The final `verify` on 1342ec9 was still running at this commit; handoff 15 has the result.
+  - Gates: tests `# pass 1209`; sweep exit 0; `footprint: 21/22`; 47-full-campaign passes. No single green `verify` (loaded Mac): GitHub's full tier on 698555f passes 75 of 76, and the last, 62, passes 3 of 3 here when quiet; handoff 15.
   - Decisions: D-026; EVAL-P15-001 to 006 PASS.
   - Open: Craig's play; no re-review after the seat fixes; smoke 62 and `titleReadyMs` need a quiet machine.
   - Tokens: far over the lean default on purpose (D-025, D-026).
