@@ -312,11 +312,12 @@ export const EnemyCatalog: Record<string, EnemyDefinition> = {
     movementType: 'turret',
     collider: { width: 14, height: 14, offsetX: 1, offsetY: 1 },
     hurtbox: { width: 14, height: 14, offsetX: 1, offsetY: 1 },
-    // `beam` is its own named hitbox (a timed line): `attackHitbox.resolveHitboxKey` reaches for it on a
-    // `beam` attack; `melee` stays for any generic reader that still expects the key.
+    // `beam` is its own named hitbox: the full lane, out to `attack.range` from the eye, so it reaches every
+    // hero the eye fires at (`enemyBeam.resolveBeamLane` cuts it short at a solid); `melee` stays for any
+    // generic reader that still expects the key.
     hitboxes: {
       melee: { width: 48, height: 6, offsetX: 10, offsetY: 6 },
-      beam: { width: 48, height: 6, offsetX: 10, offsetY: 6 }
+      beam: { width: 240, height: 6, offsetX: 10, offsetY: 6 }
     },
     stats: {
       hp: 7,

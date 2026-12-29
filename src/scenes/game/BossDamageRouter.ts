@@ -3,7 +3,6 @@ import AudioService from '../../audio'
 import type { BossController } from '../../bosses/BossController'
 import { BOSS_ROSTER } from '../../bosses/roster'
 import { bossPhaseIndex, ELEMENT_DAMAGE_TYPE, resolveBossElementHit, type BossBlueprint, type BossElementHit, type BossId } from '../../bosses/types'
-import { getCampaignStage } from '../../content/campaign'
 import { getWeaponConfig } from '../../content/weapons'
 import {
   getBossWeaknessProfile,
@@ -14,7 +13,8 @@ import {
 } from '../../progression'
 import { resolveUpgradeModifiers } from '../../progression/upgrades'
 import type { Save } from '../../systems/Save'
-import { formatDistrictLabel, type HUD } from '../../ui/HUD'
+import type { HUD } from '../../ui/HUD'
+import type { HudStatusLabel } from '../../ui/HudStatusLabel'
 import type { CameraDirector } from './CameraDirector'
 import { blinkBossHit, type BlinkTarget, type BlinkTweens } from '../../boss/hitFlash'
 import {
@@ -52,14 +52,15 @@ export interface BossDamageRouterHost {
   bossArt?: Phaser.GameObjects.Sprite
   bossHp?: { current: number; max: number }
   hud?: Pick<HUD, 'updateBossHp'>
-  phaseLabel?: Phaser.GameObjects.Text
+  phaseLabel?: Pick<HudStatusLabel, 'setText'>
   bossDeathHandled: boolean
+  fallingToDeath: boolean
   victoryTriggered: boolean
   bossEncounterActive: boolean
   currentPhaseName: string
   bossHitFeedbackTimer?: Phaser.Time.TimerEvent
   storyDirector?: Pick<StoryDirector, 'onWeaknessHit'>
-  readonly cameraDirector: Pick<CameraDirector, 'onBossHit' | 'onContactHit'>
+  readonly cameraDirector: Pick<CameraDirector, 'onBossHit' | 'onShotHit'>
   getCurrentWeaponConfig(): { id: string }
   recordCombatHit(source: CombatHitSource, target: CombatHitTarget, amount: number, kind: string, accepted: boolean, note?: string): void
   updatePhaseHud(action?: string): void
@@ -89,6 +90,8 @@ export class BossDamageRouter {
    */
   applyDamageToBoss(dmg: number, hitContext: BossHitContext = {}): boolean {
     const host = this.host
+    // The hero fell first in this frame: the boss stands, so a victory never lands on top of a Game Over.
+    if (host.fallingToDeath) return false
     const weaponId = hitContext.weaponId ?? host.getCurrentWeaponConfig().id
     const hitKind = hitContext.kind ?? 'direct'
     const save = host.progressionSave
@@ -170,7 +173,7 @@ export class BossDamageRouter {
       // when the boss's own hit reaction calls for it (a lockout-window hit still lands but stays free
       // of hit-stop, `44-boss-beats`). onBossHit takes the max, not a second hit-stop, for a weakness hit.
       if (played.hitStop) {
-        host.cameraDirector.onContactHit('pellet')
+        host.cameraDirector.onShotHit(hitContext.chargeLevel)
         host.cameraDirector.onBossHit(multiplier, hit.amountApplied)
       }
       this.showHitFeedback(weaponId, multiplier)
@@ -209,7 +212,7 @@ export class BossDamageRouter {
       if (host.bossEncounterActive && host.currentPhaseName) {
         host.updatePhaseHud()
       } else {
-        host.phaseLabel?.setText(formatDistrictLabel(getCampaignStage(host.activeStageId).district))
+        host.phaseLabel?.setText('')
       }
     })
   }

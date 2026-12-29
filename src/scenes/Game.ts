@@ -7,7 +7,7 @@ import { installProgressionDebugHooks } from './game/ProgressionDebugHooks'
 import { createPauseOverlay } from './game/createPauseOverlay'
 import { openNewCampaign } from './NewCampaignScene'
 import Phaser from 'phaser'
-import AudioService from '../audio'
+import AudioService, { defeatSfx } from '../audio'
 import { BossController } from '../bosses/BossController'
 import { BossId } from '../bosses/types'
 import { getBossById } from '../bosses/roster'
@@ -19,6 +19,7 @@ import { installGameDebugHooks, uninstallGameDebugHooks } from './game/GameDebug
 import { RunState } from './game/RunState'
 import { StoryDirector, pendingMilestoneId } from './game/StoryDirector'
 import { ToastLane } from '../ui/ToastLane'
+import { TouchOverlay } from '../input/touch/TouchOverlay'
 import { styleExplosion } from '../ui/effects/flashSafety'
 import { fillSubTankFromPickup } from '../systems/subTanks'
 import type { PauseInventory } from './menu/systemMenuSelector'
@@ -64,7 +65,8 @@ import { SwordHitRouter } from '../combat/SwordHitRouter'
 import type { PlayerDamageRequest, PlayerDamageResult } from '../player/types'
 import { ActiveRunSaveData, Save } from '../systems/Save'
 import { queueStageAssets, resolveGameStageAndBoss } from './game/stageBackgroundLoading'
-import { HUD, formatDistrictLabel } from '../ui/HUD'
+import { HUD } from '../ui/HUD'
+import { HudStatusLabel } from '../ui/HudStatusLabel'
 import { StageClearCards } from '../ui/StageClearCards'
 import { DialogueOverlayController } from '../ui/DialogueOverlayController'
 import { applyExtraLifePickup } from '../ui/pickups/extraLife'
@@ -97,6 +99,7 @@ import { WeaponRuntime } from './game/WeaponRuntime'
 import { evaluatePauseState } from './game/pauseLogic'
 import GameOverScene from './GameOverScene'
 import type { SystemMenuAction } from './menu/systemMenuSelector'
+import { holdWorld } from './game/worldHold'
 import { EnemySpawner, resolveEnemyFeatureFlags } from '../enemy'
 import { CombatDebugBus } from '../tools/debug/CombatDebugBus'
 import { PlatformCollisionSystem, PlatformType } from '../physics'
@@ -150,7 +153,7 @@ export class Game extends Phaser.Scene {
   private bossController?: BossController
   private bossLabel!: Phaser.GameObjects.Text
   private weaponLabel!: Phaser.GameObjects.Text
-  private phaseLabel!: Phaser.GameObjects.Text
+  private phaseLabel!: HudStatusLabel
   // ======================= [BOSS-HITBOX-BEGIN]
   private bossBody?: Phaser.Physics.Arcade.Sprite
   private bossArt?: Phaser.GameObjects.Sprite
@@ -573,7 +576,7 @@ export class Game extends Phaser.Scene {
     this.input.once('pointerdown', unlockAudio)
     this.createPauseOverlay(width, height)
     this.dialogueOverlay = new DialogueOverlayController(this)
-    this.toastLane = new ToastLane(this)
+    this.toastLane = new ToastLane(this, () => TouchOverlay.isShown())
 
     InputActions.bindPause(this, { pause: () => this.openSystemMenu(), blocked: () => this.paused || Boolean(this.dialogueOverlay?.isActive() || this.victoryModal?.isOpen()) })
     const resumeHandler = () => {
@@ -642,20 +645,7 @@ export class Game extends Phaser.Scene {
     this.weaponLabel = makeOverlayLabel(10, 18, '')
     this.weaponLabel.setVisible(false)
 
-    this.phaseLabel = this.add
-      .text(width / 2, 8, 'PHASE --', {
-        fontFamily: 'OmegaPixel, monospace',
-        fontSize: '8px',
-        color: '#d4e7ff',
-        align: 'center'
-      })
-      .setScrollFactor(0)
-      .setOrigin(0.5, 0)
-      .setDepth(1000)
-    // 66px inside the 68px centre panel; OmegaPixel spaces its own glyphs, so 'MAGMA GEYSER' (62px) and 'WEAKNESS HIT' fit.
-    this.phaseLabel.setFixedSize(66, 24)
-    this.phaseLabel.setShadow(0, 1, '#041224', 0, false, true)
-    this.phaseLabel.setStroke('#0a2137', 2)
+    this.phaseLabel = new HudStatusLabel(this)
 
     this.events.on('player.hitstop', this.onHitstop)
     this.events.on('camera.shake', this.onCameraShake)
@@ -713,7 +703,7 @@ export class Game extends Phaser.Scene {
           element: meta.element
         }),
       damageEnemy: (enemy, damage, extras) => {
-        this.cameraDirector.onContactHit('pellet')
+        this.cameraDirector.onShotHit(extras?.chargeLevel)
         const handledByFramework = this.enemySpawner?.applyDamageToSprite(enemy, {
           amount: damage,
           type: 'bullet',
@@ -794,7 +784,7 @@ export class Game extends Phaser.Scene {
       {
         setAnimation: (key) => this.setPlayerAnimation(key),
         spawnProjectile: (request) => this.fireBulletFromRuntime(request),
-        canChargeProjectile: () => this.getCurrentWeaponConfig().allowCharge,
+        canChargeProjectile: () => this.getCurrentWeaponConfig().allowCharge, hasChargedShotSlot: () => this.weaponRuntime.hasChargedShotSlot(), currentWeaponId: () => this.getCurrentWeaponId(),
         chargeAuraTint: () => this.getCurrentWeaponConfig().tint,
         applySwordHitbox: (hitbox, claim) => this.swordHitRouter?.apply(hitbox, claim),
         applyDamage: (damage) => this.commitPlayerDamage(damage)
@@ -841,7 +831,7 @@ export class Game extends Phaser.Scene {
     this.flushPendingProgressionItems()
     if (!activeRun) this.autosaveActiveRun()
     this.currentPhaseName = this.bossController.currentPhase.name.toUpperCase()
-    this.phaseLabel.setText(formatDistrictLabel(getCampaignStage(this.activeStageId).district))
+    this.phaseLabel.announceDistrict(getCampaignStage(this.activeStageId).district)
     this.bossSceneEvents?.destroy()
     this.bossSceneEvents = new BossSceneEventBindings({
       events: this.events,
@@ -896,6 +886,7 @@ export class Game extends Phaser.Scene {
     const pauseState = evaluatePauseState(this.paused, false)
     this.setPaused(pauseState.paused)
     const now = this.time.now
+    if (!this.isPlayInputActive()) this.enemySpawner?.hold(now)
 
     this.bossUiBinder?.update()
     this.devUx.updateOverlay()
@@ -906,6 +897,7 @@ export class Game extends Phaser.Scene {
     }
 
     if (this.dialogueOverlay?.isActive()) {
+      this.toastLane?.hold()
       this.devUpdate()
       return
     }
@@ -916,10 +908,10 @@ export class Game extends Phaser.Scene {
       return
     }
     this.toastLane?.update(delta)
+    this.storyDirector?.tickPlay(delta)
 
     if (pauseState.skipUpdate) {
       this.bossBeats.update()
-      this.enemySpawner?.update(now, delta)
       this.devUpdate()
       return
     }
@@ -931,7 +923,7 @@ export class Game extends Phaser.Scene {
       throw new Error('[Game] NewPlayerRuntime is required in v2 runtime')
     }
     this.handleDropThroughInput(now)
-    this.weaponRuntime.update(now)
+    this.weaponRuntime.update(delta)
     this.newPlayerRuntime.update(now, delta)
     this.weaponRuntime.updateEnergyRecharge(delta)
     this.projectileSystem?.update(now, delta, {
@@ -969,7 +961,6 @@ export class Game extends Phaser.Scene {
     if (this.dialogueOverlay?.isActive()) return this.dialogueOverlay.skip()
     if (this.victoryModal?.isOpen()) return this.victoryModal.confirm()
     if (this.scene.isActive('SystemMenu')) {
-      AudioService.playSfx('pause_resume')
       this.scene.stop('SystemMenu')
       this.onSystemMenuAction('resume')
       return
@@ -985,12 +976,8 @@ export class Game extends Phaser.Scene {
     }
 
     this.paused = paused
-    if (paused) {
-      this.newPlayerRuntime?.cancelPendingCharge()
-      this.physics.world.pause()
-    } else {
-      this.physics.world.resume()
-    }
+    if (paused) this.newPlayerRuntime?.cancelPendingCharge()
+    holdWorld(this, paused)
 
     this.pauseOverlay?.setVisible(paused)
   }
@@ -1149,7 +1136,6 @@ export class Game extends Phaser.Scene {
 
     if (action === 'stage_select') {
       Save.clearActiveRun()
-      this.setPaused(false)
       this.handleReturnToStageSelect('menu-exit')
     }
   }
@@ -1195,8 +1181,7 @@ export class Game extends Phaser.Scene {
     this.flushStatistics()
     this.victoryModal?.destroy()
     this.victoryModal = undefined
-    this.setPaused(false)
-    returnToStageSelect(this, {
+    returnToStageSelect(this, { // a paused mission stays paused through the fade: nothing in it may still count
       reason,
       toastMessage: options.toastMessage,
       focusBossId: options.focusBossId ?? null,
@@ -1214,7 +1199,7 @@ export class Game extends Phaser.Scene {
   private onTargetDefeated(target: Phaser.Physics.Arcade.Sprite): void {
     const anyTarget = target as any
     const { x, y, displayHeight } = target
-    AudioService.playSfx('enemy_hit')
+    AudioService.playSfx(defeatSfx(target.data?.get?.('maxHp')), { x })
     if (typeof anyTarget.disableBody === 'function') {
       anyTarget.disableBody(true, true)
     } else {

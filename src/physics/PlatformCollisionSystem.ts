@@ -21,7 +21,10 @@ export type PlatformDefinition = {
   /** The main ground strip reads as `ground` tiles (repeating top/fill); other solid platforms read as a floating ledge. */
   tileKind?: 'ground'
   motion?: {
-    toX: number
+    toX?: number
+    /** Set: the platform is a carry lift moved by `CarryLiftAdapter` on the stage clock, so no tween is made. */
+    toY?: number
+    dwellMs?: number
     duration: number
     yoyo?: boolean
     repeat?: number
@@ -107,7 +110,7 @@ export class PlatformCollisionSystem {
         this.oneWayGroup.add(visual)
       }
 
-      if (platform.motion) {
+      if (platform.motion && typeof platform.motion.toY !== 'number' && typeof platform.motion.toX === 'number') {
         const tween = this.scene.tweens.add({
           targets: visual,
           x: platform.motion.toX,

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { DEFAULT_BINDINGS } from '../src/input/ActionState'
 import { keyEventInitFor, keyInfoForCode, primaryCodeForAction } from '../src/input/touch/touchKeyMap'
 import { cssBoxForSpec, touchActionsOf, touchButtonsFor, touchSetForScene, type TouchButtonSpec } from '../src/input/touch/touchButtonSets'
-import { getHudLayout } from '../src/ui/hudLayout'
+import { getHudLayout, rectsOverlap } from '../src/ui/hudLayout'
+import { HUD_LABELS_BOTTOM } from '../src/config/gameplayLayout'
 import { GAME_HEIGHT, GAME_WIDTH, resolveGameZoom } from '../src/config/renderPolicy'
 
 /** The three phone landscape viewports Craig's v2 note names; the smallest canvas (667x375, nearly
@@ -63,9 +64,13 @@ test('touch button sets v2: the play set is the cross plus the face diamond, sho
     })
     layout.forEach((a, i) => layout.slice(i + 1).forEach((b) => assert.ok(separated(a, b, 0), `${a.id} overlaps ${b.id}`)))
   }
-  const hudBottom = getHudLayout(GAME_WIDTH).height
-  play.filter((spec) => spec.id === 'shoulderL' || spec.id === 'shoulderR')
-    .forEach((spec) => assert.ok(spec.y - spec.height / 2 > hudBottom, `${spec.id} clears the HUD band`))
+  // V11-10: the HUD is rails at the two edges and name rows at the top; no button in play covers any of it.
+  const hud = getHudLayout(GAME_WIDTH, 24)
+  play.forEach((spec) => {
+    const box = { x: spec.x - spec.width / 2, y: spec.y - spec.height / 2, width: spec.width, height: spec.height }
+    assert.ok(box.y >= HUD_LABELS_BOTTOM, `${spec.id} clears the HUD's name rows`)
+    ;[hud.health.frame, hud.energy.frame, hud.boss.frame].forEach((rail) => assert.ok(!rectsOverlap(box, rail), `${spec.id} clears the HUD rails`))
+  })
 })
 
 test('touch button sets v2: no overlaps and at least 48 CSS px / 8 CSS px gaps at 844x390, 932x430 and 667x375', () => {

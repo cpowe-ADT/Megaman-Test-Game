@@ -16,6 +16,7 @@ import { OptionsScene } from './scenes/OptionsScene'
 import { ProfileScene } from './scenes/ProfileScene'
 import { EndingScene } from './scenes/EndingScene'
 import { PrologueScene } from './scenes/PrologueScene'
+import { installSceneFades } from './scenes/sceneFades'
 import { Settings } from './systems/Settings'
 import { Profiles, Save } from './systems/Save'
 import { AUTOMATION } from './config/automation'
@@ -47,15 +48,18 @@ const config: Phaser.Types.Core.GameConfig = {
   type: rendererType,
   parent: 'app',
   backgroundColor: '#0b0d12',
+  // Phaser builds a ladder of preFX render targets at boot, up to about 488 MB at the largest canvas; the game uses none.
+  // This rules out `sprite.preFX`; camera `postFX` still works.
+  disablePreFX: true,
   render: {
     antialias: STRICT_PIXEL_RENDER_POLICY.antialias,
     pixelArt: STRICT_PIXEL_RENDER_POLICY.pixelArt,
     roundPixels: STRICT_PIXEL_RENDER_POLICY.roundPixels
   },
   scale: {
-    // The canvas is created at device resolution (448x252 times zoom times devicePixelRatio) and each
-    // scene camera zooms by the same factor, so pixel art stays on whole device pixels while text renders HD.
-    // The CSS zoom (1/dpr, or zoom/scale above the scale cap) maps that canvas back to CSS pixels. See config/hdRender.ts.
+    // The canvas is created at a whole number of pixels per game pixel, at least device resolution, and each
+    // scene camera zooms by the same factor, so pixel art stays even while text renders HD.
+    // The CSS zoom (zoom/scale) fits that canvas to the window. See config/hdRender.ts.
     mode: Phaser.Scale.NONE,
     autoCenter: Phaser.Scale.CENTER_BOTH,
     width: Math.round(GAME_WIDTH * initialRenderScale.scale),
@@ -79,6 +83,7 @@ const game = new Phaser.Game(config)
 AudioService.attachGame(game)
 
 const hdRendering = installHdRendering(game, { measure: measureRenderScale })
+installSceneFades(game)
 if (typeof window !== 'undefined') {
   window.addEventListener('resize', () => hdRendering.refresh())
 }

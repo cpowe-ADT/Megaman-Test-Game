@@ -84,11 +84,9 @@ function pool(gap: FloorGap): WaterLevelGateDefinition {
 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and turrets use their own y. */
 const standingOn = (top: number) => top - 51
-/** Brief and prompt 02: every placement spawns at least 448px before its x (camera-relative). */
-const SPAWN_AHEAD = 452
 
-function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, retireAfter = 200): EnemyLevelMarker {
-  return { id, typeKey, x, y, spawnTriggerX: x - SPAWN_AHEAD, retireTriggerX: x + retireAfter }
+function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -177,6 +175,8 @@ export const TIDE_REAVER_PLATFORMS: StagePlatformDefinition[] = [
   ledge('tide_shaft_8', 3296, 3360, -112),
   ledge('tide_shaft_top', 3488, 3568, -150),
   ledge('tide_shaft_alcove', 3184, 3232, -196),
+  // V11-14: the shaft's bonus, a hop (46px) above the top ledge: a fast climber has the wait for the exit sluice to spend on it.
+  ledge('tide_shaft_bonus', 3496, 3560, -196),
   // The flooded works and the lower lock.
   // The drop off the shaft's exit lands on 256px of open floor (3584-3840) before the headwind pit.
   block('tide_works_deck', 3968, 4032, 196),
@@ -201,7 +201,7 @@ export const TIDE_REAVER_CURRENTS: CurrentZoneDefinition[] = [
 ]
 
 export const TIDE_REAVER_WATER: WaterLevelGateDefinition[] = [
-  // Teach: the water behind the first sluice falls, holds low for 3s (the gate is open), and rises.
+  // Teach: the water behind the first sluice falls, holds low for 3s (the gate is open), and rises (V11-14: 5.5s a cycle, was 8.5s; so the longest wait is 2.5s).
   {
     id: 'tide_lock_teach',
     x: 1112,
@@ -209,7 +209,7 @@ export const TIDE_REAVER_WATER: WaterLevelGateDefinition[] = [
     highY: 140,
     lowY: 232,
     bottomY: FLOOR,
-    timing: { highMs: 1500, fallMs: 2000, lowMs: 3000, riseMs: 2000 },
+    timing: { highMs: 500, fallMs: 1000, lowMs: 3000, riseMs: 1000 },
     gate: { x: 1104, top: 0, bottom: FLOOR }
   },
   // Secret: the float basin climbs to 28px over the sub tank ledge's top, then drains below the floor.
@@ -224,7 +224,7 @@ export const TIDE_REAVER_WATER: WaterLevelGateDefinition[] = [
     lowY: TIDE_SHAFT_LOW_Y,
     lowYFlagged: TIDE_SHAFT_LOW_Y - TIDE_SHAFT_NOTCH_PX,
     bottomY: FLOOR,
-    timing: { highMs: 2500, fallMs: 3500, lowMs: 3500, riseMs: 3500 },
+    timing: { highMs: 1000, fallMs: 2500, lowMs: 3500, riseMs: 2500 },
     gate: { x: 3576, top: -252, bottom: -150 }
   },
   {
@@ -234,7 +234,7 @@ export const TIDE_REAVER_WATER: WaterLevelGateDefinition[] = [
     highY: 132,
     lowY: 230,
     bottomY: FLOOR,
-    timing: { highMs: 1500, fallMs: 1500, lowMs: 2500, riseMs: 1500, phaseMs: 3000 },
+    timing: { highMs: 500, fallMs: 1000, lowMs: 2500, riseMs: 1000, phaseMs: 3000 },
     gate: { x: 4224, top: 0, bottom: FLOOR }
   },
   ...TIDE_REAVER_FLOOR_GAPS.map(pool)
@@ -259,18 +259,18 @@ export const TIDE_REAVER_LOCATION_ANCHORS: LocationAnchors = {
   pickup_bonus: { x: 4560, y: 227, rest: 'ground' },
   // Part 13e (EVAL-P13-010), the Decision: one extra life per warden stage on a detour; a short side trip on
   // the main ground, verified grounded against the real stage geometry.
-  extra_life: { x: 4360, y: 228, rest: 'ground' }
+  extra_life: { x: 3528, y: -204, rest: 'ground' }
 }
 
 /**
- * 19 placements: the brief's five families and the mini-boss. Each spawns 452px before its x (off
- * camera) and retires behind. The nest spawns while the hero is still in the escalate segment and
+ * 19 placements: the brief's five families and the mini-boss. The camera streams each in a
+ * screen ahead (`markerStreaming.ts`). The nest spawns while the hero is still in the escalate segment and
  * fights from the intake housing, inside the locked room.
  */
 export const TIDE_REAVER_ENEMIES: EnemyLevelMarker[] = [
-  enemy('tide_teach_gunner', 'enemy_gunner_bot', 940, standingOn(196)),
-  enemy('tide_lock_mine', 'enemy_mine_bot', 1216, standingOn(FLOOR)),
-  enemy('tide_lock_drone', 'enemy_drone', 1320, 124),
+  enemy('tide_teach_gunner', 'enemy_gunner_bot', 904, standingOn(196), [892, 916]),
+  enemy('tide_lock_mine', 'enemy_mine_bot', 1228, standingOn(FLOOR), [1216, 1240]),
+  enemy('tide_lock_drone', 'enemy_drone', 1152, 124, [1116, 1188]),
   enemy('tide_valve_gunner', 'enemy_gunner_bot', 1712, standingOn(196)),
   enemy('tide_escalate_drone', 'enemy_drone', 1880, 116),
   enemy('tide_grate_trap', 'enemy_fly_trap', 1968, 200),
@@ -278,7 +278,7 @@ export const TIDE_REAVER_ENEMIES: EnemyLevelMarker[] = [
   // 12c: "a rotating shield with one gap per beat" (the brief's mini-boss line) — the Tide skin's shield variant.
   { ...enemy('tide_mid_nest', 'relay_turret_nest', 2608, standingOn(196)), variant: 'tide_shield' },
   enemy('tide_shallows_mine', 'enemy_mine_bot', 2912, standingOn(FLOOR)),
-  enemy('tide_secret_drone', 'enemy_drone', 3080, 128),
+  enemy('tide_secret_drone', 'enemy_drone', 3056, 128),
   enemy('tide_shaft_trap', 'enemy_fly_trap', 3232, 8),
   enemy('tide_shaft_mine', 'enemy_mine_bot', 3448, standingOn(108)),
   enemy('tide_shaft_drone', 'enemy_drone', 3440, -48),
@@ -287,7 +287,7 @@ export const TIDE_REAVER_ENEMIES: EnemyLevelMarker[] = [
   enemy('tide_lower_trap', 'enemy_fly_trap', 4160, 200),
   enemy('tide_pre_gunner', 'enemy_gunner_bot', 4832, standingOn(FLOOR)),
   enemy('tide_pre_hopper', 'enemy_shock_hopper', 5040, standingOn(FLOOR)),
-  enemy('tide_pre_drone', 'enemy_drone', 5150, 120)
+  enemy('tide_pre_drone', 'enemy_drone', 5030, 120, [4990, 5070])
 ]
 
 /**

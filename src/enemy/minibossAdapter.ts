@@ -12,15 +12,15 @@ export const MINIBOSS_BAR = { width: 36, height: 3, back: 0x140806 } as const
 
 export type MinibossSound = 'tell' | 'shot' | 'bolt' | 'mortar' | 'impact' | 'dash' | 'burst' | 'stomp' | 'shockwave'
 
-/** Mini-boss sounds: the custodian's stomp and its shockwave have their own (12h); the rest reuse the SFX set (12c). */
+/** Mini-boss sounds: the custodian's stomp and its shockwave have their own (12h); shots and lobs share the enemies' (V11-13). */
 export const MINIBOSS_SFX: Record<MinibossSound, SfxAssetKey> = {
   tell: 'charge_start',
-  shot: 'shot_basic',
-  bolt: 'shot_charge_lv1',
-  mortar: 'shot_charge_lv2',
+  shot: 'shot_enemy',
+  bolt: 'shot_enemy',
+  mortar: 'enemy_lob',
   impact: 'land',
   dash: 'dash',
-  burst: 'sword_hit',
+  burst: 'explosion_small',
   stomp: 'miniboss_stomp',
   shockwave: 'miniboss_shockwave'
 }
@@ -74,7 +74,8 @@ export function readSolidRects(group: Phaser.Physics.Arcade.StaticGroup | undefi
   const rects: SolidRect[] = []
   group?.getChildren().forEach((child) => {
     const body = (child as Phaser.GameObjects.GameObject & { body?: Phaser.Physics.Arcade.StaticBody }).body
-    if (body) {
+    // A gate that opened or a wall that broke keeps its object but not its body.
+    if (body && body.enable !== false) {
       rects.push({ left: body.x, right: body.x + body.width, top: body.y, bottom: body.y + body.height })
     }
   })

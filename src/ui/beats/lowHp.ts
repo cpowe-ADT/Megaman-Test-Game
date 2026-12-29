@@ -6,8 +6,8 @@ export const LOW_HP_BEEP_MS = 1500
 /** One pulse: full, down to LOW_HP_MIN_ALPHA, and back. */
 export const LOW_HP_PULSE_MS = 750
 export const LOW_HP_MIN_ALPHA = 0.35
-/** No `low_hp` sfx exists yet: the beep is this existing soft key (listed in TESTING.md). */
-export const LOW_HP_BEEP_SFX = 'ui_move'
+/** Two short high beeps of its own (v1.1): the menu tick it borrowed sat about 9 dB under the music. */
+export const LOW_HP_BEEP_SFX = 'low_hp'
 
 /** At or below a quarter of max HP and still alive. */
 export function isLowHp(current: number, max: number): boolean {

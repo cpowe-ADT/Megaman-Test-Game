@@ -234,8 +234,7 @@ async function runOnce(mode, { runDir, storyUrl, readState, waitForState, advanc
     await page.goto(`${storyUrl}&bossIntro=on`, { timeout: 90000 })
     await waitForState(page, (state) => state.scene === 'Title', 30000, 'Title')
     await tapKey(page, 'Enter')
-    await waitForState(page, (state) => state.scene === 'NewCampaign', 15000, 'New Campaign')
-    await advanceFrames(page, 3)
+    await waitForState(page, (state) => state.scene === 'NewCampaign' && state.newCampaign?.confirmArmed === true, 15000, 'New Campaign')
     await tapKey(page, 'Enter')
     mark('new_campaign')
 
@@ -294,11 +293,13 @@ async function runOnce(mode, { runDir, storyUrl, readState, waitForState, advanc
       const cards = await clearVictoryCards(stageId, { detailed })
       clearedCount += 1
       // The return debrief (`<stageId>_restored`) and, once each, the 1st/4th/8th clear-count milestones.
-      const afterReturn = await readState(page)
+      // V11-09: the tile flips first, so the debrief opens about a second after the return.
+      const afterReturn = await waitForState(page, (state) => state.scene === 'StageSelect' && state.dialogue?.active === true, 8000, `${stageId} debrief after the flip`)
       if (afterReturn.dialogue?.active && afterReturn.dialogue.sequenceId === `${stageId}_restored`) {
         if (detailed) await capture(`${stageId}-debrief`)
         await drainDialogue(`${stageId} debrief`)
       }
+      await advanceFrames(page, 3)
       const milestoneState = await readState(page)
       if (milestoneState.dialogue?.active && milestoneState.dialogue.sequenceId.startsWith('robot_masters_cleared_')) {
         evidence.milestones[milestoneState.dialogue.sequenceId] = milestoneState.dialogue.speakerId
@@ -388,6 +389,11 @@ async function runOnce(mode, { runDir, storyUrl, readState, waitForState, advanc
         await advanceFrames(page, 14)
       }
       await until(async () => { const s = await readState(page); return s.story?.flags?.includes(`finale_phase_${phase}`) ? s : null }, `finale_phase_${phase}`, 150)
+      // V11-16: phase three is a blocking beat (the offer and the refusal); read or skipped, it ends in the same state.
+      if (phase === 3) {
+        const seen = await drainDialogue('the Core offer and refusal')
+        assert.ok(seen.has('finale_phase_3'), 'the offer and the refusal played as a blocking beat')
+      }
     }
     await capture('omega_fortress-finale')
     for (let hit = 0; hit < 20 && Number((await readState(page)).bossState?.hp?.current ?? 1) > 0; hit += 1) {

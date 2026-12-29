@@ -1,10 +1,14 @@
+/** The HUD rails (V11-10): hero health and weapon energy at the left edge, the boss at the right, floating over the playfield. */
+import Phaser from 'phaser'
 import { IDENTITY } from '../content/identity'
 import { PIXEL_FONT, PIXEL_FONT_PX } from './pixelFont'
 import { GAME_WIDTH } from '../config/renderPolicy'
-import Phaser from 'phaser'
-import { getHudLayout } from './hudLayout'
-export { formatDistrictLabel } from './hudLayout'
-import { BakedGraphics, type BakeBounds } from './BakedGraphics'
+import {
+  ENERGY_CELLS, getHudLayout, healthCellCount, healthTone, HUD_DEPTH, litCells, nextHudAlpha, railCellOrigin, RailTrail, rectsOverlap,
+  type HudRail, type HudRect
+} from './hudLayout'
+import { blendOpaqueColor } from '../stage/stageGeometry'
+import { BakedGraphics } from './BakedGraphics'
 import { getRenderScale } from '../config/hdRender'
 import { HUD_ICONS_ATLAS, weaponHudIconFrame } from '../projectiles/weaponArt'
 import AudioService from '../audio'
@@ -12,159 +16,142 @@ import { Settings } from '../systems/Settings'
 import { isLowHp, LOW_HP_BEEP_SFX, LowHpPulse, type LowHpSnapshot } from './beats/lowHp'
 import { PORTRAIT_ATLAS_KEY } from './dialoguePortraits'
 import { ensurePortraitAtlas } from './portraitAtlasLoader'
-import { bossPortraitFrameForLabel, hudBossPortraitPlacement } from './hudBossPortrait'
+import { bossPortraitFrameForLabel } from './hudBossPortrait'
+import { steadyUnderShake } from './steadyOverlay'
+
+type HudText = Phaser.GameObjects.BitmapText | Phaser.GameObjects.Text
+type HudScene = Phaser.Scene & {
+  player?: Phaser.GameObjects.Sprite & { body?: { x: number; y: number; width: number; height: number } | null }
+  dialogueOverlay?: { isActive(): boolean }
+}
+
+const PLATE_COLOR = 0x030913
+const PLATE_ALPHA = 0.7
+const HERO_LINE = 0x4c7da8
+const BOSS_LINE = 0xa8485a
+const EMPTY_CELL = 0x12263c
+const TRAIL_COLOR = 0xffffff
+const BOSS_COLOR = 0xff6677
+const HEALTH_COLORS = { good: 0x63ff88, warn: 0xffc24a, danger: 0xff5148 } as const
+/** The logo's relay ring, 12x12: `#` red, `o` its lit edge. */
+const EMBLEM = ['....oooo....', '..oo####oo..', '.o##....##o.', '.o#......#o.', 'o#...##...#o', 'o#..#oo#..#o', 'o#..#oo#..#o', 'o#...##...#o', '.o#......#o.', '.o##....##o.', '..oo####oo..', '....oooo....']
+/** The hero's frames rise this far above the compact body. */
+const HERO_ART_ABOVE_BODY = 24
 
 export class HUD {
-  private scene: Phaser.Scene
-  private root: Phaser.GameObjects.Container
-  // Rounded panels and bars are baked into textures (see BakedGraphics): drawn live they cost about 4ms a frame.
-  private gChrome: BakedGraphics
-  private gPlayer: BakedGraphics
-  private gWeapon: BakedGraphics
-  private gBoss: BakedGraphics
-  /** The boss panel background and its red accent, baked apart from gChrome so the whole panel can hide as one unit. */
-  private gBossChrome: BakedGraphics
-  private tPlayer: Phaser.GameObjects.BitmapText | Phaser.GameObjects.Text
-  private tWeapon: Phaser.GameObjects.BitmapText | Phaser.GameObjects.Text
-  /** The equipped weapon's `hud_icons_v1` icon at the right end of the WEAPON row (prompt 07 phase 7.3). */
+  private readonly scene: HudScene
+  /** Hero and boss groups fade apart: the hero is usually behind one of them at most. */
+  private readonly heroGroup: Phaser.GameObjects.Container
+  private readonly bossGroup: Phaser.GameObjects.Container
+  // Rails are baked into textures (see BakedGraphics): drawn live, the old bars cost about 4ms a frame.
+  private readonly gEmblem: BakedGraphics
+  private readonly gPlayer: BakedGraphics
+  private readonly gWeapon: BakedGraphics
+  private readonly gBoss: BakedGraphics
+  private readonly heroPlate: Phaser.GameObjects.Rectangle
+  private readonly bossPlate: Phaser.GameObjects.Rectangle
+  private readonly tPlayer: HudText
+  private readonly tLives: HudText
+  private readonly tWeapon: HudText
+  private readonly tBoss: HudText
+  /** The equipped weapon's `hud_icons_v1` icon at the head of the energy rail (prompt 07 phase 7.3). */
   private weaponIcon?: Phaser.GameObjects.Image
-  private tBoss: Phaser.GameObjects.BitmapText | Phaser.GameObjects.Text
-  private tLives: Phaser.GameObjects.BitmapText | Phaser.GameObjects.Text
   private playerSnapshot = { current: 0, max: 1 }
   private weaponSnapshot = { current: 0, max: 1 }
   private bossSnapshot = { current: 0, max: 1 }
+  private readonly trails = { player: new RailTrail(), boss: new RailTrail() }
   /** Hidden until beginBossCombat calls setBossBarVisible(true): no boss framing before the fight starts. */
   private bossBarVisible = false
-  private playerName = 'PLAYER'
-  private weaponName = 'BUSTER'
-  private bossName = 'BOSS • ???'
-  private bossTarget = '???'
   private weaponColor = 0x58d8ff
-  /** What each bar last baked (values and render scale); the boss bar was rebuilt every frame with an unchanged value. */
-  private drawnBars = new WeakMap<BakedGraphics, string>()
-  /** Low HP (part 12i): the health bar pulses and a soft beep plays every 1.5 s at or under 25%; off under Reduced Flashing. */
+  /** The Buster spends nothing, so its energy rail stays off. */
+  private energyRailVisible = false
+  /** What each rail last baked (cells, colour and render scale). */
+  private drawnRails = new WeakMap<BakedGraphics, string>()
+  /** Low HP (part 12i): the health rail pulses and a soft beep plays every 1.5 s at or under 25%; off under Reduced Flashing. */
   private readonly lowHp = new LowHpPulse()
-  /** Part 12i (EVAL-P8-003): the boss's portrait beside the boss bar, shown and hidden with the boss panel. */
+  /** Part 12i (EVAL-P8-003): the boss's portrait at the head of its rail. */
   private bossPortrait?: Phaser.GameObjects.Image
-  private bossPortraitBack?: Phaser.GameObjects.Rectangle
   private bossPortraitFrame: string | null = null
+  /** The intro's bar fill (prompt 07 phase 7.2 item 4): a fraction caps the drawn rail; null draws the HP. `bossSnapshot` stays the HP. */
+  private bossBarFill: number | null = null
+  /** The scene shut down: its objects are gone, but the next run's `create` still writes a weapon name here before it builds a new HUD. */
+  private retired = false
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene
-    this.root = scene.add.container(0, 0).setScrollFactor(0)
+    this.heroGroup = scene.add.container(0, 0).setScrollFactor(0).setDepth(HUD_DEPTH)
+    this.bossGroup = scene.add.container(0, 0).setScrollFactor(0).setDepth(HUD_DEPTH).setVisible(false)
+    const layout = getHudLayout(GAME_WIDTH)
 
-    this.gChrome = new BakedGraphics(scene, 'hud-baked-chrome')
-    this.drawChrome()
-    this.root.add(this.gChrome.image)
+    const plate = () => scene.add.rectangle(0, 0, 1, 1, PLATE_COLOR, PLATE_ALPHA).setOrigin(0, 0)
+    this.heroPlate = plate()
+    this.bossPlate = plate()
+    this.gEmblem = new BakedGraphics(scene, 'hud-baked-emblem')
+    this.gPlayer = new BakedGraphics(scene, 'hud-baked-player-bar')
+    this.gWeapon = new BakedGraphics(scene, 'hud-baked-weapon-bar')
+    this.gBoss = new BakedGraphics(scene, 'hud-baked-boss-bar')
+    this.heroGroup.add([this.heroPlate, this.gEmblem.image, this.gPlayer.image, this.gWeapon.image])
+    this.bossGroup.add([this.bossPlate, this.gBoss.image])
 
-    this.gBossChrome = new BakedGraphics(scene, 'hud-baked-boss-chrome')
-    this.drawBossChrome()
-    this.root.add(this.gBossChrome.image)
-    this.gBossChrome.image.setVisible(this.bossBarVisible)
-
-    // A lost and restored WebGL context empties every DynamicTexture; bake the panels and bars again.
-    const rebake = () => {
-      this.drawnBars = new WeakMap()
-      this.resize()
+    if (scene.textures.exists(HUD_ICONS_ATLAS.key)) {
+      const icon = layout.weaponIcon
+      this.weaponIcon = scene.add
+        .image(icon.x + icon.width / 2, icon.y + icon.height / 2, HUD_ICONS_ATLAS.key, weaponHudIconFrame('Buster'))
+        .setDisplaySize(icon.width, icon.height)
+      this.heroGroup.add(this.weaponIcon)
     }
+    this.tPlayer = this.makeText(layout.heroLabel.x, layout.heroLabel.y, IDENTITY.HERO_CALLSIGN, 0)
+    this.tLives = this.makeText(layout.heroLabel.x, layout.heroLabel.y, '×3', 0)
+    this.tWeapon = this.makeText(layout.weaponLabel.x, layout.weaponLabel.y, 'BUSTER', 0)
+    this.heroGroup.add([this.tPlayer, this.tLives, this.tWeapon])
+    this.tBoss = this.makeText(layout.bossLabel.x, layout.bossLabel.y, '???', 1)
+    this.bossGroup.add(this.tBoss)
+    this.drawEmblem()
+    this.fitPlates()
+    steadyUnderShake(scene, [this.heroGroup, this.bossGroup])
+
+    // A lost and restored WebGL context empties every DynamicTexture; bake the rails again.
+    const rebake = () => this.resize()
     scene.game.renderer?.on?.('restorewebgl', rebake)
-    scene.events.once('shutdown', () => scene.game.renderer?.off?.('restorewebgl', rebake))
-    scene.events.on(Phaser.Scenes.Events.UPDATE, this.tickLowHp, this)
-    scene.events.once('shutdown', () => scene.events.off(Phaser.Scenes.Events.UPDATE, this.tickLowHp, this))
+    scene.events.on(Phaser.Scenes.Events.UPDATE, this.tick, this)
+    scene.events.once('shutdown', () => {
+      this.retired = true
+      scene.game.renderer?.off?.('restorewebgl', rebake)
+      scene.events.off(Phaser.Scenes.Events.UPDATE, this.tick, this)
+    })
+  }
 
-    const hasBitmap = this.scene.cache.bitmapFont.exists('font')
-    const mkText = (
-      x: number,
-      y: number,
-      s: string,
-      size = PIXEL_FONT_PX,
-      originX = 0,
-      originY = 0
-    ) => {
-      const tint = 0xb5e4ff
-      const strokeColor = '#091524'
-      const shadowColor = '#020a14'
-      const shadowColorNumeric = 0x020a14
-
-      if (hasBitmap) {
-        const text = this.scene
-          .add.bitmapText(x, y, 'font', s, size)
-          .setScrollFactor(0)
-          .setTint(tint)
-        text.setOrigin(originX, originY)
-        text.setDepth(1000)
-        text.setLetterSpacing(1)
-        text.setDropShadow(0, 1, shadowColorNumeric, 0.8)
-        return text
-      }
-
-      const text = this.scene
-        .add.text(x, y, s, {
-          fontFamily: PIXEL_FONT,
-          fontSize: `${size}px`,
-          color: '#cfe8ff',
-          stroke: strokeColor,
-          strokeThickness: 2,
-        })
-        .setScrollFactor(0)
-
-      text.setOrigin(originX, originY)
-      text.setDepth(1000)
+  private makeText(x: number, y: number, value: string, originX: number): HudText {
+    if (this.scene.cache.bitmapFont.exists('font')) {
+      const text = this.scene.add.bitmapText(x, y, 'font', value, PIXEL_FONT_PX).setTint(0xdcf2ff).setOrigin(originX, 0)
       text.setLetterSpacing(1)
-      text.setShadow(0, 1, shadowColor, 0, false, true)
       return text
     }
-
-    this.gPlayer = new BakedGraphics(scene, 'hud-baked-player-bar')
-    this.root.add(this.gPlayer.image)
-
-    this.gWeapon = new BakedGraphics(scene, 'hud-baked-weapon-bar')
-    this.root.add(this.gWeapon.image)
-
-    this.gBoss = new BakedGraphics(scene, 'hud-baked-boss-bar')
-    this.root.add(this.gBoss.image)
-    this.gBoss.image.setVisible(this.bossBarVisible)
-
-    const layout = getHudLayout(GAME_WIDTH)
-    this.tPlayer = mkText(layout.playerLabel.x, layout.playerLabel.y, IDENTITY.HERO_CALLSIGN, PIXEL_FONT_PX)
-    this.root.add(this.tPlayer)
-
-    this.tWeapon = mkText(layout.weaponLabel.x, layout.weaponLabel.y, 'WEAPON • BUSTER', PIXEL_FONT_PX)
-    this.root.add(this.tWeapon)
-    if (scene.textures.exists(HUD_ICONS_ATLAS.key)) {
-      const icon = hudWeaponIconPlacement(layout)
-      this.weaponIcon = scene.add.image(icon.x, icon.y, HUD_ICONS_ATLAS.key, weaponHudIconFrame('Buster')).setDisplaySize(icon.size, icon.size)
-      this.root.add(this.weaponIcon)
-    }
-
-    this.tBoss = mkText(layout.bossLabel.x, layout.bossLabel.y, 'BOSS • ???', PIXEL_FONT_PX, 1, 0)
-    this.tBoss.setVisible(this.bossBarVisible)
-    this.root.add(this.tBoss)
-
-    // In the HUD band under the boss panel: on the floor it covered the boss spawn point in most rooms.
-    this.tLives = mkText(layout.livesLabel.x, layout.livesLabel.y, 'LIVES ×03', PIXEL_FONT_PX, 1, 0)
-    this.root.add(this.tLives)
+    return this.scene.add
+      .text(x, y, value, { fontFamily: PIXEL_FONT, fontSize: `${PIXEL_FONT_PX}px`, color: '#dcf2ff' })
+      .setOrigin(originX, 0)
+      .setLetterSpacing(1)
   }
 
   setNames(playerName: string, bossName: string): void {
-    this.playerName = this.truncateLabel(playerName.toUpperCase(), 16)
-    this.bossTarget = this.truncateLabel(bossName.toUpperCase(), 16)
-    this.bossName = this.bossLabelText()
-    this.tPlayer.setText(this.playerName)
-    this.tBoss.setText(this.bossName)
+    this.tPlayer.setText(this.truncateLabel(playerName.toUpperCase(), 16))
+    this.tBoss.setText(this.truncateLabel(bossName.toUpperCase(), 16))
     this.bossPortraitFrame = bossPortraitFrameForLabel(bossName)
     this.refreshBossPortrait()
+    this.fitPlates()
   }
 
   setWeaponName(weaponName: string): void {
-    this.weaponName = `WEAPON • ${this.truncateLabel(weaponName.toUpperCase(), 16)}`
-    this.tWeapon.setText(this.weaponName)
+    this.tWeapon.setText(this.truncateLabel(weaponName.toUpperCase(), 16))
+    this.fitPlates()
   }
 
-  /** Shows the weapon's HUD icon (the Buster's for an unknown id). */
+  /** Shows the weapon's HUD icon (the Buster's for an unknown id), and the energy rail for a weapon that spends energy. */
   setWeaponIcon(weaponId: string): void {
     const frame = weaponHudIconFrame(weaponId)
     if (this.weaponIcon && this.scene.textures.get(HUD_ICONS_ATLAS.key).has(frame)) this.weaponIcon.setFrame(frame)
+    this.energyRailVisible = weaponId !== 'Buster'
+    this.gWeapon.image.setVisible(this.energyRailVisible)
   }
 
   /** Where the weapon icon is and which frame it draws (smoke 12 reads it). */
@@ -181,13 +168,12 @@ export class HUD {
 
   setWeaponColor(color?: number): void {
     this.weaponColor = typeof color === 'number' ? color : 0x58d8ff
-    this.drawChrome()
     this.updateWeapon(this.weaponSnapshot.current, this.weaponSnapshot.max)
   }
 
   setLives(n: number): void {
-    const count = Math.max(0, n)
-    this.tLives.setText(`LIVES ×${count.toString().padStart(2, '0')}`)
+    this.tLives.setText(`×${Math.max(0, n)}`)
+    this.fitPlates()
   }
 
   /** The low-HP pulse and beep state (smoke 45 reads it). */
@@ -195,8 +181,40 @@ export class HUD {
     return this.lowHp.snapshot()
   }
 
-  /** Once a frame: the pulse holds (and the bar is solid) while the world is paused, frozen or in hit-stop. */
-  private tickLowHp(_time: number, deltaMs: number): void {
+  private tick(_time: number, deltaMs: number): void {
+    this.tickLowHp(deltaMs)
+    this.drawPlayerRail(deltaMs)
+    if (this.bossBarVisible) this.drawBossRail(deltaMs)
+    this.tickVisibility(deltaMs)
+  }
+
+  /** Dialogue takes the top of the screen, so the rails step aside; a group with the hero behind it goes translucent. */
+  private tickVisibility(deltaMs: number): void {
+    const talking = Boolean(this.scene.dialogueOverlay?.isActive())
+    this.heroGroup.setVisible(!talking)
+    this.bossGroup.setVisible(!talking && this.bossBarVisible)
+    const hero = this.heroOnScreen()
+    const covers = (rects: HudRect[]) => hero !== null && rects.some((rect) => rectsOverlap(hero, rect, 2))
+    const layout = getHudLayout(GAME_WIDTH, this.playerSnapshot.max)
+    const heroRects = [layout.health.frame, this.plateRect(this.heroPlate), ...(this.energyRailVisible ? [layout.energy.frame] : [])]
+    this.heroGroup.setAlpha(nextHudAlpha(this.heroGroup.alpha, covers(heroRects), deltaMs))
+    this.bossGroup.setAlpha(nextHudAlpha(this.bossGroup.alpha, this.bossBarVisible && covers([layout.boss.frame, this.plateRect(this.bossPlate)]), deltaMs))
+  }
+
+  /** The hero's art in screen game px, or null without one. */
+  private heroOnScreen(): HudRect | null {
+    const body = this.scene.player?.active ? this.scene.player.body : null
+    if (!body) return null
+    const { scrollX, scrollY } = this.scene.cameras.main
+    return { x: body.x - scrollX - 4, y: body.y - scrollY - HERO_ART_ABOVE_BODY, width: body.width + 8, height: body.height + HERO_ART_ABOVE_BODY }
+  }
+
+  private plateRect(plate: Phaser.GameObjects.Rectangle): HudRect {
+    return { x: plate.x, y: plate.y, width: plate.width, height: plate.height }
+  }
+
+  /** The pulse holds (and the rail is solid) while the world is paused, frozen or in hit-stop. */
+  private tickLowHp(deltaMs: number): void {
     const world = (this.scene as Phaser.Scene & { physics?: { world?: { isPaused?: boolean } } }).physics?.world
     const { current, max } = this.playerSnapshot
     // Settings reads storage, so only at low HP.
@@ -206,102 +224,89 @@ export class HUD {
     if (frame.beep) AudioService.playSfx(LOW_HP_BEEP_SFX)
   }
 
-  drawBar(
-    layer: BakedGraphics,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    pct: number,
-    fillColor: number
-  ): void {
-    const clamped = Phaser.Math.Clamp(pct, 0, 1)
-    const signature = `${x},${y},${w},${h},${clamped},${fillColor},${getRenderScale().scale}`
-    if (this.drawnBars.get(layer) === signature) {
-      return
-    }
-    this.drawnBars.set(layer, signature)
+  /** Whole-pixel fills only, so a rail is the same at every render scale. Bakes when something changed. */
+  private drawRail(layer: BakedGraphics, rail: HudRail, lit: number, trail: number, fill: number, line: number): void {
+    const signature = `${rail.cells},${lit},${trail},${fill},${getRenderScale().scale}`
+    if (this.drawnRails.get(layer) === signature) return
+    this.drawnRails.set(layer, signature)
     const g = layer.graphics
+    const { frame, cell } = rail
     g.clear()
-    const inset = 3
-    const innerX = x + inset
-    const innerY = y + 2
-    const innerWidth = w - inset * 2
-    const innerHeight = Math.max(2, h - 4)
-    const cellCount = 14
-    const cellGap = 1
-    const cellWidth = (innerWidth - cellGap * (cellCount - 1)) / cellCount
-    g.fillStyle(0x020915, 0.98).fillRoundedRect(x, y, w, h, Math.floor(h / 2))
-    g.lineStyle(1, 0x4c7da8, 0.96).strokeRoundedRect(x, y, w, h, Math.floor(h / 2))
-    g.fillStyle(0x102846, 1).fillRoundedRect(innerX, innerY, innerWidth, innerHeight, Math.floor(innerHeight / 2))
-    g.fillStyle(0x173554, 0.9)
-    for (let index = 0; index < cellCount; index += 1) {
-      const cellX = innerX + index * (cellWidth + cellGap)
-      g.fillRoundedRect(cellX, innerY, cellWidth, innerHeight, Math.min(2, innerHeight / 2))
-      const filledFraction = Phaser.Math.Clamp(clamped * cellCount - index, 0, 1)
-      if (filledFraction > 0) {
-        const filledWidth = cellWidth * filledFraction
-        g.fillStyle(fillColor, 1)
-        g.fillRoundedRect(cellX, innerY, filledWidth, innerHeight, Math.min(2, filledWidth / 2, innerHeight / 2))
-        if (filledWidth > 2) {
-          g.fillStyle(0xffffff, 0.42).fillRect(cellX + 1, innerY, filledWidth - 2, 1)
-        }
-        g.fillStyle(0x173554, 0.9)
-      }
+    g.fillStyle(PLATE_COLOR, PLATE_ALPHA).fillRect(frame.x, frame.y, frame.width, frame.height)
+    g.fillStyle(line, 1)
+    g.fillRect(frame.x + 1, frame.y, frame.width - 2, 1).fillRect(frame.x + 1, frame.y + frame.height - 1, frame.width - 2, 1)
+    g.fillRect(frame.x, frame.y + 1, 1, frame.height - 2).fillRect(frame.x + frame.width - 1, frame.y + 1, 1, frame.height - 2)
+    for (let index = 0; index < rail.cells; index += 1) {
+      const color = index < lit ? fill : index < trail ? TRAIL_COLOR : EMPTY_CELL
+      const at = railCellOrigin(rail, index)
+      g.fillStyle(color, 1).fillRect(at.x, at.y, cell.width, cell.height)
+      // A lit top row gives each cell an edge; pre-blended, because the two renderers round a live alpha apart.
+      if (index < lit) g.fillStyle(blendOpaqueColor(fill, 0xffffff, 0.45), 1).fillRect(at.x, at.y, cell.width, 1)
     }
-    g.fillStyle(0x315a83, 1).fillRect(x - 2, y + 2, 2, h - 4)
-    g.fillRect(x + w, y + 2, 2, h - 4)
-    // The side accents reach 2px past the bar and strokes half a pixel past its edge.
-    layer.bake({ x: x - 3, y: y - 1, width: w + 6, height: h + 2 })
+    layer.bake(frame)
+  }
+
+  private drawEmblem(): void {
+    const { emblem } = getHudLayout(GAME_WIDTH)
+    const g = this.gEmblem.graphics
+    g.clear()
+    EMBLEM.forEach((row, y) => [...row].forEach((pixel, x) => {
+      if (pixel !== '.') g.fillStyle(pixel === 'o' ? 0xff8f7a : 0xd8303c, 1).fillRect(emblem.x + x, emblem.y + y, 1, 1)
+    }))
+    this.gEmblem.bake(emblem)
+  }
+
+  private drawPlayerRail(deltaMs = 0): void {
+    const { current, max } = this.playerSnapshot
+    const lit = litCells(current, max, healthCellCount(max))
+    this.drawRail(this.gPlayer, getHudLayout(GAME_WIDTH, max).health, lit, this.trails.player.tick(deltaMs, lit), HEALTH_COLORS[healthTone(current, max)], HERO_LINE)
+  }
+
+  private drawBossRail(deltaMs = 0): void {
+    const { current, max } = this.bossSnapshot
+    const rail = getHudLayout(GAME_WIDTH).boss
+    const hp = litCells(current, max, rail.cells)
+    const lit = this.bossBarFill === null ? hp : Math.min(hp, litCells(this.bossBarFill, 1, rail.cells))
+    const trail = this.bossBarFill === null ? this.trails.boss.tick(deltaMs, lit) : this.trails.boss.reset(lit)
+    this.drawRail(this.gBoss, rail, lit, trail, BOSS_COLOR, BOSS_LINE)
   }
 
   updatePlayerHp(cur: number, max: number): void {
+    // A new maximum rebuilds the rail; its old cells are not a hit.
+    if (max !== this.playerSnapshot.max) this.trails.player.reset(0)
     this.playerSnapshot = { current: cur, max }
-    const bar = getHudLayout(GAME_WIDTH).playerBar
-    this.drawBar(this.gPlayer, bar.x, bar.y, bar.width, bar.height, max > 0 ? cur / max : 0, 0x63ff88)
+    this.drawPlayerRail()
   }
 
   updateWeapon(cur: number, max: number): void {
     this.weaponSnapshot = { current: cur, max }
-    const bar = getHudLayout(GAME_WIDTH).weaponBar
-    this.drawBar(this.gWeapon, bar.x, bar.y, bar.width, bar.height, max > 0 ? cur / max : 0, this.weaponColor)
+    const lit = litCells(cur, max, ENERGY_CELLS)
+    this.drawRail(this.gWeapon, getHudLayout(GAME_WIDTH).energy, lit, lit, this.weaponColor, HERO_LINE)
+    this.gWeapon.image.setVisible(this.energyRailVisible)
   }
 
   updateBossHp(cur: number, max: number): void {
     this.bossSnapshot = { current: cur, max }
-    const bar = getHudLayout(GAME_WIDTH).bossBar
-    const ratio = max > 0 ? cur / max : 0
-    this.drawBar(this.gBoss, bar.x, bar.y, bar.width, bar.height, this.bossBarFill === null ? ratio : Math.min(ratio, this.bossBarFill), 0xff6677)
-    this.gBoss.image.setVisible(this.bossBarVisible)
-    this.tBoss.setVisible(this.bossBarVisible)
+    this.drawBossRail()
   }
-
-  /** The intro's bar fill (prompt 07 phase 7.2 item 4): a fraction caps the drawn bar; null draws the HP. `bossSnapshot` stays the HP. */
-  private bossBarFill: number | null = null
 
   setBossBarFill(fraction: number | null): void {
     this.bossBarFill = fraction === null ? null : Math.max(0, Math.min(1, fraction))
     this.updateBossHp(this.bossSnapshot.current, this.bossSnapshot.max)
   }
 
-  /** The whole boss panel (background, red accent, bar and name) hides as one unit until the fight starts. */
+  /** The boss rail, name and portrait hide as one unit until the fight starts. */
   setBossBarVisible(visible: boolean): void {
     this.bossBarVisible = visible
-    this.gBossChrome.image.setVisible(visible)
-    this.gBoss.image.setVisible(visible)
-    this.bossName = this.bossLabelText()
-    this.tBoss.setText(this.bossName)
-    this.tBoss.setVisible(visible)
+    this.bossGroup.setVisible(visible)
     this.refreshBossPortrait()
   }
 
   /** The portrait atlas loads on first use (the boss intro's dialogue usually has it in already). */
   private refreshBossPortrait(): void {
     const frame = this.bossPortraitFrame
-    const show = this.bossBarVisible && frame !== null
-    if (!show) {
+    if (!this.bossBarVisible || frame === null) {
       this.bossPortrait?.setVisible(false)
-      this.bossPortraitBack?.setVisible(false)
       return
     }
     if (!this.scene.textures.exists(PORTRAIT_ATLAS_KEY)) {
@@ -309,94 +314,41 @@ export class HUD {
       return
     }
     if (!this.scene.textures.get(PORTRAIT_ATLAS_KEY).has(frame)) return
-    const badge = hudBossPortraitPlacement(getHudLayout(GAME_WIDTH))
-    if (!this.bossPortrait || !this.bossPortraitBack) {
-      this.bossPortraitBack = this.scene.add.rectangle(badge.x, badge.y, badge.size, badge.size, 0x050d18, 0.92).setOrigin(0, 0).setStrokeStyle(1, 0x2b5c88, 0.9)
-      this.bossPortrait = this.scene.add.image(badge.x, badge.y, PORTRAIT_ATLAS_KEY, frame).setOrigin(0, 0).setDisplaySize(badge.size, badge.size).setName('hud-boss-portrait')
-      this.root.add([this.bossPortraitBack, this.bossPortrait])
+    const badge = getHudLayout(GAME_WIDTH).bossPortrait
+    if (!this.bossPortrait) {
+      this.bossPortrait = this.scene.add.image(badge.x, badge.y, PORTRAIT_ATLAS_KEY, frame).setOrigin(0, 0).setName('hud-boss-portrait')
+      this.bossGroup.add(this.bossPortrait)
     }
-    this.bossPortrait.setFrame(frame).setDisplaySize(badge.size, badge.size).setVisible(true)
-    this.bossPortraitBack.setVisible(true)
+    this.bossPortrait.setFrame(frame).setDisplaySize(badge.width, badge.height).setVisible(true)
   }
 
   getBossPortraitDebug(): { visible: boolean; frame: string | null } {
-    return { visible: Boolean(this.bossPortrait?.visible), frame: this.bossPortrait?.visible ? this.bossPortraitFrame : null }
+    const visible = Boolean(this.bossBarVisible && this.bossPortrait?.visible)
+    return { visible, frame: visible ? this.bossPortraitFrame : null }
   }
 
-  private bossLabelText(): string {
-    return `BOSS • ${this.bossTarget}`
-  }
-
+  /** Bakes everything again: the render scale changed, or the WebGL context came back empty. */
   resize(): void {
-    this.drawChrome()
-    this.drawBossChrome()
-    this.gBossChrome.image.setVisible(this.bossBarVisible)
-    const layout = getHudLayout(GAME_WIDTH)
-    this.tBoss.setPosition(layout.bossLabel.x, layout.bossLabel.y)
-    this.tLives.setPosition(layout.livesLabel.x, layout.livesLabel.y)
-    this.tPlayer.setPosition(layout.playerLabel.x, layout.playerLabel.y)
-    this.tWeapon.setPosition(layout.weaponLabel.x, layout.weaponLabel.y)
-    const icon = hudWeaponIconPlacement(layout)
-    this.weaponIcon?.setPosition(icon.x, icon.y)
-    this.tPlayer.setText(this.playerName)
-    this.tWeapon.setText(this.weaponName)
-    this.tBoss.setText(this.bossName)
-    this.updatePlayerHp(this.playerSnapshot.current, this.playerSnapshot.max)
+    this.drawnRails = new WeakMap()
+    this.drawEmblem()
+    this.drawPlayerRail()
     this.updateWeapon(this.weaponSnapshot.current, this.weaponSnapshot.max)
-    this.updateBossHp(this.bossSnapshot.current, this.bossSnapshot.max)
+    this.drawBossRail()
+  }
+
+  /** The lives follow the hero's name; each plate is as wide as the text on it. */
+  private fitPlates(): void {
+    // Measuring a destroyed BitmapText throws, which stopped every second stage from loading.
+    if (this.retired) return
+    const { heroLabel, bossLabel } = getHudLayout(GAME_WIDTH)
+    this.tLives.setX(Math.round(heroLabel.x + this.tPlayer.width + 5))
+    const right = Math.ceil(Math.max(this.tLives.x + this.tLives.width, this.tWeapon.x + this.tWeapon.width))
+    this.heroPlate.setPosition(heroLabel.x - 3, heroLabel.y - 2).setSize(right - heroLabel.x + 5, 21)
+    const bossWidth = Math.ceil(this.tBoss.width)
+    this.bossPlate.setPosition(bossLabel.x - bossWidth - 3, bossLabel.y - 2).setSize(bossWidth + 5, 11)
   }
 
   private truncateLabel(text: string, maxChars: number): string {
-    if (text.length <= maxChars) {
-      return text
-    }
-    return `${text.slice(0, Math.max(1, maxChars - 1))}…`
+    return text.length <= maxChars ? text : `${text.slice(0, Math.max(1, maxChars - 1))}…`
   }
-
-  private drawChrome(): void {
-    const width = GAME_WIDTH
-    const layout = getHudLayout(width)
-    const chrome = this.gChrome.graphics
-    chrome.clear()
-    chrome.fillStyle(0x030913, 0.96)
-    chrome.fillRect(0, 0, width, layout.height)
-    chrome.fillStyle(0x050d18, 0.88)
-    chrome.fillRoundedRect(layout.playerPanel.x, layout.playerPanel.y, layout.playerPanel.width, layout.playerPanel.height, 3)
-    chrome.fillRoundedRect(layout.centerPanel.x, layout.centerPanel.y, layout.centerPanel.width, layout.centerPanel.height, 3)
-    chrome.lineStyle(1, 0x2b5c88, 0.72)
-    chrome.strokeRoundedRect(layout.playerPanel.x, layout.playerPanel.y, layout.playerPanel.width, layout.playerPanel.height, 3)
-    chrome.strokeRoundedRect(layout.centerPanel.x, layout.centerPanel.y, layout.centerPanel.width, layout.centerPanel.height, 3)
-    chrome.fillStyle(0x63ff88, 0.9)
-    chrome.fillRect(layout.playerPanel.x, 10, 3, 19)
-    chrome.fillStyle(this.weaponColor, 0.9)
-    chrome.fillRect(layout.playerPanel.x, 34, 3, 17)
-    const bounds: BakeBounds = { x: 0, y: 0, width, height: layout.height }
-    this.gChrome.bake(bounds)
-  }
-
-  /** The boss panel background and its red accent: baked apart from drawChrome so setBossBarVisible can hide it as one unit. */
-  private drawBossChrome(): void {
-    const layout = getHudLayout(GAME_WIDTH)
-    const chrome = this.gBossChrome.graphics
-    chrome.clear()
-    chrome.fillStyle(0x050d18, 0.88)
-    chrome.fillRoundedRect(layout.bossPanel.x, layout.bossPanel.y, layout.bossPanel.width, layout.bossPanel.height, 3)
-    chrome.lineStyle(1, 0x2b5c88, 0.72)
-    chrome.strokeRoundedRect(layout.bossPanel.x, layout.bossPanel.y, layout.bossPanel.width, layout.bossPanel.height, 3)
-    chrome.fillStyle(0xff6677, 0.9)
-    chrome.fillRect(layout.bossPanel.x + layout.bossPanel.width - 3, 10, 3, 19)
-    const bounds: BakeBounds = {
-      x: layout.bossPanel.x - 2,
-      y: layout.bossPanel.y - 2,
-      width: layout.bossPanel.width + 4,
-      height: layout.bossPanel.height + 4
-    }
-    this.gBossChrome.bake(bounds)
-  }
-}
-
-/** The weapon icon: 12 game px (an 18px cell), right-aligned to the weapon bar, between the WEAPON label row and the bar. */
-export function hudWeaponIconPlacement(layout: Pick<ReturnType<typeof getHudLayout>, 'weaponBar' | 'weaponLabel'>): { x: number; y: number; size: number } {
-  const size = 12
-  return { x: layout.weaponBar.x + layout.weaponBar.width - size / 2, y: layout.weaponBar.y - size / 2 - 0.5, size }
 }

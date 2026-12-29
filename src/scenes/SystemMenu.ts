@@ -59,6 +59,8 @@ export class SystemMenu extends Phaser.Scene {
 
     const { width, height } = GAME_SIZE
     const isGame = this.sourceSceneKey === 'Game'
+    AudioService.setMusicDuck('pause', true)
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => AudioService.setMusicDuck('pause', false))
     const panelWidth = isGame ? 340 : 278
     const statusHeight = isGame ? 20 : 0
     const panelHeight = Math.min(height - 14, Math.max(176, 74 + this.options.length * 19 + statusHeight))

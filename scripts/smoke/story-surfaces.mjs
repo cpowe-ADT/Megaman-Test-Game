@@ -58,11 +58,10 @@ export async function runPrologueFlowScenario(name, { outputDir, storyUrl, readS
     await page.goto(storyUrl)
     await waitForState(page, (state) => state.scene === 'Title')
     await tapKey(page, 'Enter')
-    await waitForState(page, (state) => state.scene === 'NewCampaign')
-    await advanceFrames(page, 3)
+    await waitForState(page, (state) => state.scene === 'NewCampaign' && state.newCampaign?.confirmArmed === true)
     await tapKey(page, 'Enter')
     const prologue = await waitForState(page, (state) => state.scene === 'Prologue' && state.prologue?.pageCount > 0)
-    assert.equal(prologue.prologue.pageCount, 7)
+    assert.equal(prologue.prologue.pageCount, 4)
     assert.equal(prologue.prologue.pageIndex, 0)
     assert.equal(prologue.prologue.panel, 'prologue_city', 'part 12i: the city panel behind the first page')
     await capture('prologue-page-1')
@@ -70,7 +69,7 @@ export async function runPrologueFlowScenario(name, { outputDir, storyUrl, readS
     await tapKey(page, 'Enter')
     const advanced = await waitForState(page, (state) => state.prologue?.pageIndex === 2)
     assert.equal(advanced.prologue.sequenceId, 'prologue')
-    assert.equal(advanced.prologue.panel, 'prologue_override')
+    assert.equal(advanced.prologue.panel, 'prologue_hangar')
     await page.evaluate(() => window.narrativeDebug?.skip?.())
     const card = await waitForState(page, (state) => state.scene === 'Game' && state.stageIntro?.phase === 'card', 8000)
     assert.equal(card.stageRuntime.stageId, 'tutorial_sentinel')
@@ -110,12 +109,14 @@ export async function runPrologueFlowScenario(name, { outputDir, storyUrl, readS
   } finally { await browser.close() }
 }
 
-// The ticker's wrapped text must stay inside its lane, the lane inside the 448x252 frame and below the HUD band.
+// The ticker's wrapped text must stay inside its lane, the lane inside the 448x252 frame and clear of the HUD rails.
 function assertTickerInBounds(state, label) {
   const bounds = state.ticker?.bounds
   assert.ok(bounds, `${label}: ticker bounds reported`)
   assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 448, `${label}: lane inside the frame horizontally`)
-  assert.ok(bounds.y >= 58 && bounds.y + bounds.height <= 252, `${label}: lane below the HUD band and above the frame bottom`)
+  // V11-10: the lane sits between the HUD's rails (hudLayout: x 8..32 and 428..440), not under a 58 px band.
+  assert.ok(bounds.y >= 8 && bounds.x >= 32 && bounds.x + bounds.width <= 428, `${label}: lane clear of the HUD rails`)
+  assert.ok(bounds.y + bounds.height <= 252, `${label}: lane above the frame bottom`)
   assert.ok(bounds.textRight <= bounds.x + bounds.width - 4, `${label}: text ends inside the lane (right ${bounds.textRight})`)
   assert.ok(bounds.textBottom <= bounds.y + bounds.height, `${label}: text ends inside the lane (bottom ${bounds.textBottom})`)
 }
@@ -141,7 +142,7 @@ export async function runRadioTickerScenario(name, { outputDir, storyUrl, readSt
     const afterCross = JSON.parse(fs.readFileSync(path.join(dir, 'state-after-cross.json'), 'utf8'))
     assert.equal(afterCross.stageRuntime.checkpointIndex, 1)
     assert.equal(afterCross.ticker.kind, 'toast')
-    assert.equal(afterCross.ticker.text, 'Checkpoint 2')
+    assert.equal(afterCross.ticker.text, 'CHECKPOINT')
     assert.ok(afterCross.ticker.queued >= 2, 'radio lines queue behind the checkpoint toast')
     assert.ok(afterCross.save.storyFlags.includes('pyro_maw_radio'))
     const iona = await waitForState(page, (state) => state.ticker?.kind === 'radio' && /iona/i.test(state.ticker.speaker ?? ''), 9000)
@@ -338,6 +339,7 @@ export async function runStoryTriggersScenario(name, { outputDir, storyUrl, read
     const first = await waitForState(page, (state) => state.scene === 'GameOver' && Boolean(state.gameOver?.line), 8000)
     await capture('game-over-1')
     assert.ok(first.gameOver.remainingMs > 1000, `the countdown is running (${first.gameOver.remainingMs} ms left)`)
+    assert.ok(first.gameOver.readMs > 0 && first.gameOver.remainingMs === 5000, 'the countdown waits until the line has been read')
     assert.equal(first.gameOver.line.speakerId, 'omega_core')
     assert.equal(first.gameOver.line.index, 0)
     assert.equal(first.gameOver.line.text, authored('game_over', 0))

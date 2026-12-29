@@ -451,85 +451,96 @@ export function getStageBackgroundDefinition(stageId: string): StageBackgroundDe
   switch (stageId) {
     case 'tutorial_sentinel':
       // Drill Hangar (6.P): far skyline 192px tall and drill rigs 144px tall, both bottom-aligned on the 252px
-      // frame and tinted well below the tiles (STOP 6.P captures: navy on navy hid the ledges and catwalks).
+      // frame. The PNGs are graded behind the play layer (scripts/sprites/grade_v11.py, V11-11), so the runtime tint is
+      // light; before v1.1 a tint of about half value did that job and took the districts' colour with it.
       return {
         baseColor: '#0E1622',
+        accentColor: 0x4a6594,
         layers: [
-          { key: 'bg_relay_far', scrollFactorX: 0.08, y: 60, tint: 0x6f7b96 },
-          { key: 'bg_relay_mid', scrollFactorX: 0.28, y: 108, tint: 0x55607c }
+          { key: 'bg_relay_far', scrollFactorX: 0.08, y: 60, tint: 0xeceef4 },
+          { key: 'bg_relay_mid', scrollFactorX: 0.28, y: 108, tint: 0xd6d8e2 }
         ]
       }
     case 'pyro_maw':
-      // Heat Works (finish plan): smokestack skyline and foundry gantries, tinted well below the tiles.
+      // Heat Works (finish plan): smokestack skyline and foundry gantries.
       return {
         baseColor: '#180D0B',
+        accentColor: 0x8a5240,
         layers: [
-          { key: 'bg_pyro_far', scrollFactorX: 0.08, y: 60, tint: 0x8a7a72 },
-          { key: 'bg_pyro_mid', scrollFactorX: 0.28, y: 108, tint: 0x6e5c56 }
+          { key: 'bg_pyro_far', scrollFactorX: 0.08, y: 60, tint: 0xeceef4 },
+          { key: 'bg_pyro_mid', scrollFactorX: 0.28, y: 108, tint: 0xd6d8e2 }
         ]
       }
     case 'tide_reaver':
       return {
         baseColor: '#081622',
+        accentColor: 0x3f7f96,
         layers: [
-          { key: 'bg_tide_far', scrollFactorX: 0.08, y: 60, tint: 0x8c8c98 },
-          { key: 'bg_tide_mid', scrollFactorX: 0.28, y: 108, tint: 0x6c6c78 }
+          { key: 'bg_tide_far', scrollFactorX: 0.08, y: 60, tint: 0xeceef4 },
+          { key: 'bg_tide_mid', scrollFactorX: 0.28, y: 108, tint: 0xd6d8e2 }
         ]
       }
     case 'volt_hopper':
       return {
         baseColor: '#0C1020',
+        accentColor: 0x6a62b0,
         layers: [
-          { key: 'bg_volt_far', scrollFactorX: 0.08, y: 60, tint: 0x8c8c98 },
-          { key: 'bg_volt_mid', scrollFactorX: 0.28, y: 108, tint: 0x6c6c78 }
+          { key: 'bg_volt_far', scrollFactorX: 0.08, y: 60, tint: 0xeceef4 },
+          { key: 'bg_volt_mid', scrollFactorX: 0.28, y: 108, tint: 0xd6d8e2 }
         ]
       }
     case 'basalt_titan':
       return {
         baseColor: '#15100C',
+        accentColor: 0x86684e,
         layers: [
-          { key: 'bg_basalt_far', scrollFactorX: 0.08, y: 60, tint: 0x8c8c98 },
-          { key: 'bg_basalt_mid', scrollFactorX: 0.28, y: 108, tint: 0x6c6c78 }
+          { key: 'bg_basalt_far', scrollFactorX: 0.08, y: 60, tint: 0xeceef4 },
+          { key: 'bg_basalt_mid', scrollFactorX: 0.28, y: 108, tint: 0xd6d8e2 }
         ]
       }
     case 'ferro_blade':
       return {
         baseColor: '#12131A',
+        accentColor: 0x74768c,
         layers: [
-          { key: 'bg_ferro_far', scrollFactorX: 0.08, y: 60, tint: 0x8c8c98 },
-          { key: 'bg_ferro_mid', scrollFactorX: 0.28, y: 108, tint: 0x6c6c78 }
+          { key: 'bg_ferro_far', scrollFactorX: 0.08, y: 60, tint: 0xeceef4 },
+          { key: 'bg_ferro_mid', scrollFactorX: 0.28, y: 108, tint: 0xd6d8e2 }
         ]
       }
     case 'mire_wraith':
       return {
         baseColor: '#0D140F',
+        accentColor: 0x4f8a5c,
         layers: [
-          { key: 'bg_mire_far', scrollFactorX: 0.08, y: 60, tint: 0x8c8c98 },
-          { key: 'bg_mire_mid', scrollFactorX: 0.28, y: 108, tint: 0x6c6c78 }
+          { key: 'bg_mire_far', scrollFactorX: 0.08, y: 60, tint: 0xeceef4 },
+          { key: 'bg_mire_mid', scrollFactorX: 0.28, y: 108, tint: 0xd6d8e2 }
         ]
       }
     case 'gale_vixen':
       return {
         baseColor: '#0D1520',
+        accentColor: 0x5f86ac,
         layers: [
-          { key: 'bg_gale_far', scrollFactorX: 0.08, y: 60, tint: 0x8c8c98 },
-          { key: 'bg_gale_mid', scrollFactorX: 0.28, y: 108, tint: 0x6c6c78 }
+          { key: 'bg_gale_far', scrollFactorX: 0.08, y: 60, tint: 0xeceef4 },
+          { key: 'bg_gale_mid', scrollFactorX: 0.28, y: 108, tint: 0xd6d8e2 }
         ]
       }
     case 'glacier_ronin':
       return {
         baseColor: '#0C1420',
+        accentColor: 0x6a92bc,
         layers: [
-          { key: 'bg_glacier_far', scrollFactorX: 0.08, y: 60, tint: 0x8c8c98 },
-          { key: 'bg_glacier_mid', scrollFactorX: 0.28, y: 108, tint: 0x6c6c78 }
+          { key: 'bg_glacier_far', scrollFactorX: 0.08, y: 60, tint: 0xeceef4 },
+          { key: 'bg_glacier_mid', scrollFactorX: 0.28, y: 108, tint: 0xd6d8e2 }
         ]
       }
     case 'omega_fortress':
       return {
         baseColor: '#100B18',
+        accentColor: 0x7a4fa6,
         layers: [
-          { key: 'bg_omega_far', scrollFactorX: 0.08, y: 60, tint: 0x8c8c98 },
-          { key: 'bg_omega_mid', scrollFactorX: 0.28, y: 108, tint: 0x6c6c78 }
+          { key: 'bg_omega_far', scrollFactorX: 0.08, y: 60, tint: 0xeceef4 },
+          { key: 'bg_omega_mid', scrollFactorX: 0.28, y: 108, tint: 0xd6d8e2 }
         ]
       }
     default:

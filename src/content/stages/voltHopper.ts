@@ -87,11 +87,11 @@ const FULL_SPEED: HazardTiming = { onMs: 800, offMs: 1000 }
 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and turrets use their own y. */
 const standingOn = (top: number) => top - 51
-/** Brief and prompt 02: every placement spawns at least 448px before its x (camera-relative). */
-const SPAWN_AHEAD = 452
+/** A laser eye's own y so its lane crosses a hero standing on `top`: a jump clears it, a dash ducks under. */
+const laneOver = (top: number) => top - 26
 
-function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, retireAfter = 200, patrol?: [number, number]): EnemyLevelMarker {
-  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1], spawnTriggerX: x - SPAWN_AHEAD, retireTriggerX: x + retireAfter }
+function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -117,6 +117,10 @@ export const VOLT_HOPPER_FLOOR_GAPS: FloorGap[] = [
   { x: 816, width: 64 },
   { x: 1024, width: 160 },
   { x: 1984, width: 80 },
+  // V11-14: the master's bays 2 and 3 are pits under their swap pairs (bay 1 keeps its floor and rails as the
+  // safe lesson): a plain jump does not clear 264px, so the platform is the route.
+  { x: 3976, width: 264 },
+  { x: 4264, width: 264 },
   { x: 5600, width: 64 }
 ]
 
@@ -132,6 +136,9 @@ export const VOLT_HOPPER_HAZARDS: StageHazardDefinition[] = [
 export const VOLT_MASTER_PYLONS = [3664, 3952, 4240, 4528]
 const PYLON_WIDTH = 24
 const PYLON_TOP = 200
+/** Bay 3's lanes: a 16px step up from the pylon top and a 60px climb to the high one. */
+const BAY3_LOW = 184
+const BAY3_HIGH = 140
 const masterBays = VOLT_MASTER_PYLONS.slice(0, -1).map((left, index) => ({ left: left + PYLON_WIDTH, right: VOLT_MASTER_PYLONS[index + 1] }))
 
 export const VOLT_HOPPER_PLATFORMS: StagePlatformDefinition[] = [
@@ -148,6 +155,13 @@ export const VOLT_HOPPER_PLATFORMS: StagePlatformDefinition[] = [
   wall('volt_heart_wall_left', 2304, 2320, 56, 172),
   wall('volt_heart_wall_right', 2368, 2384, 56, 172),
   ledge('volt_heart_ledge', 2320, 2368, 60),
+  // V11-14/15: the route climbs the heart room on a carry lift to a deck over the yard (a rail on it), then drops
+  // to the dock. A wall closes the floor under the deck, so the climb is the way on (it is 136px: no plain jump).
+  // The pillar keeps the heart a wall-kick secret: nothing on the lift's side can be jumped across it.
+  wall('volt_heart_pillar', 2392, 2408, -130, 172),
+  { id: 'volt_heart_lift', x: 2440, y: 220, width: 48, type: 'oneWay', color: CATWALK, motion: { toY: 84, duration: 2200, dwellMs: 700 } },
+  ledge('volt_heart_deck', 2464, 2552, 80),
+  wall('volt_heart_closure', 2516, 2540, 100),
   block('volt_yard_dock', 2560, 2640, 204),
   // Mid-boss: the socket between the rail pairs.
   block('volt_mid_socket', 2904, 2968, 212),
@@ -171,21 +185,22 @@ export const VOLT_HOPPER_RAILS: TimedRailGroupDefinition[] = [
   { id: 'volt_intro_rail', rails: [{ id: 'volt_rail_intro', x: 316, y: FLOOR }], timing: IDLE },
   { id: 'volt_teach_rails', rails: [...railRun('volt_rail_teach_a', 480, 592, 2), ...railRun('volt_rail_teach_b', 640, 752, 2)], timing: VOLT_RAIL_BEAT },
   { id: 'volt_bay_rails', rails: railRun('volt_rail_bay', 1464, 1720, 4), timing: VOLT_RAIL_BEAT },
+  { id: 'volt_deck_rails', rails: railRun('volt_rail_deck', 2492, 2524, 1, 80), timing: VOLT_RAIL_BEAT },
   { id: 'volt_midboss_rails', rails: [...railRun('volt_rail_mid_a', 2792, 2904, 2), ...railRun('volt_rail_mid_b', 2968, 3080, 2)], timing: MIDBOSS },
-  { id: 'volt_master_rails', rails: masterBays.flatMap((bay, index) => railRun(`volt_rail_master_${index + 1}`, bay.left, bay.right, 4)), timing: VOLT_RAIL_BEAT },
+  { id: 'volt_master_rails', rails: masterBays.slice(0, 1).flatMap((bay, index) => railRun(`volt_rail_master_${index + 1}`, bay.left, bay.right, 4)), timing: VOLT_RAIL_BEAT },
   { id: 'volt_lane_rails', rails: [...railRun('volt_rail_lane_a', 5168, 5280, 2), ...railRun('volt_rail_lane_b', 5328, 5440, 2)], timing: FULL_SPEED },
   // Pits over the biome's hazard: rails on each pit floor cycle with the grid but carry no damage box (the fall kills).
   { id: 'volt_pit_rails', rails: VOLT_HOPPER_FLOOR_GAPS.map((gap) => ({ id: `volt_rail_pit_${gap.x}`, x: gap.x + gap.width / 2, y: BOTTOM, width: gap.width })), timing: VOLT_RAIL_BEAT, live: false }
 ]
 
 /** A swap pair spanning `left`-`right`: stations 8px in from each end, lanes at `lowTop` and `highTop`. */
-function swapPair(id: string, left: number, right: number, lowTop: number, highTop: number): LaneSwapDefinition {
+function swapPair(id: string, left: number, right: number, lowTop: number, highTop: number, phaseMs = 0): LaneSwapDefinition {
   return {
     id,
     stations: [left + 8 + 28, right - 8 - 28],
     lanes: [{ id: `${id}_low`, top: lowTop }, { id: `${id}_high`, top: highTop }],
     width: 56,
-    timing: VOLT_SWAP_BEAT
+    timing: phaseMs ? { ...VOLT_SWAP_BEAT, phaseMs } : VOLT_SWAP_BEAT
   }
 }
 
@@ -193,7 +208,11 @@ export const VOLT_HOPPER_LANE_SWAPS: LaneSwapDefinition[] = [
   // Teach: a ferry over the widest pit (its stations over the rims), both lanes a hop above the floor.
   { ...swapPair('volt_ferry', 1024, 1184, 212, 180), stations: [1052, 1156] },
   swapPair('volt_bay_swap', 1464, 1720, PYLON_TOP, 164),
-  ...masterBays.map((bay, index) => swapPair(`volt_master_swap_${index + 1}`, bay.left, bay.right, PYLON_TOP, 164))
+  // Bay 1 is the lesson (rails arc under the ride); bays 2 and 3 span pits. Bay 3 is a twist: its lanes ride higher
+  // and its swap runs half a beat behind, so the platform that carried the hero over bay 2 is not the one waiting.
+  swapPair('volt_master_swap_1', masterBays[0].left, masterBays[0].right, PYLON_TOP, 164),
+  swapPair('volt_master_swap_2', masterBays[1].left, masterBays[1].right, PYLON_TOP, 164),
+  swapPair('volt_master_swap_3', masterBays[2].left, masterBays[2].right, BAY3_LOW, BAY3_HIGH, 1500)
 ]
 
 export const VOLT_HOPPER_BREAKABLE_WALLS: BreakableWallDefinition[] = [
@@ -219,31 +238,31 @@ export const VOLT_HOPPER_LOCATION_ANCHORS: LocationAnchors = {
 }
 
 /**
- * 20 placements: the brief's five families (19) and the mini-boss. Each spawns 452px before its x (off
- * camera) and retires behind. The twins spawn while the hero is still in the yard and fight over the rails
+ * 20 placements: the brief's five families (19) and the mini-boss. The camera streams each in a
+ * screen ahead (`markerStreaming.ts`). The twins spawn while the hero is still in the yard and fight over the rails
  * inside the locked room (twin 0 perches at the marker, twin 1 at the patrol's far end).
  */
 export const VOLT_HOPPER_ENEMIES: EnemyLevelMarker[] = [
   enemy('volt_teach_hopper', 'enemy_shock_hopper', 616, standingOn(212)),
   enemy('volt_teach_drone', 'enemy_shield_drone', 960, 132),
-  enemy('volt_ferry_eye', 'enemy_laser_eye', 1250, 150),
-  enemy('volt_ferry_hopper', 'enemy_shock_hopper', 1310, standingOn(FLOOR)),
-  enemy('volt_bay_drone', 'enemy_shield_drone', 1590, 124),
-  enemy('volt_bay_eye', 'enemy_laser_eye', 1732, 150),
+  enemy('volt_ferry_eye', 'enemy_laser_eye', 1250, laneOver(212)),
+  enemy('volt_ferry_hopper', 'enemy_shock_hopper', 1240, standingOn(FLOOR), [1210, 1270]),
+  enemy('volt_bay_drone', 'enemy_shield_drone', 1632, 124, [1582, 1682]),
+  enemy('volt_bay_eye', 'enemy_laser_eye', 1732, laneOver(164)),
   enemy('volt_yard_bouncer_a', 'enemy_bouncer', 1880, standingOn(FLOOR)),
   enemy('volt_yard_hopper', 'enemy_shock_hopper', 2140, standingOn(FLOOR)),
-  enemy('volt_yard_bouncer_b', 'enemy_bouncer', 2456, standingOn(FLOOR)),
+  enemy('volt_yard_bouncer_b', 'enemy_bouncer', 2340, standingOn(FLOOR)),
   enemy('volt_yard_rocket_a', 'enemy_rocket_bot', 2600, standingOn(204)),
   enemy('volt_yard_rocket_b', 'enemy_rocket_bot', 2664, standingOn(FLOOR)),
-  enemy('volt_mid_twins', 'sentry_twin', 2808, 136, 420, [2808, 3048]),
-  enemy('volt_secret_drone', 'enemy_shield_drone', 3330, 120),
-  enemy('volt_master_eye_1', 'enemy_laser_eye', 3964, 150),
+  enemy('volt_mid_twins', 'sentry_twin', 2808, 136, [2808, 3048]),
+  enemy('volt_secret_drone', 'enemy_shield_drone', 3424, 120, [3374, 3474]),
+  enemy('volt_master_eye_1', 'enemy_laser_eye', 3964, laneOver(164)),
   enemy('volt_master_drone', 'enemy_shield_drone', 4110, 112),
-  enemy('volt_master_eye_2', 'enemy_laser_eye', 4252, 150),
+  enemy('volt_master_eye_2', 'enemy_laser_eye', 4252, laneOver(BAY3_HIGH)),
   enemy('volt_master_hopper', 'enemy_shock_hopper', 4820, standingOn(FLOOR)),
   enemy('volt_pre_hopper', 'enemy_shock_hopper', 4990, standingOn(FLOOR)),
   enemy('volt_pre_bouncer', 'enemy_bouncer', 5304, standingOn(212)),
-  enemy('volt_pre_rocket', 'enemy_rocket_bot', 5540, standingOn(FLOOR))
+  enemy('volt_pre_rocket', 'enemy_rocket_bot', 5512, standingOn(FLOOR), [5500, 5524])
 ]
 
 /**

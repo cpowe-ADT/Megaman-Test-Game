@@ -1,68 +1,121 @@
+/** Where the HUD rails sit and what their cells show (V11-10): pure game-pixel maths for `HUD.ts`, no Phaser. */
 export type HudRect = { x: number; y: number; width: number; height: number }
 
+/** A vertical rail: the frame, then `cells` cells of `cell` size every `pitch` px; the bottom cell is the last point lost. */
+export type HudRail = { frame: HudRect; cell: { width: number; height: number }; pitch: number; cells: number }
+
 export type HudLayout = {
-  height: number
-  playerPanel: HudRect
-  centerPanel: HudRect
-  bossPanel: HudRect
-  playerBar: HudRect
-  weaponBar: HudRect
-  bossBar: HudRect
-  playerLabel: { x: number; y: number }
+  emblem: HudRect
+  weaponIcon: HudRect
+  heroLabel: { x: number; y: number }
   weaponLabel: { x: number; y: number }
+  health: HudRail
+  energy: HudRail
+  bossPortrait: HudRect
+  /** Right-aligned beside the portrait. */
   bossLabel: { x: number; y: number }
-  /** Right-aligned under the boss panel, inside the HUD band (it used to sit on the playfield floor). */
-  livesLabel: { x: number; y: number }
+  /** Right-aligned under the boss name: the phase, the attack or the hit result, two lines at most. */
+  statusLabel: { x: number; y: number }
+  boss: HudRail
 }
 
-/** The phase label's fixed box (64x24 at 7px font) fit two short lines comfortably; wider strings need to wrap. */
-const DISTRICT_LABEL_MAX_CHARS_PER_LINE = 10
+/** Over the world, its gates and tall art (all under depth 10); under the pause cover (900), toasts (3000) and dialogue (20000). */
+export const HUD_DEPTH = 880
+/** The most health cells a rail draws: the hero's largest maximum. Past it a cell is a share, not a point. */
+export const HEALTH_CELLS_MAX = 24
+export const ENERGY_CELLS = 14
+export const BOSS_CELLS = 28
+/** Lost cells stay white this long, then drain one cell at a time. */
+export const TRAIL_HOLD_MS = 200
+export const TRAIL_DRAIN_MS_PER_CELL = 40
+/** Rails and labels drop to this alpha while the hero stands behind them. */
+export const HUD_FADED_ALPHA = 0.3
 
-/**
- * Formats a stage district for the centre HUD label: upper case, wrapped onto its own line only when
- * the whole name does not fit one. Always returns exactly one line break (a second, possibly empty,
- * line), matching the fixed two-line box the label was laid out for.
- */
-export function formatDistrictLabel(district: string): string {
-  const words = district.trim().split(/\s+/).filter(Boolean)
-  if (words.length === 0) {
-    return '\n'
-  }
+/** Frame thickness plus padding on each side of the cells. */
+const RAIL_INSET = 2
 
-  let line1 = ''
-  let index = 0
-  while (index < words.length) {
-    const candidate = line1 ? `${line1} ${words[index]}` : words[index]
-    if (line1 === '' || candidate.length <= DISTRICT_LABEL_MAX_CHARS_PER_LINE) {
-      line1 = candidate
-      index += 1
-    } else {
-      break
-    }
-  }
-
-  const line2 = words.slice(index).join(' ')
-  return `${line1.toUpperCase()}\n${line2.toUpperCase()}`
+function rail(x: number, y: number, cell: { width: number; height: number }, pitch: number, cells: number): HudRail {
+  const height = cells * pitch - (pitch - cell.height) + RAIL_INSET * 2
+  return { frame: { x, y, width: cell.width + RAIL_INSET * 2, height }, cell, pitch, cells }
 }
 
-export function getHudLayout(viewWidth: number): HudLayout {
-  const panelWidth = 176
-  const panelX = 10
-  const barX = 19
-  const barWidth = 158
-  const bossPanelX = viewWidth - panelX - panelWidth
+/** One cell is one hit point up to `HEALTH_CELLS_MAX`. */
+export function healthCellCount(maxHp: number): number {
+  return Math.min(HEALTH_CELLS_MAX, Math.max(1, Math.round(maxHp) || 1))
+}
 
+export function getHudLayout(viewWidth: number, maxHp = 8): HudLayout {
   return {
-    height: 58,
-    playerPanel: { x: panelX, y: 4, width: panelWidth, height: 51 },
-    centerPanel: { x: viewWidth / 2 - 34, y: 4, width: 68, height: 31 },
-    bossPanel: { x: bossPanelX, y: 4, width: panelWidth, height: 31 },
-    playerBar: { x: barX, y: 20, width: barWidth, height: 10 },
-    weaponBar: { x: barX, y: 43, width: barWidth, height: 9 },
-    bossBar: { x: bossPanelX + 9, y: 20, width: barWidth, height: 10 },
-    playerLabel: { x: barX, y: 8 },
-    weaponLabel: { x: barX, y: 31 },
-    bossLabel: { x: viewWidth - barX, y: 8 },
-    livesLabel: { x: viewWidth - barX, y: 40 }
+    emblem: { x: 8, y: 8, width: 12, height: 12 },
+    weaponIcon: { x: 22, y: 8, width: 12, height: 12 },
+    heroLabel: { x: 38, y: 7 },
+    weaponLabel: { x: 38, y: 17 },
+    health: rail(8, 22, { width: 8, height: 3 }, 4, healthCellCount(maxHp)),
+    energy: rail(24, 22, { width: 4, height: 3 }, 4, ENERGY_CELLS),
+    bossPortrait: { x: viewWidth - 24, y: 6, width: 16, height: 16 },
+    bossLabel: { x: viewWidth - 28, y: 7 },
+    statusLabel: { x: viewWidth - 28, y: 18 },
+    boss: rail(viewWidth - 20, 24, { width: 8, height: 2 }, 3, BOSS_CELLS)
   }
+}
+
+/** Top-left of cell `index`, counted from the bottom of the rail. */
+export function railCellOrigin(target: HudRail, index: number): { x: number; y: number } {
+  return {
+    x: target.frame.x + RAIL_INSET,
+    y: target.frame.y + target.frame.height - RAIL_INSET - target.cell.height - index * target.pitch
+  }
+}
+
+/** Lit cells: a share of the maximum, rounded up, so the last sliver of health still shows a cell. */
+export function litCells(value: number, max: number, cells: number): number {
+  if (!(max > 0) || !(value > 0)) return 0
+  // The epsilon keeps 3 of 24 at three cells when the division lands a hair over.
+  return Math.min(cells, Math.max(1, Math.ceil((value / max) * cells - 1e-6)))
+}
+
+export type HealthTone = 'good' | 'warn' | 'danger'
+
+/** Amber at half, red at a quarter. */
+export function healthTone(value: number, max: number): HealthTone {
+  const share = max > 0 ? value / max : 0
+  return share <= 0.25 ? 'danger' : share <= 0.5 ? 'warn' : 'good'
+}
+
+/** The white cells a hit leaves behind: held, then drained; a heal or a reset catches up at once. */
+export class RailTrail {
+  private shown = 0
+  private holdMs = 0
+  private drainMs = 0
+
+  /** Cells the trail reaches (never fewer than `lit`). */
+  tick(deltaMs: number, lit: number): number {
+    if (lit >= this.shown) return this.reset(lit)
+    if (this.holdMs < TRAIL_HOLD_MS) {
+      this.holdMs += deltaMs
+      return this.shown
+    }
+    this.drainMs += deltaMs
+    const drained = Math.floor(this.drainMs / TRAIL_DRAIN_MS_PER_CELL)
+    this.drainMs -= drained * TRAIL_DRAIN_MS_PER_CELL
+    this.shown = Math.max(lit, this.shown - drained)
+    return this.shown
+  }
+
+  reset(lit: number): number {
+    this.shown = lit
+    this.holdMs = 0
+    this.drainMs = 0
+    return lit
+  }
+}
+
+export function rectsOverlap(a: HudRect, b: HudRect, pad = 0): boolean {
+  return a.x - pad < b.x + b.width && a.x + a.width + pad > b.x && a.y - pad < b.y + b.height && a.y + a.height + pad > b.y
+}
+
+/** Alpha one frame later: full with nothing behind the group, `HUD_FADED_ALPHA` with the hero there; about 150 ms either way. */
+export function nextHudAlpha(alpha: number, covered: boolean, deltaMs: number): number {
+  const step = Math.max(0, deltaMs) / 200
+  return covered ? Math.max(HUD_FADED_ALPHA, alpha - step) : Math.min(1, alpha + step)
 }

@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   test-and-build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       # Full history: agents:check verifies that ledger rows cite commits on this branch (D-011).
@@ -45,10 +45,12 @@ jobs:
       startsWith(github.ref, 'refs/tags/v') ||
       (github.event_name == 'pull_request' && github.base_ref == 'main')
     needs: test-and-build
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     env:
       SMOKE_PORT: '4400'
+      # The hosted runner draws in software: a check that takes 40 s here can take over 120 s there.
+      SMOKE_SCENARIO_TIMEOUT_MS: '300000'
       SMOKE_TIER: ${{ (github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && 'full' || 'fast' }}
     steps:
       - uses: actions/checkout@v4

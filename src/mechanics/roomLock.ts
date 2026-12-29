@@ -245,7 +245,7 @@ export function roomLockKeyHint(input: RoomLockInput, bindings: InputBindings): 
     case 'dash':
       return `DASH: ${key('dash')}`
     case 'wall_jump':
-      return 'WALL: JUMP OFF THE WALL'
+      return `WALL JUMP: ${key('jump')}`
     case 'charge':
       return `HOLD ${key('shoot')} TO CHARGE`
     case 'saber':

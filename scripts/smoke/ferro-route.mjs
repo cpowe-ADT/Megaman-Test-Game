@@ -103,6 +103,9 @@ export async function runFerroRouteScenario(name, { outputDir, storyUrl, readSta
       let minY = game.player.y
       let maxX = game.player.x
       let minHp = game.playerHp
+      let lastHp = game.playerHp
+      const path = [] // returned only when the drive ends in a death
+      let hits = 0 // frames that lost health: a beaten enemy's drop can heal, so end HP alone says nothing
       let left = false
       let groundedFor = 0
       let released = true
@@ -153,12 +156,16 @@ export async function runFerroRouteScenario(name, { outputDir, storyUrl, readSta
         minY = Math.min(minY, game.player.y)
         maxX = Math.max(maxX, game.player.x)
         minHp = Math.min(minHp, game.playerHp)
+        if (game.playerHp < lastHp) hits += 1
+        lastHp = game.playerHp
+        const body = game.player.body
+        path.push([frames, Math.round(game.player.x), Math.round(game.player.y), Math.round(body.velocity.x), Math.round(body.velocity.y), `${body.blocked.down ? 'D' : ''}${body.blocked.right ? 'R' : ''}${body.blocked.left ? 'L' : ''}${body.enable ? '' : 'off'}${body.checkCollision.none ? 'none' : ''}`, game.newPlayerRuntime?.getDebugState?.()?.locomotion?.state ?? null])
         const env = game.data.get('stageMechanics')?.getDebugState?.().heroEnvironment
         if (env?.beltId) rode.add(env.beltId)
         for (const id of env?.zoneIds ?? []) zones.add(id)
       }
       window.stageDebug.replayInputs([{ frame: 0, held: [] }, { frame: 1, held: [] }])
-      return { frames, x: Math.round(game.player.x), y: Math.round(game.player.y), minY: Math.round(minY * 10) / 10, maxX: Math.round(maxX), hp: game.playerHp, minHp, rode: [...rode], zones: [...zones], cleared: [...cleared], log }
+      return { frames, x: Math.round(game.player.x), y: Math.round(game.player.y), minY: Math.round(minY * 10) / 10, maxX: Math.round(maxX), hp: game.playerHp, minHp, hits, rode: [...rode], zones: [...zones], cleared: [...cleared], log, ...(game.playerHp <= 0 ? { path } : {}) }
     }
   }, plan)
   const standing = (label, timeout = 8000) => waitForState(page, (next) => next.playerState?.hp > 0 && next.newPlayer?.locomotion?.grounded === true, timeout, label)
@@ -189,7 +196,7 @@ export async function runFerroRouteScenario(name, { outputDir, storyUrl, readSta
     evidence.walkTeach = walkTeach
     state = await waitForState(page, (next) => next.stageRuntime?.checkpointIndex === 1, 6000, 'checkpoint 2 on real input')
     await capture('checkpoint-2')
-    assert.ok(walkTeach.zones.includes('ferro_lift_teach') && walkTeach.minY < 110 && walkTeach.minHp === walkTeach.hp, `lifted onto the press and on to checkpoint 2 (${JSON.stringify(walkTeach)})`)
+    assert.ok(walkTeach.zones.includes('ferro_lift_teach') && walkTeach.minY < 110 && walkTeach.hits === 0, `lifted onto the press and on to checkpoint 2 (${JSON.stringify(walkTeach)})`)
     mark('a')
 
     // (b) Standing still on the belt against the hero carries him into the blades at its end.
@@ -214,7 +221,7 @@ export async function runFerroRouteScenario(name, { outputDir, storyUrl, readSta
     const liftRide = await drive({ clearEnemies: true, targetX: 2080, maxFrames: 240, stallJumps: false })
     evidence.escalateLift = liftRide
     assert.ok(liftRide.rode.includes('ferro_escalate_belt_fast') && liftRide.zones.includes('ferro_lift_escalate'), `the belt fed the lift (${JSON.stringify(liftRide)})`)
-    assert.ok(liftRide.minY < 130 && liftRide.x >= 2040 && liftRide.minHp === liftRide.hp, `lifted onto the shear housing and over the blades, unhurt (${JSON.stringify(liftRide)})`)
+    assert.ok(liftRide.minY < 130 && liftRide.x >= 2040 && liftRide.hits === 0, `lifted onto the shear housing and over the blades, unhurt (${JSON.stringify(liftRide)})`)
     await capture('escalate-lift')
     await shield(600000)
     mark('c')
@@ -312,6 +319,8 @@ export async function runFerroRouteScenario(name, { outputDir, storyUrl, readSta
     // (g) The trimming hall. A buster shot fired along the floor belt (running left) rides it: each 1/60s step
     // is the shot's own velocity plus the belt's -60px/s.
     await place(3700, 214)
+    await drive({ clearEnemies: true, right: false, maxFrames: 1 }) // a patroller in front of the muzzle eats the shot
+    await place(3700, 214)
     await standing('standing on the first floor belt')
     const shotTrack = await page.evaluate(() => {
       const loop = window.__phaserGame.loop
@@ -380,7 +389,7 @@ export async function runFerroRouteScenario(name, { outputDir, storyUrl, readSta
     const ride = await drive({ clearEnemies: true, targetX: 3912, maxFrames: 120, stallJumps: false })
     state = await readState(page)
     evidence.hallRide = { ride, hero: state.player }
-    assert.ok(ride.rode.includes('ferro_hall_upper_1') && ride.minHp === ride.hp && ride.x >= 3900, `rode the upper belt behind the sweep, unhurt (${JSON.stringify(evidence.hallRide)})`)
+    assert.ok(ride.rode.includes('ferro_hall_upper_1') && ride.hits === 0 && ride.x >= 3900, `rode the upper belt behind the sweep, unhurt (${JSON.stringify(evidence.hallRide)})`)
     await capture('hall-upper-ride')
     const drop = await drive({ right: false, maxFrames: 50, stallJumps: false })
     state = await readState(page)
@@ -392,7 +401,7 @@ export async function runFerroRouteScenario(name, { outputDir, storyUrl, readSta
     state = await readState(page)
     evidence.hallLift = { lift, hero: state.player, hp: state.playerState.hp }
     assert.ok(lift.zones.includes('ferro_lift_hall_1') && lift.minY < 150, `the magnet lift raised the hero (${JSON.stringify(evidence.hallLift)})`)
-    assert.ok(state.player.x >= 4032 && state.player.y < 168 && lift.minHp === ride.hp, `onto the next housing, unhurt (${JSON.stringify(evidence.hallLift)})`)
+    assert.ok(state.player.x >= 4032 && state.player.y < 168 && lift.hits === 0, `onto the next housing, unhurt (${JSON.stringify(evidence.hallLift)})`)
     await capture('hall-lifted')
     await shield(600000)
     mark('g')
@@ -415,6 +424,7 @@ export async function runFerroRouteScenario(name, { outputDir, storyUrl, readSta
     await standing('standing at the end of the full-speed lane')
     const approach = await drive({ clearEnemies: true, targetX: 5760, maxFrames: 240, jumps: [{ atX: 5572, hold: 12 }] })
     evidence.bossApproach = approach
+    assert.ok(approach.hp > 0, `crossed the last pit alive (${JSON.stringify(approach)})`)
     await waitForState(page, (next) => next.stageRuntime?.bossRoom?.cameraLocked === true, 45000, 'boss room camera lock')
     await skipDialogue()
     await advanceFrames(page, 30)

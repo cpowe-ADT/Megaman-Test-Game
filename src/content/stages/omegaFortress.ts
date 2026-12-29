@@ -5,6 +5,9 @@ import type { RisingLiquidDefinition } from '../../mechanics/risingLiquid'
 import type { ConveyorDefinition } from '../../mechanics/conveyor'
 import type { WindZoneDefinition } from '../../mechanics/windZone'
 import type { TimedRailGroupDefinition } from '../../mechanics/timedRailGroup'
+import type { CrumbleGroupDefinition } from '../../mechanics/crumbleGroup'
+import type { LaneSwapDefinition } from '../../mechanics/laneSwap'
+import type { IceFloorDefinition } from '../../mechanics/iceFloor'
 import type { FloorGap } from '../../stage/stageGeometry'
 import type { StagePlatformDefinition, StageExtensionPatch } from '../campaign'
 
@@ -18,7 +21,8 @@ import type { StagePlatformDefinition, StageExtensionPatch } from '../campaign'
  *   2 rails      896-1344   two floor rails with an insulated block between, a belt pushing back (rails alone)
  *   3 combine    1344-1792  a belt into a 128px pit with a carrier over it, a compactor on the far side
  *   4 gusts      1792-2240  checkpoint 2 and the OMEGA radio, a headwind over a 128px pit (cross in the lull)
- *   5 climb      2240-2688  vertical segment 1: the Heat Works climb (two screens, wall faces) over rising coolant
+ *   5 climb      2240-2688  vertical segment 1: a district mix over rising coolant: a carry lift, crumble steps, a
+ *                            lane-swap pair, an ice shelf (V11-14)
  *   6 shaft      2688-3136  vertical segment 2: the relay shaft down from the climb's top, a gust across it
  *   7 master     3136-3584  rails into a headwind pit, one rail on the landing
  *   8 master     3584-4032  a 288px chasm: two carriers (or a dash jump), a drone over it
@@ -32,8 +36,7 @@ import type { StagePlatformDefinition, StageExtensionPatch } from '../campaign'
  *
  * Measured on this build (2026-09-24, Heat Works): a held running jump rises about 124px and covers about 246px;
  * a dash jump covers about 336px; the run is 220px/s. The main ground's top is y 236; the actor ceiling is y 90
- * outside the two tall rooms. The climb and the shaft reuse the Heat Works and Structural Works geometry, proven by
- * their route smokes.
+ * outside the two tall rooms. The shaft reuses the Structural Works geometry, proven by its route smoke.
  */
 
 const FLOOR = 236
@@ -92,19 +95,11 @@ function gust(id: string, left: number, right: number, direction: 1 | -1, height
 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and turrets use their own y. */
 const standingOn = (top: number) => top - 51
-/** Every placement spawns 452px before its x (off camera) and retires 200px behind. */
-const SPAWN_AHEAD = 452
+/** A laser eye's own y so its lane crosses a hero standing on `top`: a jump clears it, a dash ducks under. */
+const laneOver = (top: number) => top - 26
 
 function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
-  return {
-    id,
-    typeKey,
-    x,
-    y,
-    ...(patrol ? { patrolMinX: patrol[0], patrolMaxX: patrol[1] } : {}),
-    spawnTriggerX: x - SPAWN_AHEAD,
-    retireTriggerX: x + 200
-  }
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -173,18 +168,17 @@ export const OMEGA_PLATFORMS: StagePlatformDefinition[] = [
   block('omega_rail_pylon', 1164, 1204, 172),
   carrier('omega_carrier_s3', 1580, 1652, 204, 48, 2000),
   block('omega_gust_pylon', 2168, 2208, 180),
-  // The climb (Heat Works' climb at +88 to +448: walls, one-way ledges, coolant rising between the walls).
+  // The climb (V11-14): a district mix over the rising coolant, bottom to top. A start ledge and a rest; a carry lift up to
+  // ledge 2; two crumble steps back across; a lane-swap pair over the gap; an ice shelf at the top.
   wall('omega_climb_wall_left', 2328, 2344, -252, 140),
   wall('omega_climb_wall_right', 2672, 2688, -150, BOTTOM),
   ledge('omega_climb_1', 2360, 2424, 196),
-  ledge('omega_climb_2', 2464, 2544, 152),
-  ledge('omega_climb_3', 2576, 2656, 108),
-  ledge('omega_climb_4', 2464, 2528, 64),
-  ledge('omega_climb_5', 2360, 2424, 20),
-  ledge('omega_climb_6', 2472, 2528, -24),
-  ledge('omega_climb_7', 2576, 2656, -68),
-  ledge('omega_climb_8', 2464, 2528, -112),
-  ledge('omega_climb_9', 2576, 2656, -150),
+  // The rest sits level with the lift's low end and within a jump of ledge 2, so nobody who misses the lift is caught by
+  // the coolant (it covers the start ledge in 3.4s, the rest in 6s); the last ledge is a place to wait for the swap pair.
+  ledge('omega_climb_rest', 2360, 2424, 130),
+  { id: 'omega_climb_lift', x: 2480, y: 134, width: 48, type: 'oneWay', color: CATWALK, motion: { toY: 44, duration: 1800, dwellMs: 500 } },
+  ledge('omega_climb_2', 2512, 2592, 40),
+  ledge('omega_climb_wait', 2344, 2384, -44),
   // The shaft (Structural Works' shaft at +0 to +376): the landing under the climb's wall, ledges down to the floor.
   ledge('omega_shaft_landing', 2688, 2720, -60),
   ledge('omega_shaft_1', 2792, 2872, 20),
@@ -230,9 +224,25 @@ export const OMEGA_WIND_ZONES: WindZoneDefinition[] = [
   gust('omega_core_gust_pit', 6368, 6624, -1)
 ]
 
+/** The climb's mechanics besides the lift: crumble steps (44px apart), the swap pair, the ice shelf. */
+export const OMEGA_CLIMB_CRUMBLES: CrumbleGroupDefinition[] = [
+  {
+    id: 'omega_climb_crumble',
+    platforms: [
+      { id: 'omega_climb_crumble_1', x: 2556, y: 0, width: 56 },
+      { id: 'omega_climb_crumble_2', x: 2468, y: -44, width: 56 }
+    ],
+    color: CATWALK
+  }
+]
+export const OMEGA_CLIMB_SWAPS: LaneSwapDefinition[] = [
+  { id: 'omega_climb_swap', stations: [2420, 2620], lanes: [{ id: 'omega_climb_swap_low', top: -92 }, { id: 'omega_climb_swap_high', top: -134 }], width: 56, color: CATWALK }
+]
+export const OMEGA_CLIMB_ICE: IceFloorDefinition[] = [{ id: 'omega_climb_ice', x: 2616, y: -142, width: 80, type: 'oneWay' }]
+
 export const OMEGA_RISING_LIQUIDS: RisingLiquidDefinition[] = [
-  // Heat Works' climb numbers: 40px under the floor, 14s to the top of the climb.
-  { id: 'omega_coolant_climb', x: 2344, width: 328, floorY: FLOOR + 40, topY: -130, riseMs: 14000, triggerX: 2368, color: COOLANT, surfaceColor: COOLANT_SURFACE },
+  // 40px under the floor, 20s to 16px under the high swap lane (the swap pair waits up to 3s, twice).
+  { id: 'omega_coolant_climb', x: 2344, width: 328, floorY: FLOOR + 40, topY: -118, riseMs: 20000, triggerX: 2368, color: COOLANT, surfaceColor: COOLANT_SURFACE },
   // The flood run: about 1.7s after the trigger it covers the floor; it stops 16px under the lowest block.
   { id: 'omega_coolant_flood', x: 4064, width: 336, floorY: FLOOR + 40, topY: 204, riseMs: 3000, triggerX: 4080, color: COOLANT, surfaceColor: COOLANT_SURFACE }
 ]
@@ -254,26 +264,27 @@ export const OMEGA_ENEMIES: EnemyLevelMarker[] = [
   enemy('omega_belt_drone', 'enemy_drone', 600, 150),
   enemy('omega_belt_trimmer', 'enemy_slicer_bot', 872, standingOn(FLOOR), [840, 890]),
   enemy('omega_yard_mine', 'enemy_mine_bot', 960, standingOn(FLOOR)),
-  enemy('omega_yard_eye', 'enemy_laser_eye', 1156, 150),
+  enemy('omega_yard_eye', 'enemy_laser_eye', 1146, laneOver(204)),
   enemy('omega_yard_tender', 'enemy_shock_hopper', 1350, standingOn(FLOOR)),
   enemy('omega_feed_drone', 'enemy_drone', 1480, 140),
-  enemy('omega_feed_compactor', 'enemy_bouncer', 1760, standingOn(FLOOR)),
-  enemy('omega_gust_courier', 'enemy_shield_drone', 2020, 120),
-  enemy('omega_gust_eye', 'enemy_laser_eye', 2160, 150),
-  enemy('omega_climb_drone', 'enemy_drone', 2512, -40),
-  enemy('omega_climb_mine', 'enemy_mine_bot', 2616, standingOn(-68)),
-  enemy('omega_shaft_drone', 'enemy_drone', 2900, -100),
+  enemy('omega_feed_compactor', 'enemy_bouncer', 1704, standingOn(FLOOR), [1690, 1718]),
+  enemy('omega_gust_courier', 'enemy_shield_drone', 2076, 120, [2030, 2122]),
+  enemy('omega_gust_eye', 'enemy_laser_eye', 2150, laneOver(FLOOR)),
+  // On the floor before the coolant's trigger (x 2368): the climb itself is a fight with the coolant, not over the drop.
+  enemy('omega_climb_mine', 'enemy_mine_bot', 2290, standingOn(FLOOR)),
+  enemy('omega_shaft_watch', 'enemy_drone', 2860, -170, [2820, 2900]),
+  enemy('omega_shaft_drone', 'enemy_drone', 2984, -100, [2944, 3034]),
   enemy('omega_shaft_mine', 'enemy_mine_bot', 2832, standingOn(20)),
   enemy('omega_shaft_tender', 'enemy_shock_hopper', 3080, standingOn(FLOOR)),
   enemy('omega_master_scraper', 'enemy_armored_bot', 3156, standingOn(FLOOR), [3140, 3170]),
-  enemy('omega_master_eye', 'enemy_laser_eye', 3440, 130),
+  enemy('omega_master_eye', 'enemy_laser_eye', 3440, laneOver(FLOOR)),
   enemy('omega_master_trimmer', 'enemy_slicer_bot', 3610, standingOn(FLOOR), [3592, 3640]),
   enemy('omega_chasm_drone', 'enemy_drone', 3808, 110),
-  enemy('omega_chasm_courier', 'enemy_shield_drone', 3990, 120),
-  enemy('omega_flood_eye', 'enemy_laser_eye', 4300, 100),
+  enemy('omega_chasm_courier', 'enemy_shield_drone', 3982, 120),
+  enemy('omega_flood_eye', 'enemy_laser_eye', 4390, laneOver(164)),
   enemy('omega_flood_mine', 'enemy_mine_bot', 4368, standingOn(188)),
-  // Act 3 (8); the last retires at x 7040, before the Core's door.
-  enemy('omega_core_eye', 'enemy_laser_eye', 5760, 150),
+  // Act 3 (8); the last stands 200px and more short of the Core's door.
+  enemy('omega_core_eye', 'enemy_laser_eye', 5760, laneOver(FLOOR)),
   enemy('omega_core_hauler', 'enemy_armored_bot', 5776, standingOn(FLOOR), [5740, 5812]),
   enemy('omega_core_drone', 'enemy_drone', 6050, 120),
   enemy('omega_core_tender', 'enemy_shock_hopper', 6180, standingOn(FLOOR)),
@@ -297,6 +308,9 @@ export const OMEGA_FORTRESS_PATCH: StageExtensionPatch = {
     risingLiquids: OMEGA_RISING_LIQUIDS,
     conveyors: OMEGA_CONVEYORS,
     windZones: OMEGA_WIND_ZONES,
-    timedRailGroups: OMEGA_TIMED_RAILS
+    timedRailGroups: OMEGA_TIMED_RAILS,
+    crumbleGroups: OMEGA_CLIMB_CRUMBLES,
+    laneSwaps: OMEGA_CLIMB_SWAPS,
+    iceFloors: OMEGA_CLIMB_ICE
   }
 }

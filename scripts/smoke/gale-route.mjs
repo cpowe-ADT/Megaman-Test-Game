@@ -180,7 +180,7 @@ export async function runGaleRouteScenario(name, { outputDir, storyUrl, readStat
     assert.equal(state.stageRuntime.checkpointIndex, 0)
     evidence.airDashBefore = await airDash(false)
     evidence.windZones = mech(state).windZones?.map((zone) => zone.id)
-    assert.equal(mech(state).windZones?.length, 7, 'seven gusts')
+    assert.equal(mech(state).windZones?.length, 9, 'nine gusts')
     assert.equal(mech(state).laneSwaps?.length, 4, 'four carrier pairs')
 
     // (a) Spawn to checkpoint 2 on real input: over the intro spikes onto the crate and down; the teach gap on
@@ -328,7 +328,8 @@ export async function runGaleRouteScenario(name, { outputDir, storyUrl, readStat
     await capture('subtank')
     await place(3230, 214)
     await standing('before the office roof')
-    const roof = await drive({ clearEnemies: true, targetX: 3624, maxFrames: 400, jumps: [{ atX: 3250, hold: 20 }, { atX: 3330, hold: 16 }, { atX: 3426, hold: 16 }] })
+    // The hop has to rise past the roof's edge before it reaches it: safe up to x 3246 with the wall under it broken.
+    const roof = await drive({ clearEnemies: true, targetX: 3624, maxFrames: 400, jumps: [{ atX: 3240, hold: 20 }, { atX: 3330, hold: 16 }, { atX: 3426, hold: 16 }] })
     evidence.roof = roof
     assert.ok(roof.x >= 3624 && roof.minY < 150 && roof.hp > 0, `ran the office roof into the mast (${JSON.stringify(roof)})`)
     mark('f')
@@ -400,7 +401,7 @@ export async function runGaleRouteScenario(name, { outputDir, storyUrl, readStat
 
     // (j) The route contact sheet: one capture per screen (the mast: its base, then ledge D).
     await shield(600000)
-    const screens = [[224, 214], [500, 214], [960, 214], [1420, 214], [1900, 214], [2300, 214], [2900, 214], [3240, 214], [3900, 214], [4400, -142], [4640, 174], [5160, 214], [5460, 214]]
+    const screens = [[224, 214], [500, 214], [960, 214], [1420, 214], [1900, 214], [2300, 214], [2900, 214], [3240, 214], [3900, 214], [4400, -142], [4640, 174], [5120, 214], [5480, 214]]
     for (const [index, [x, y]] of screens.entries()) {
       await place(x, y < 100 ? 214 : y)
       if (y < 100) await place(x, y)
@@ -410,7 +411,7 @@ export async function runGaleRouteScenario(name, { outputDir, storyUrl, readStat
     mark('j')
 
     // (i) Over the last pit and spike, checkpoint 4, the boss room, the boss on screen.
-    await place(5440, 214)
+    await place(5480, 214)
     await standing('before the last pit')
     const approach = await drive({ clearEnemies: true, targetX: 5790, maxFrames: 300, jumps: [{ atX: 5484, hold: 40 }] })
     evidence.bossApproach = approach

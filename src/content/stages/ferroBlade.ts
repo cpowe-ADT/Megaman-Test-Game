@@ -102,11 +102,11 @@ const FULL_SPEED: HazardTiming = { onMs: 800, offMs: 1000 }
 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and turrets use their own y. */
 const standingOn = (top: number) => top - 51
-/** Brief and prompt 02: every placement spawns at least 448px before its x (camera-relative). */
-const SPAWN_AHEAD = 452
+/** A laser eye's own y so its lane crosses a hero standing on `top`: a jump clears it, a dash ducks under. */
+const laneOver = (top: number) => top - 26
 
-function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, retireAfter = 200, patrol?: [number, number]): EnemyLevelMarker {
-  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1], spawnTriggerX: x - SPAWN_AHEAD, retireTriggerX: x + retireAfter }
+function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -131,6 +131,9 @@ export const FERRO_BLADE_CHECKPOINTS = [
 export const FERRO_BLADE_FLOOR_GAPS: FloorGap[] = [
   { x: 720, width: 80 },
   { x: 1648, width: 112 },
+  // V11-14: hall bay 2 has no floor under its upper belt (the belt is the route; the floor is only the lift's
+  // drop gap at its end).
+  { x: 4064, width: 304 },
   { x: 5120, width: 96 },
   { x: 5600, width: 64 }
 ]
@@ -152,17 +155,23 @@ export const FERRO_HALL_UPPER_SPEED = 70
 export const FERRO_HALL_FLOOR_SPEED = -60
 /** The wrong-way belt: the heart sits past its far end, 292px out. */
 export const FERRO_HEART_BELT_SPEED = -20
+/** Hall bay 1 (index 0) is the lesson. Bay 2 (index 1) has a pit under its upper belt; bay 3 (index 2) runs its upper belt against the hero and its torches sweep right to left. */
+export const FERRO_HALL_PIT_BAY = 1
+export const FERRO_HALL_REVERSED_BAY = 2
+export const FERRO_HALL_REVERSED_UPPER_SPEED = -70
 
 export const FERRO_BLADE_HAZARDS: StageHazardDefinition[] = [
   blades('ferro_blades_teach', 978),
   blades('ferro_blades_escalate_1', 1470),
   blades('ferro_blades_escalate_2', 2030),
-  ...FERRO_HALL_BAYS.map((bay) => blades(`ferro_blades_hall_${bay.index + 1}`, bay.left + 14)),
+  // Bay 2's floor belt ends 32px from its pit, with no blades (a hero landing from the upper belt would drop on them).
+  ...FERRO_HALL_BAYS.filter((bay) => bay.index !== FERRO_HALL_PIT_BAY).map((bay) => blades(`ferro_blades_hall_${bay.index + 1}`, bay.left + 14)),
   blades('ferro_blades_lane', 5426),
   // The cutter lane: torches along each upper belt, firing left to right (a sweep every 2.4s).
   ...FERRO_HALL_BAYS.flatMap((bay) => {
     const count = Math.floor((bay.shelfRight - bay.left - 48) / 64)
-    return Array.from({ length: count }, (_, index) => torch(`ferro_torch_hall_${bay.index + 1}_${index + 1}`, bay.left + 56 + index * 64, HOUSING_TOP, sweepTiming(index)))
+    const reversed = bay.index === FERRO_HALL_REVERSED_BAY
+    return Array.from({ length: count }, (_, index) => torch(`ferro_torch_hall_${bay.index + 1}_${index + 1}`, bay.left + 56 + index * 64, HOUSING_TOP, sweepTiming(reversed ? count - 1 - index : index)))
   }),
   torch('ferro_torch_lane', 5504, FLOOR, FULL_SPEED, 48)
 ]
@@ -200,8 +209,8 @@ export const FERRO_BLADE_CONVEYORS: ConveyorDefinition[] = [
   belt('ferro_heart_belt', 2288, 2368, FERRO_HEART_BELT_SPEED, 96),
   belt('ferro_mid_belt', 2720, 3008, 45),
   ...FERRO_HALL_BAYS.flatMap((bay) => [
-    belt(`ferro_hall_upper_${bay.index + 1}`, bay.left, bay.shelfRight, FERRO_HALL_UPPER_SPEED, HOUSING_TOP),
-    belt(`ferro_hall_floor_${bay.index + 1}`, bay.left, bay.right, FERRO_HALL_FLOOR_SPEED)
+    belt(`ferro_hall_upper_${bay.index + 1}`, bay.left, bay.shelfRight, bay.index === FERRO_HALL_REVERSED_BAY ? FERRO_HALL_REVERSED_UPPER_SPEED : FERRO_HALL_UPPER_SPEED, HOUSING_TOP),
+    belt(`ferro_hall_floor_${bay.index + 1}`, bay.index === FERRO_HALL_PIT_BAY ? bay.shelfRight + 32 : bay.left, bay.right, FERRO_HALL_FLOOR_SPEED)
   ]),
   belt('ferro_lane_belt', 5248, 5440, 90)
 ]
@@ -245,31 +254,31 @@ export const FERRO_BLADE_LOCATION_ANCHORS: LocationAnchors = {
 }
 
 /**
- * 20 placements: the brief's six families (19) and the mini-boss. Each spawns 452px before its x (off
- * camera) and retires behind. The nest spawns while the hero is still in the heart room and fights from its
+ * 20 placements: the brief's six families (19) and the mini-boss. The camera streams each in a
+ * screen ahead (`markerStreaming.ts`). The nest spawns while the hero is still in the heart room and fights from its
  * housing inside the locked station. Walkers on a belt ride it like the hero does.
  */
 export const FERRO_BLADE_ENEMIES: EnemyLevelMarker[] = [
   enemy('ferro_teach_bouncer', 'enemy_bouncer', 880, standingOn(FLOOR)),
-  enemy('ferro_teach_slicer', 'enemy_slicer_bot', 1024, standingOn(FLOOR), 200, [1000, 1052]),
-  enemy('ferro_teach_gunner', 'enemy_gunner_bot', 1288, standingOn(FLOOR)),
-  enemy('ferro_teach_eye', 'enemy_laser_eye', 1320, 150),
+  enemy('ferro_teach_slicer', 'enemy_slicer_bot', 1024, standingOn(FLOOR), [1000, 1052]),
+  enemy('ferro_teach_gunner', 'enemy_gunner_bot', 1208, standingOn(124), [1188, 1228]),
   enemy('ferro_escalate_drone', 'enemy_shield_drone', 1704, 124),
-  enemy('ferro_escalate_slicer', 'enemy_slicer_bot', 1784, standingOn(FLOOR), 200, [1768, 1800]),
+  enemy('ferro_escalate_slicer', 'enemy_slicer_bot', 1784, standingOn(FLOOR), [1768, 1800]),
   enemy('ferro_escalate_nozzle', 'enemy_frost_turret', 1832, 150),
+  enemy('ferro_escalate_eye', 'enemy_laser_eye', 2172, laneOver(148)),
   enemy('ferro_escalate_gunner', 'enemy_gunner_bot', 2192, standingOn(FLOOR)),
-  enemy('ferro_heart_slicer', 'enemy_slicer_bot', 2464, standingOn(FLOOR), 200, [2420, 2520]),
+  enemy('ferro_heart_slicer', 'enemy_slicer_bot', 2464, standingOn(FLOOR), [2420, 2520]),
   enemy('ferro_heart_bouncer', 'enemy_bouncer', 2576, standingOn(FLOOR)),
-  enemy('ferro_mid_nest', 'relay_turret_nest_ferro', 3048, standingOn(204), 200, [3028, 3068]),
-  enemy('ferro_secret_drone', 'enemy_shield_drone', 3336, 120),
-  enemy('ferro_hall_slicer_1', 'enemy_slicer_bot', 3760, standingOn(FLOOR), 200, [3700, 3860]),
-  enemy('ferro_hall_eye_1', 'enemy_laser_eye', 4048, 130),
+  enemy('ferro_mid_nest', 'relay_turret_nest_ferro', 3048, standingOn(204), [3028, 3068]),
+  enemy('ferro_secret_drone', 'enemy_shield_drone', 3424, 120, [3374, 3474]),
+  enemy('ferro_hall_slicer_1', 'enemy_slicer_bot', 3760, standingOn(FLOOR), [3700, 3860]),
+  enemy('ferro_hall_eye_1', 'enemy_laser_eye', 4034, laneOver(168)),
   enemy('ferro_hall_drone', 'enemy_shield_drone', 4288, 112),
-  enemy('ferro_hall_eye_2', 'enemy_laser_eye', 4496, 130),
+  enemy('ferro_hall_eye_2', 'enemy_laser_eye', 4510, laneOver(168)),
   enemy('ferro_hall_nozzle', 'enemy_frost_turret', 4880, 130),
-  enemy('ferro_pre_slicer', 'enemy_slicer_bot', 5072, standingOn(FLOOR), 200, [5040, 5100]),
+  enemy('ferro_pre_slicer', 'enemy_slicer_bot', 5072, standingOn(FLOOR), [5040, 5100]),
   enemy('ferro_pre_bouncer', 'enemy_bouncer', 5480, standingOn(FLOOR)),
-  enemy('ferro_pre_gunner', 'enemy_gunner_bot', 5560, standingOn(FLOOR))
+  enemy('ferro_pre_gunner', 'enemy_gunner_bot', 5500, standingOn(FLOOR), [5450, 5550])
 ]
 
 /**

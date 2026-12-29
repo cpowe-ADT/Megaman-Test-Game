@@ -259,6 +259,25 @@ export async function runMireRouteScenario(name, { outputDir, storyUrl, readStat
     state = await waitForState(page, (next) => next.newPlayer?.locomotion?.grounded === true && next.player.x > 3896, 4000, 'landed on the works floor past the right wall')
     evidence.towerExit = { exit, landed: state.player }
     await capture('tower-exit')
+    // (f2) V11-14: the acid taught before the tower (a plate trips 136px of shallow acid; the crate is the refuge) and the
+    // flooded last lane (the blocks are the refuge). Each stands in its own acid, alive, with the acid risen under it.
+    const liquidOf = (next, id) => (next.mechanics?.risingLiquids ?? []).find((entry) => entry.id === id)
+    await shield(600000)
+    // The acid was tripped by the walk to checkpoint 2 (a), so the hero is placed straight onto the refuge crate.
+    await place(1290, 150)
+    await standing('on the teach refuge crate')
+    await advanceFrames(page, 30)
+    state = await capture('acid-teach')
+    evidence.acidTeach = { acid: liquidOf(state, 'mire_acid_teach'), hero: state.player, hp: state.playerState.hp }
+    assert.ok(state.playerState.hp > 0 && state.player.y < 190 && liquidOf(state, 'mire_acid_teach')?.phase !== 'dormant', `the crate holds a hero over the risen teach acid (${JSON.stringify(evidence.acidTeach)})`)
+    await place(4700, 214)
+    await advanceFrames(page, 3)
+    await place(4960, 120)
+    await standing('on lane block 2')
+    await advanceFrames(page, 240)
+    state = await capture('acid-lane')
+    evidence.acidLane = { acid: liquidOf(state, 'mire_acid_lane'), hero: state.player, hp: state.playerState.hp }
+    assert.ok(state.playerState.hp > 0 && state.player.y < 150 && liquidOf(state, 'mire_acid_lane')?.phase !== 'dormant', `a block holds a hero over the flooded lane (${JSON.stringify(evidence.acidLane)})`)
     // The acid kills; the checkpoint-3 respawn resets it and re-arms the switch; the hero stands.
     await place(3600, 214)
     state = await waitForState(page, (next) => next.playerState?.hp === 0, 8000, 'the acid kills')

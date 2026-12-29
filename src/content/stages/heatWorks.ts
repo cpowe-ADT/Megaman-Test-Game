@@ -56,6 +56,8 @@ const SLOW: HazardTiming = { onMs: 1000, offMs: 2200 }
 const FAST: HazardTiming = { onMs: 1000, offMs: 1400 }
 const CLIMB: HazardTiming = { onMs: 1000, offMs: 1600 }
 const FULL_SPEED: HazardTiming = { onMs: 800, offMs: 1000 }
+/** 80px at the run speed (220px/s). */
+export const LANE_WAVE_STEP_MS = 364
 
 /** A floor or ledge vent: the 16x48 flame column stands on `surfaceTop`. */
 function vent(id: string, x: number, surfaceTop: number, timing: HazardTiming): StageHazardDefinition {
@@ -65,16 +67,8 @@ function vent(id: string, x: number, surfaceTop: number, timing: HazardTiming): 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers use their own y. */
 const standingOn = (top: number) => top - 51
 
-function enemy(
-  id: string,
-  typeKey: EnemyLevelMarker['typeKey'],
-  x: number,
-  y: number,
-  spawnTriggerX: number,
-  retireTriggerX: number,
-  patrol?: [number, number]
-): EnemyLevelMarker {
-  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1], spawnTriggerX, retireTriggerX }
+function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -114,10 +108,9 @@ export const HEAT_WORKS_HAZARDS: StageHazardDefinition[] = [
   vent('pyro_vent_sort_4', 2096, FLOOR, FAST),
   vent('pyro_vent_climb_1', 3936, 152, CLIMB),
   vent('pyro_vent_climb_2', 4048, -68, CLIMB),
-  vent('pyro_vent_lane_1', 4864, FLOOR, FULL_SPEED),
-  vent('pyro_vent_lane_2', 4944, FLOOR, FULL_SPEED),
-  vent('pyro_vent_lane_3', 5024, FLOOR, FULL_SPEED),
-  vent('pyro_vent_lane_4', 5104, FLOOR, FULL_SPEED)
+  // V11-14: the lane's vents fire in a wave that travels right at running speed (80px every 364ms), so the fire is
+  // surfed, not waited out in one gap: each vent starts 364ms after the one to its left.
+  ...[4864, 4944, 5024, 5104].map((x, index) => vent(`pyro_vent_lane_${index + 1}`, x, FLOOR, { ...FULL_SPEED, phaseMs: -LANE_WAVE_STEP_MS * index }))
 ]
 
 export const HEAT_WORKS_PLATFORMS: StagePlatformDefinition[] = [
@@ -177,9 +170,9 @@ export const HEAT_WORKS_VERTICAL_SEGMENTS: VerticalSegmentDefinition[] = [
   { id: 'pyro_climb', x: 3648, width: 448, verticalScreens: 2 }
 ]
 
-/** Starts 40px under the floor (about 1.4s to cover it), 14s to 20px under the exit ledge. */
+/** Starts 40px under the floor (about 1.4s to cover it), 12s (V11-14, was 14s) to 20px under the exit ledge: a ledge is 44px of jump, so it presses. */
 export const HEAT_WORKS_SLAG: RisingLiquidDefinition[] = [
-  { id: 'pyro_slag', x: 3752, width: 328, floorY: FLOOR + 40, topY: -130, riseMs: 14000, triggerX: 3776 }
+  { id: 'pyro_slag', x: 3752, width: 328, floorY: FLOOR + 40, topY: -130, riseMs: 12000, triggerX: 3776 }
 ]
 
 export const HEAT_WORKS_ROOM_LOCKS: RoomLockDefinition[] = [
@@ -199,29 +192,29 @@ export const HEAT_WORKS_LOCATION_ANCHORS: LocationAnchors = {
 }
 
 /**
- * 18 placements: the brief's five types and the mini-boss; each spawns at least 260px ahead of the hero
- * and retires behind. The custodian walker spawns while the hero is still in the ante-room (off camera),
+ * 18 placements: the brief's five types and the mini-boss; the camera streams each in
+ * a screen ahead (`markerStreaming.ts`). The custodian walker spawns while the hero is still in the ante-room (off camera),
  * waits until the hero is in the room, and patrols the floor between the catwalk step and the gate.
  */
 export const HEAT_WORKS_ENEMIES: EnemyLevelMarker[] = [
-  enemy('pyro_intro_mine', 'enemy_mine_bot', 440, standingOn(204), 170, 620),
-  enemy('pyro_teach_slicer', 'enemy_slicer_bot', 620, standingOn(FLOOR), 360, 760, [596, 636]),
-  enemy('pyro_teach_rocket', 'enemy_rocket_bot', 880, standingOn(196), 600, 1000),
-  enemy('pyro_heart_drone', 'enemy_drone', 1120, 150, 860, 1300),
-  enemy('pyro_heart_mine', 'enemy_mine_bot', 1200, standingOn(FLOOR), 940, 1330),
-  enemy('pyro_sort_slicer_a', 'enemy_slicer_bot', 1600, standingOn(FLOOR), 1340, 1720, [1540, 1650]),
-  enemy('pyro_sort_rocket_a', 'enemy_rocket_bot', 1720, standingOn(188), 1460, 1800),
-  enemy('pyro_sort_slicer_b', 'enemy_slicer_bot', 2000, standingOn(FLOOR), 1740, 2090, [1964, 2016]),
-  enemy('pyro_sort_mine', 'enemy_mine_bot', 2136, standingOn(FLOOR), 1876, 2200),
-  enemy('pyro_sort_rocket_b', 'enemy_rocket_bot', 2212, standingOn(180), 1952, 2300),
-  enemy('pyro_secret_drone', 'enemy_drone', 2480, 120, 2220, 2600),
-  enemy('pyro_ante_slicer', 'enemy_slicer_bot', 2790, standingOn(204), 2530, 2900, [2736, 2848]),
-  enemy('pyro_mid_custodian', 'custodian_walker', 3560, standingOn(FLOOR), 3100, 3760, [3372, 3624]),
-  enemy('pyro_climb_drone', 'enemy_drone', 3920, -40, 3660, 4200),
-  enemy('pyro_climb_mine', 'enemy_mine_bot', 4000, standingOn(-68), 3740, 4200),
-  enemy('pyro_works_drone', 'enemy_drone', 4320, 150, 4060, 4440),
-  enemy('pyro_works_rocket', 'enemy_rocket_bot', 4560, standingOn(196), 4300, 4660),
-  enemy('pyro_pre_armored', 'enemy_armored_bot', 4760, standingOn(FLOOR), 4500, 4880, [4700, 4800])
+  enemy('pyro_intro_mine', 'enemy_mine_bot', 440, standingOn(204)),
+  enemy('pyro_teach_slicer', 'enemy_slicer_bot', 620, standingOn(FLOOR), [596, 636]),
+  enemy('pyro_teach_rocket', 'enemy_rocket_bot', 874, standingOn(196), [860, 888]),
+  enemy('pyro_heart_drone', 'enemy_drone', 1120, 150),
+  enemy('pyro_heart_mine', 'enemy_mine_bot', 1228, standingOn(FLOOR), [1216, 1240]),
+  enemy('pyro_sort_slicer_a', 'enemy_slicer_bot', 1600, standingOn(FLOOR), [1540, 1650]),
+  enemy('pyro_sort_rocket_a', 'enemy_rocket_bot', 1720, standingOn(188)),
+  enemy('pyro_sort_slicer_b', 'enemy_slicer_bot', 2000, standingOn(FLOOR), [1964, 2016]),
+  enemy('pyro_sort_mine', 'enemy_mine_bot', 2136, standingOn(FLOOR), [2104, 2168]),
+  enemy('pyro_sort_rocket_b', 'enemy_rocket_bot', 2212, standingOn(180)),
+  enemy('pyro_secret_drone', 'enemy_drone', 2520, 120),
+  enemy('pyro_ante_slicer', 'enemy_slicer_bot', 2790, standingOn(204), [2736, 2848]),
+  enemy('pyro_mid_custodian', 'custodian_walker', 3560, standingOn(FLOOR), [3372, 3624]),
+  enemy('pyro_climb_drone', 'enemy_drone', 3920, -40),
+  enemy('pyro_climb_mine', 'enemy_mine_bot', 4000, standingOn(-68)),
+  enemy('pyro_works_drone', 'enemy_drone', 4320, 150),
+  enemy('pyro_works_rocket', 'enemy_rocket_bot', 4560, standingOn(196)),
+  enemy('pyro_pre_armored', 'enemy_armored_bot', 4760, standingOn(FLOOR), [4700, 4800])
 ]
 
 /**

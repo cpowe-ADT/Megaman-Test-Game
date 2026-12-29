@@ -162,15 +162,13 @@ test('Medicine District pickups sit on their anchors with the usual ids', () => 
   }
 })
 
-test('Medicine District enemies: 18+ of the five brief families and the drill serpent, spawning 448px ahead, the locked room', () => {
+test('Medicine District enemies: 18+ of the five brief families and the drill serpent, the locked room', () => {
   const stage = getCampaignStage(STAGE)
   const markers = stage.enemyMarkers
   const route = markers.filter((entry) => entry.typeKey !== 'drill_serpent')
   assert.ok(route.length >= 18, `${route.length} placements`)
   assert.deepEqual([...new Set(route.map((entry) => entry.typeKey))].sort(), FAMILIES)
   for (const entry of markers) {
-    assert.ok((entry.spawnTriggerX ?? 0) <= entry.x - 448, `${entry.id} spawns a screen ahead`)
-    assert.ok((entry.retireTriggerX ?? 0) > entry.x, `${entry.id} retires behind`)
     assert.ok(stage.arena.checkpoints.every((checkpoint) => Math.abs(checkpoint.x - entry.x) > 48), `${entry.id} is not on a checkpoint`)
   }
   const lock = (stage.arena.roomLocks ?? []).find((entry) => isDefeatLock(entry))
@@ -179,9 +177,28 @@ test('Medicine District enemies: 18+ of the five brief families and the drill se
   for (const id of MIRE_WRAITH_MIDBOSS_MARKERS) {
     const entry = markers.find((marker) => marker.id === id)
     assert.ok(entry && entry.typeKey === 'drill_serpent')
-    assert.ok(entry.x > lock.room.x && entry.x < lock.gateX && (entry.retireTriggerX ?? 0) > lock.gateX, `${id} fights inside the room`)
+    assert.ok(entry.x > lock.room.x && entry.x < lock.gateX, `${id} fights inside the room`)
     assert.ok((entry.patrolMinX ?? 0) > lock.room.x && (entry.patrolMaxX ?? Infinity) < lock.gateX, `${id} tunnels between the room's walls`)
     assert.ok(entry.x - lock.room.x >= DRILL_SERPENT_TUNING.aggroRangeX, `${id} wakes as the hero enters, not before`)
   }
   assert.ok(!(stage.arena.floorGaps ?? []).some((gap) => gap.x < lock.gateX && gap.x + gap.width > lock.room.x), 'the room floor is whole')
+})
+
+test('Medicine District acids (V11-14): a small acid is taught before the tower, and the last lane floods over three blocks', () => {
+  const { arena } = getCampaignStage(STAGE)
+  const liquids = arena.risingLiquids ?? []
+  assert.deepEqual(liquids.map((entry) => entry.id), ['mire_acid', 'mire_acid_teach', 'mire_acid_lane'])
+  const [, teach, lane] = liquids
+  const tower = liquids[0]
+  assert.ok(teach.x + teach.width < tower.x && teach.switchBox, 'the teach acid comes before the tower and starts on a plate')
+  const respawn = arena.checkpoints[1]
+  assert.ok(respawn.x - (teach.x + teach.width) >= 48, 'the teach acid ends well short of checkpoint 2, so a hero standing there is safe')
+  const crate = platform('mire_acid_crate')
+  assert.ok(teach.topY - crate.top >= 16 && crate.left > teach.x && crate.right < teach.x + teach.width, 'the refuge crate stays clear of the acid')
+  assert.ok(teach.riseMs <= 2000, 'the teach acid is short enough for a runner to pass')
+  const blocks = [1, 2, 3].map((index) => platform(`mire_lane_block_${index}`))
+  assert.ok(blocks.every((block) => block.left >= lane.x && block.right <= lane.x + lane.width), 'the blocks stand in the flood')
+  for (const block of blocks) assert.ok(lane.topY - block.top >= 16, `${lane.topY} acid stops 16px+ under a block top ${block.top}`)
+  assert.ok(blocks.every((block, index) => index === 0 || block.left - blocks[index - 1].right <= 112), 'blocks within a jump of each other')
+  assert.ok(!arena.hazards.some((hazard) => hazard.x > lane.x && hazard.x < lane.x + lane.width), 'no thorns in the flooded lane')
 })

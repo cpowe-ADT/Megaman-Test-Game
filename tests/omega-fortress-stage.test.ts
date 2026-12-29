@@ -132,16 +132,52 @@ test('central core: no spike hides in a block or waits on a pit landing', () => 
   }
 })
 
-test('central core: the climb steps within a jump, and the floor rails cross in one quiet window', () => {
-  const ledges = stage().arena.midPlatforms.filter((platform) => /^omega_climb_\d$/.test(platform.id)).map(box)
-  assert.equal(ledges.length, 9)
-  let previous = { left: 2240, right: 2328, top: FLOOR, bottom: FLOOR }
-  for (const ledge of ledges) {
-    assert.ok(previous.top - ledge.top <= MAX_RISE_PX - 40, `rise to ${ledge.top}`)
-    const gap = Math.max(ledge.left - previous.right, previous.left - ledge.right, 0)
-    assert.ok(gap <= 64, `gap ${gap}px`)
-    previous = ledge
+test('central core: the climb is a district mix whose every step is within a jump, and the floor rails cross in one quiet window', () => {
+  const { arena } = stage()
+  const byId = new Map(arena.midPlatforms.map((platform) => [platform.id, platform]))
+  const crumbles = (arena.crumbleGroups ?? []).flatMap((group) => group.platforms)
+  const swaps = arena.laneSwaps ?? []
+  const lift = byId.get('omega_climb_lift')!
+  assert.ok(lift && typeof lift.motion?.toY === 'number', 'the climb has a vertical carry lift')
+  assert.ok(crumbles.length >= 2 && swaps.length === 1 && (arena.iceFloors ?? []).length === 1, 'crumbles, a lane-swap pair and an ice shelf share the climb')
+  // Each step as [left, right, top]: the rise to it from the one before is within a jump (MAX_RISE - 40), the gap within 64px.
+  const solid = (id: string) => box(byId.get(id)!)
+  const crumble = (id: string) => { const c = crumbles.find((entry) => entry.id === id)!; return { left: c.x - c.width / 2, right: c.x + c.width / 2, top: c.y - 4, bottom: c.y + 4 } }
+  const ice = (arena.iceFloors ?? [])[0]
+  const liftTop = (y: number) => y - 4
+  const liftStart = { left: lift.x - lift.width / 2, right: lift.x + lift.width / 2, top: liftTop(lift.y), bottom: liftTop(lift.y) + 8 }
+  const liftEnd = { ...liftStart, top: liftTop(lift.motion!.toY as number), bottom: liftTop(lift.motion!.toY as number) + 8 }
+  const swap = swaps[0]
+  const lowLane = swap.lanes[0].top
+  const swapLeft = { left: swap.stations[0] - 28, right: swap.stations[0] + 28, top: lowLane, bottom: lowLane + 8 }
+  const swapRight = { left: swap.stations[1] - 28, right: swap.stations[1] + 28, top: lowLane, bottom: lowLane + 8 }
+  const iceBox = { left: ice.x - ice.width / 2, right: ice.x + ice.width / 2, top: ice.y - (ice.height ?? 16) / 2, bottom: ice.y + 8 }
+  const steps = [
+    { from: { left: 2240, right: 2328, top: FLOOR, bottom: FLOOR }, to: solid('omega_climb_1'), name: 'start ledge' },
+    { from: solid('omega_climb_1'), to: solid('omega_climb_rest'), name: 'the rest' },
+    { from: solid('omega_climb_rest'), to: liftStart, name: 'onto the lift' },
+    { from: liftEnd, to: solid('omega_climb_2'), name: 'off the lift' },
+    { from: solid('omega_climb_2'), to: crumble('omega_climb_crumble_1'), name: 'first crumble' },
+    { from: crumble('omega_climb_crumble_1'), to: crumble('omega_climb_crumble_2'), name: 'second crumble' },
+    { from: crumble('omega_climb_crumble_2'), to: solid('omega_climb_wait'), name: 'the wait beside the pair' },
+    { from: solid('omega_climb_wait'), to: swapLeft, name: 'onto the swap pair' },
+    { from: swapRight, to: iceBox, name: 'off the swap pair onto the ice' }
+  ]
+  for (const step of steps) {
+    assert.ok(step.from.top - step.to.top <= MAX_RISE_PX - 40, `${step.name}: rise ${step.from.top - step.to.top}`)
+    const gap = Math.max(step.to.left - step.from.right, step.from.left - step.to.right, 0)
+    assert.ok(gap <= 64, `${step.name}: gap ${gap}px`)
   }
+  assert.ok(Math.abs(swap.lanes[0].top - swap.lanes[1].top) <= MAX_RISE_PX - 40, 'a hero can step from one swap lane to the other')
+  assert.ok(liftEnd.top === solid('omega_climb_2').top, 'the lift tops out level with ledge 2')
+  // Missing the lift is never a death: it stays over the rest, and ledge 2 is a running jump from there without it.
+  const rest = solid('omega_climb_rest')
+  assert.ok(liftStart.top <= rest.top, 'the lift never dips below the rest, into the coolant')
+  assert.ok(rest.top - solid('omega_climb_2').top <= MAX_RISE_PX - 20 && solid('omega_climb_2').left - rest.right <= 96, 'the rest reaches ledge 2 without the lift')
+  const coolant = (arena.risingLiquids ?? []).find((entry) => entry.id === 'omega_coolant_climb')!
+  const coveredMs = ((coolant.floorY - rest.top) / (coolant.floorY - coolant.topY)) * coolant.riseMs
+  const lapMs = 2 * ((lift.motion!.duration as number) + (lift.motion!.dwellMs ?? 0))
+  assert.ok(coveredMs > lapMs, `the rest stays dry (${coveredMs.toFixed(0)}ms) for a whole lap of the lift (${lapMs}ms)`)
   for (const group of stage().arena.timedRailGroups ?? []) {
     const offMs = group.timing?.offMs ?? 1800
     const floorRails = group.rails.filter((rail) => rail.y === FLOOR).map((rail) => rail.x).sort((a, b) => a - b)
@@ -159,12 +195,11 @@ test('central core: the climb steps within a jump, and the floor rails cross in 
   for (const zone of stage().arena.windZones ?? []) assert.ok((zone.timing?.offMs ?? 1800) >= 1200, `${zone.id} leaves a lull`)
 })
 
-test('central core: placements stream in ahead, and none is alive at the Core door where rematches start', () => {
+test('central core: no placement stands at the Core door where rematches start', () => {
   const { enemyMarkers, arena } = stage()
   const gate = arena.checkpoints[arena.checkpoints.length - 1]
   for (const marker of enemyMarkers) {
-    assert.ok((marker.spawnTriggerX ?? 0) <= marker.x - SCREEN, `${marker.id} spawns off screen`)
-    assert.ok((marker.retireTriggerX ?? Infinity) <= gate.triggerX, `${marker.id} retires before the Core door`)
+    assert.ok(marker.x + 200 <= gate.triggerX, `${marker.id} stands clear of the Core door`)
   }
   const liquids = arena.risingLiquids ?? []
   assert.ok(liquids.every((entry) => entry.topY < FLOOR), 'the coolant rises over the floor')

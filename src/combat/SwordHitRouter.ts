@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import AudioService from '../audio'
-import type { ContactHitKind } from '../player/hitFeel'
+import { swordContactKind, type ContactHitKind } from '../player/hitFeel'
 import { resolveSwordHitboxOrigin, swordHitboxIntersectsTarget } from '../player/swordCollision'
 import type { ResolvedHitbox } from '../player/types'
 import type { ProjectileSystem } from '../projectiles'
@@ -126,8 +126,7 @@ export class SwordHitRouter {
     if (landed || bossLanded) {
       // A boss hit already sounds through its damage path (boss_hit), so the saber's hit sound is for enemies.
       if (landed) AudioService.playSfx('sword_hit')
-      this.host.scene.events.emit('camera.shake', { intensity: damage >= 4 ? 0.009 : 0.005, duration: damage >= 4 ? 100 : 75 })
-      this.host.onContactHit(hitbox.grounded ? 'sword_ground' : 'sword_air', hitbox.hitstopFrames)
+      this.host.onContactHit(swordContactKind(hitbox), hitbox.hitstopFrames)
     }
 
     this.reflectShots(hitbox, player, facing, swingId, claim)

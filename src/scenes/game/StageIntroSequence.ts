@@ -11,8 +11,8 @@ export type StageIntroSnapshot = {
 }
 
 export const STAGE_CARD_MS = 900
-/** Prompt 04 phase 4.2 item 1: after the card (and briefing) READY blinks three times over 1.2 s, then control. */
-export const READY_MS = 1200
+/** After the card (and briefing) READY blinks three times, then control; confirm ends it (V11-09: 1.2 s was a wait). */
+export const READY_MS = 700
 /** A checkpoint respawn's READY, without the card. */
 export const RESPAWN_READY_MS = 600
 export const READY_BLINKS = 3
@@ -79,10 +79,14 @@ export class StageIntroSequence {
     return true
   }
 
-  /** Confirm during the card ends it early; during the briefing the overlay owns confirm; READY runs its course. */
+  /** Confirm ends the card or READY early; during the briefing the overlay owns confirm. */
   advance(): boolean {
     if (this.phase === 'card') {
       this.cardRemainingMs = 0
+      return this.tick(0)
+    }
+    if (this.phase === 'ready') {
+      this.readyRemainingMs = 0
       return this.tick(0)
     }
     return false

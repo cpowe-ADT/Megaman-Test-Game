@@ -72,7 +72,7 @@ export function iceTileFrameIndex(clockMs: number): FrameIndex {
 
 export const FLOW_FRAME_MS = 120
 /** How fast the tiled art drifts with the flow, px/s (the direction tell). */
-export const FLOW_SCROLL_PX_PER_S = { current: 36, gust: 150, lift: 90 } as const
+export const FLOW_SCROLL_PX_PER_S = { current: 36 } as const
 
 export function flowFrameIndex(clockMs: number): FrameIndex {
   return loop(clockMs, FLOW_FRAME_MS, 4) as FrameIndex
@@ -87,21 +87,9 @@ export function flowTileOffsetX(clockMs: number, pxPerS: number, tileWidth: numb
   return offset === 0 ? 0 : -offset
 }
 
-/** tilePositionY for a lift: the offset grows, so the texture climbs. */
-export function liftTileOffsetY(clockMs: number, pxPerS: number, tileHeight: number): number {
-  return wrap((Math.max(0, clockMs) / 1000) * pxPerS, tileHeight)
-}
-
 /** A gust's art is hidden while calm, faint while building (the tell) and full while blowing. */
 export function windArtAlpha(phase: WindPhase): number {
   return phase === 'blowing' ? 0.9 : phase === 'building' ? 0.45 : 0
-}
-
-/** The lift column tiles the three full-height frames (000 is the short start of the jet). */
-export const WIND_LIFT_FRAMES: readonly FrameIndex[] = [1, 2, 3]
-
-export function windLiftFrameIndex(clockMs: number): FrameIndex {
-  return WIND_LIFT_FRAMES[loop(clockMs, FLOW_FRAME_MS, WIND_LIFT_FRAMES.length)]
 }
 
 /** Magnet plate's top row per frame (000 and 003 at 15, 001 at 24, 002 at 29); the plate is 8 rows tall. */

@@ -229,6 +229,36 @@ test('a break cancels the shots of a volley still to fire, with its pending spaw
   now = 4000
   controller.update(now, 16)
   assert.equal(requests.length, 1, 'no lance after the break')
+
+  volley()
+  now = 4100
+  controller.update(now, 16) // one lance flies, the next is scheduled
+  volley() // and another attack is still winding up
+  const flown = requests.length
+  controller.cancelAllPending()
+  now = 9000
+  controller.update(now, 16)
+  assert.equal(requests.length, flown, 'V11-16: a story beat leaves nothing queued to fire on the first frame back')
+})
+
+test('V11-16: a story beat ends the running attack with no stun, and the fight goes on after it', () => {
+  const { brain, events, tick } = breakHarness()
+  let guard = 0
+  while (!events.some((event) => event.startsWith('interrupted'))) {
+    tick()
+    brain.interruptAttack()
+    assert.ok((guard += 1) < 400, 'the boss starts an attack to interrupt')
+  }
+  assert.equal(brain.isBroken, false)
+  assert.equal(events.filter((event) => event.startsWith('broken')).length, 0)
+  const before = events.length
+  brain.interruptAttack()
+  assert.equal(events.length, before, 'nothing left to interrupt')
+  for (guard = 0; events.length === before; guard += 1) {
+    tick()
+    brain.interruptAttack()
+    assert.ok(guard < 400, 'the boss attacks again')
+  }
 })
 
 test('a break that ends in the air holds until the boss lands, 600 ms more at most', () => {

@@ -1,8 +1,9 @@
-import Phaser from 'phaser'
+import type Phaser from 'phaser'
 import AudioService from '../../audio'
 import { BOSS_ROSTER } from '../../bosses/roster'
 import type { BossId } from '../../bosses/types'
 import type { EnemySpawner } from '../../enemy'
+import { Rumble } from '../../input/rumble'
 import type { NewPlayerRuntime } from '../../player/NewPlayerRuntime'
 import type { PlayerDamageRequest, PlayerDamageResult } from '../../player/types'
 import type { ProjectileCollisionRouter, ProjectileSystem } from '../../projectiles'
@@ -13,6 +14,7 @@ import type { HUD } from '../../ui/HUD'
 import type { BossBodies } from './BossBodies'
 import type { BossHazards } from './BossHazards'
 import { combatSourceForDamage, resolvePlayerDamageAmount, type CombatHitSource, type CombatHitTarget } from './combatRules'
+import { markWallContact } from '../../physics/solidContact'
 
 export type { CombatHitSource, CombatHitTarget } from './combatRules'
 
@@ -23,6 +25,7 @@ function rosterContactDamage(bossId: string | undefined): number {
 
 /** The members of the Game scene the hit wires, contact handlers and player damage read and write. */
 export interface HitWiresHost {
+  victoryTriggered: boolean
   readonly physics: Phaser.Physics.Arcade.ArcadePhysics
   readonly time: Phaser.Time.Clock
   player?: Phaser.Physics.Arcade.Sprite
@@ -37,6 +40,8 @@ export interface HitWiresHost {
   readonly combatDebugBus: Pick<CombatDebugBus, 'record'>
   enemySpawner?: Pick<EnemySpawner, 'getEntityBySprite'>
   newPlayerRuntime?: Pick<NewPlayerRuntime, 'receiveDamage'>
+  /** A fight beat (WREN's refusal) shields the hero while it plays and just after (`beatShield.ts`). */
+  storyDirector?: { isBeatShielded(): boolean }
   hud?: Pick<HUD, 'updatePlayerHp'>
   bossEncounterActive: boolean
   activeBossId?: string
@@ -123,7 +128,9 @@ export class HitWires {
       )
     }
     if (host.player && hazards?.solids) {
-      this.bossHazardSolidWire = host.physics.add.collider(host.player, hazards.solids)
+      this.bossHazardSolidWire = host.physics.add.collider(host.player, hazards.solids, (heroObj, solidObj) =>
+        markWallContact(asObject(heroObj).body as Phaser.Physics.Arcade.Body, asObject(solidObj).body as Phaser.Physics.Arcade.Body)
+      )
     }
     if (host.player && host.bossBullets) {
       host.playerHitWire = host.physics.add.overlap(host.player, host.bossBullets, (playerObj, bulletObj) =>
@@ -263,9 +270,14 @@ export class HitWires {
     const scaledAmount = resolvePlayerDamageAmount(rawRequest.sourceType, rawRequest.amount, Save.load().difficulty)
     const request = scaledAmount === rawRequest.amount ? rawRequest : { ...rawRequest, amount: scaledAmount }
     const player = host.player
-    if (!player || !player.active || host.playerLives < 0 || !host.newPlayerRuntime) {
+    // A blow later in the frame the boss fell in must not add a Game Over to the victory.
+    if (!player || !player.active || host.victoryTriggered || host.playerLives < 0 || !host.newPlayerRuntime) {
       this.recordCombatHit(debugSource, 'player', request.amount, request.sourceType, false, `${request.sourceId}:inactive`)
       return { accepted: false, reason: 'inactive', amount: 0, request }
+    }
+    if (host.storyDirector?.isBeatShielded() && request.sourceType !== 'fall' && request.sourceType !== 'system') {
+      this.recordCombatHit(debugSource, 'player', request.amount, request.sourceType, false, `${request.sourceId}:story_beat`)
+      return { accepted: false, reason: 'iframes', amount: 0, request }
     }
     host.lastDamageSourceId = request.sourceId
     const result = host.newPlayerRuntime.receiveDamage(request)
@@ -274,6 +286,7 @@ export class HitWires {
       host.segmentTelemetry = host.segmentTelemetry ?? new SegmentTelemetry()
       host.segmentTelemetry.recordDamage(segmentIdFor(host.activeStageId, host.currentCheckpointIndex), result.amount)
       AudioService.playSfx('player_hit')
+      Rumble.play({ type: 'hurt', heavy: request.tier ? request.tier === 'heavy' : request.amount >= 2 })
       if (player.active) {
         player.setTint(0xff6b6b)
         host.time.delayedCall(140, () => {
@@ -304,10 +317,11 @@ export class HitWires {
 }
 
 function asDynSprite(obj: unknown): Phaser.Physics.Arcade.Sprite | null {
-  const candidate = obj as { body?: unknown; setVelocity?: unknown } | null | undefined
+  const candidate = obj as { body?: { physicsType?: number }; setVelocity?: unknown } | null | undefined
   if (!candidate || !candidate.body) {
     return null
   }
-  const isDynamic = candidate.body instanceof Phaser.Physics.Arcade.Body
+  // Arcade's DYNAMIC_BODY; `instanceof` would load Phaser, which the unit tests cannot.
+  const isDynamic = candidate.body.physicsType === 0
   return isDynamic && typeof candidate.setVelocity === 'function' ? (candidate as Phaser.Physics.Arcade.Sprite) : null
 }

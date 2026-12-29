@@ -1,5 +1,7 @@
 import { runInputFocusLossScenario } from './smoke/input-focus-loss.mjs'
 import { provenance } from './lib/provenance.mjs'
+import { assertPortFree, serverExit } from './lib/portGuard.mjs'
+import { createWaitBudget } from './lib/waitBudget.mjs'
 import { runEndingFlowScenario, runPrologueFlowScenario, runRadioTickerScenario, runStoryReplaySkipScenario } from './smoke/story-surfaces.mjs'
 import { runOptionsPersistScenario, runPauseWeaponSelectScenario, runTitleContinueScenario } from './smoke/pause-options.mjs'
 import { runBossGroundingScenario } from './smoke/boss-grounding.mjs'
@@ -52,7 +54,7 @@ let smokeFromMatched = smokeFromScenario == null
 const smokeFailFast = String(process.env.SMOKE_FAIL_FAST ?? '') === '1'
 const smokeScenarioTimeoutMs = Number(process.env.SMOKE_SCENARIO_TIMEOUT_MS ?? 120000) || 120000
 // Route walks that cross a whole stage get more room (50-pyro-route: six steps, about 100s on a quiet machine).
-const SMOKE_LONG_SCENARIO_TIMEOUT_MS = { '50-pyro-route': 300000, '54-mire-route': 300000, '55-tide-route': 480000, '56-volt-route': 480000, '57-basalt-route': 480000, '58-glacier-route': 300000, '59-ferro-route': 480000, '60-gale-route': 480000, '61-omega-three-acts': 600000, '47-full-campaign': 2400000 }
+const SMOKE_LONG_SCENARIO_TIMEOUT_MS = { '50-pyro-route': 300000, '54-mire-route': 300000, '55-tide-route': 480000, '56-volt-route': 480000, '57-basalt-route': 480000, '58-glacier-route': 300000, '59-ferro-route': 480000, '60-gale-route': 480000, '61-omega-three-acts': 600000, '64-enemy-behavior-lab': 240000, '47-full-campaign': 2400000 }
 const smokeForceFailScenario = String(process.env.SMOKE_FORCE_FAIL ?? '').trim() || null
 // 13h.2 (EVAL-P8-008): SMOKE_LONG=1 opts in to scenarios that play the whole campaign end to end (twice, for
 // 47-full-campaign). These stay out of an ordinary SMOKE_TIER=full run (npm run verify, nightly CI) even though
@@ -502,11 +504,12 @@ async function executeSmokeScenario(summary, name, runScenario) {
 
 // 15s by default: a wait still needs its condition to become true, so a longer wait cannot pass a broken build;
 // it only stops scene transitions and page opens timing out on a loaded machine (2x software WebGL opens in 12s).
-// Checks that something happens within a time budget pass their own shorter timeout.
+// Checks that something happens within a time budget pass their own shorter timeout. `waitBudget.mjs`: the limit
+// stretches only while the machine starves the game of frames.
 async function waitForState(page, predicate, timeoutMs = 15000, description = 'state condition') {
-  const startedAt = Date.now()
+  const budget = createWaitBudget(page, timeoutMs)
   let lastState = null
-  while (Date.now() - startedAt < timeoutMs) {
+  while (!(await budget.spent())) {
     await advanceFrames(page, 2)
     const state = await readState(page)
     lastState = state
@@ -515,7 +518,7 @@ async function waitForState(page, predicate, timeoutMs = 15000, description = 's
     }
     await page.waitForTimeout(25)
   }
-  const error = new Error(`Timed out waiting for state condition (${description}) after ${timeoutMs}ms`)
+  const error = new Error(`Timed out waiting for state condition (${description}) after ${budget.describe()}`)
   error.name = 'TimeoutError'
   error.timeoutMs = timeoutMs
   error.lastState = lastState
@@ -523,8 +526,8 @@ async function waitForState(page, predicate, timeoutMs = 15000, description = 's
 }
 
 async function waitForPageCheck(page, predicate, timeoutMs = 8000, description = 'page condition') {
-  const startedAt = Date.now()
-  while (Date.now() - startedAt < timeoutMs) {
+  const budget = createWaitBudget(page, timeoutMs)
+  while (!(await budget.spent())) {
     await advanceFrames(page, 2)
     let passed = false
     try {
@@ -546,7 +549,7 @@ async function waitForPageCheck(page, predicate, timeoutMs = 8000, description =
     }
     await page.waitForTimeout(25)
   }
-  const error = new Error(`Timed out waiting for page condition (${description}) after ${timeoutMs}ms`)
+  const error = new Error(`Timed out waiting for page condition (${description}) after ${budget.describe()}`)
   error.name = 'TimeoutError'
   error.timeoutMs = timeoutMs
   throw error
@@ -669,18 +672,16 @@ async function runVictoryReturnScenario(name, confirmMode) {
     }
 
     await advanceFrames(page, 8)
-    await tapKey(page, 'Enter')
-    const stageSelectAfterBlockedConfirm = await waitForState(
-      page,
-      (state) => state.scene === 'StageSelect' && state.stageSelect?.transitionPending === false
-    )
+    // V11-09: Stage Select points at the next stage, so one fresh press (released since the last card) deploys it.
+    const stageSelectAfterReturn = await readState(page)
+    assert.equal(stageSelectAfterReturn.stageSelect?.transitionPending, false, 'nothing deploys before the fresh press')
     await tapKey(page, 'Enter')
     const finalState = await waitForState(page, (state) => state.scene === 'Game')
 
     await page.screenshot({ path: path.join(scenarioDir, 'shot-0.png') })
     fs.writeFileSync(
       path.join(scenarioDir, 'state-0.json'),
-      JSON.stringify({ stageSelectAfterBlockedConfirm, finalState }, null, 2)
+      JSON.stringify({ stageSelectAfterReturn, finalState }, null, 2)
     )
 
     if (errors.length > 0) {
@@ -923,12 +924,23 @@ async function runTitleControlsScenario(name) {
     assert.ok(titleEvidence.title.y + titleEvidence.title.height < titleEvidence.subtitle.y, 'title and subtitle must not overlap')
     await page.locator('canvas').screenshot({ path: path.join(scenarioDir, 'shot-0.png') })
     // Part 12i (EVAL-P8-003): the drawn logo, and the attract cycle loading Heat Works one beat ahead and fading it in.
-    const attract = await page.evaluate(() => { const title = window.__phaserGame.scene.getScene('Title'); title.seekAttract(5450); return title.getDebugState() })
+    const attract = await page.evaluate(() => { const title = window.__phaserGame.scene.getScene('Title'); title.seekAttract(12450); return title.getDebugState() })
     assert.equal(attract.logo, true, 'the logo texture is resident from Preload')
     assert.equal(attract.attract.stageId, 'pyro_maw', 'the second attract beat is Heat Works')
     await waitForPageCheck(page, () => window.__phaserGame.scene.getScene('Title').getDebugState().attract.built.includes('pyro_maw'), 5000, 'Heat Works built for the attract cycle')
     await page.locator('canvas').screenshot({ path: path.join(scenarioDir, 'shot-0b-attract.png') })
-    await tapKey(page, 'c')
+    // V11-08: one list. A press brings the key art back; the arrows and a click reach the same rows, inside the frame.
+    await page.evaluate(() => window.__phaserGame.scene.getScene('Title').seekAttract(0))
+    const list = await page.evaluate(() => window.__phaserGame.scene.getScene('Title').getDebugState())
+    assert.deepEqual(list.rows.map((row) => row.id), ['new_game', 'options', 'controls'], 'no CONTINUE before a campaign')
+    assert.equal(list.attract.stageId, 'title_keyart')
+    assert.ok(list.rows.every((row) => row.bounds.x >= 0 && row.bounds.height >= 20 && row.bounds.y + row.bounds.height <= 230), 'every row is a finger tall and above the subtitle')
+    await page.locator('canvas').screenshot({ path: path.join(scenarioDir, 'shot-0c-keyart.png') })
+    await tapKey(page, 'ArrowDown')
+    await waitForPageCheck(page, () => window.__phaserGame.scene.getScene('Title').getDebugState().index === 1, 3000, 'the cursor on OPTIONS')
+    const canvasBox = await page.locator('canvas').boundingBox()
+    const controlsRow = list.rows[2].bounds
+    await page.mouse.click(canvasBox.x + ((controlsRow.x + 40) * canvasBox.width) / 448, canvasBox.y + ((controlsRow.y + 11) * canvasBox.height) / 252)
 
     const controlsState = await waitForState(
       page,
@@ -1424,14 +1436,21 @@ async function runEnemyStreamingScenario(name) {
 
     // 13h.3a (EVAL-P6-006): markers now stream camera-relatively (one screen, 448px), a wider window than
     // the old per-marker retire triggers, so the camera needs to clear the intro marker by a full screen
-    // before it retires; 700 no longer does that.
+    // before it retires; 700 no longer does that. A marker the camera merely leaves goes back to pending and
+    // is not counted in `retiredMarkers` (only a defeat or a fall out of the stage is), so the proof is the
+    // enemies themselves: the intro mine (x 440) and the teach slicer (x 620) are gone, later ones are live.
+    const streamedIn = (state, limitX) => (state.enemies ?? []).filter((enemy) => Number(enemy.x) < limitX).length
+    if (streamedIn(midState, 700) < 2) {
+      throw new Error('Expected the intro mine and the teach slicer to be live near the stage start.')
+    }
     await page.evaluate(() => window.stageDebug?.setPlayerX?.(1300))
 
     const finalState = await waitForState(
       page,
       (state) =>
         state.scene === 'Game' &&
-        Number(state.enemySpawner?.retiredMarkers ?? 0) >= 1 &&
+        streamedIn(state, 700) === 0 &&
+        (state.enemies ?? []).some((enemy) => Number(enemy.x) > 1000) &&
         Number(state.enemySpawner?.activeMarkers ?? 0) >= 1,
       6000
     )
@@ -2023,8 +2042,7 @@ async function runMovementFeelScenario(name) {
       body.onFloor = () => false
       body.blocked.down = false
       body.touching.down = false
-      body.blocked.right = false
-      body.touching.right = true
+      body.blocked.right = true // what a solid sets; `touching` alone is any overlap and is no wall
       body.setVelocity(0, 120)
       const snapshot = motor.update(
         {
@@ -2379,7 +2397,7 @@ async function runMusicCueScenario(name) {
     )
     await waitForPageCheck(page, () => Boolean(window.bossDebug?.forceVictory))
     await page.evaluate(() => window.bossDebug?.forceVictory?.())
-    await waitForState(page, (state) => state.scene === 'Game' && state.victory?.modalOpen === true && state.audio?.musicCue === null)
+    await waitForState(page, (state) => state.scene === 'Game' && state.victory?.modalOpen === true && ['victory', 'results'].includes(state.audio?.musicCue))
     await tapKey(page, 'Enter')
     const finalState = await waitForState(
       page,
@@ -3650,6 +3668,7 @@ async function main() {
   if (!fs.existsSync(webGameClient)) {
     throw new Error(`Missing Playwright client script at ${webGameClient}`)
   }
+  await assertPortFree(host, port, 'SMOKE_PORT')
 
   fs.rmSync(outputDir, { recursive: true, force: true })
   fs.mkdirSync(outputDir, { recursive: true })
@@ -3695,7 +3714,7 @@ async function main() {
   vite.stderr.on('data', relayErr)
 
   try {
-    await Promise.race([waitForServerReady(serverUrl), readyFromOutput])
+    await Promise.race([waitForServerReady(serverUrl), readyFromOutput, serverExit(vite, smokeServer.label)])
 
     await executeSmokeScenario(summary, '1-click-select', async () => {
       const clickOnlyLast = await runClickOnlyStageSelectScenario('1-click-select')
@@ -3830,7 +3849,7 @@ async function main() {
     // and always against its own `vite preview` of the real production build, never the ambient
     // SMOKE_SERVER for the rest of this run.
     await executeSmokeScenario(summary, '66-production-music', () => runProductionMusicScenario('66-production-music', { outputDir }))
-    await executeSmokeScenario(summary, '67-touch-mode', async () => (await import('./smoke/touch-mode.mjs')).runTouchModeScenario('67-touch-mode', { outputDir, host, port, readState, waitForState, advanceFrames }))
+    await executeSmokeScenario(summary, '67-touch-mode', async () => (await import('./smoke/touch-mode.mjs')).runTouchModeScenario('67-touch-mode', { outputDir, host, port, readState, waitForState, waitForPageCheck, advanceFrames }))
     await executeSmokeScenario(summary, '37-story-replay-skip', () => runStoryReplaySkipScenario('37-story-replay-skip', storyDeps))
     await executeSmokeScenario(summary, '37b-story-triggers', async () => (await import('./smoke/story-surfaces.mjs')).runStoryTriggersScenario('37b-story-triggers', storyDeps))
     const pauseDeps = { outputDir, titleUrl, readState, waitForState, waitForPageCheck, advanceFrames, tapKey }

@@ -74,7 +74,8 @@ export async function runPyroRouteScenario(name, { outputDir, storyUrl, readStat
         next += 1
       }
       const held = ['moveRight', ...(plan.dash ? ['dash'] : []), ...(hold > 0 ? ['jump'] : [])]
-      window.stageDebug.replayInputs([{ frame: 0, held }, { frame: 1, held }])
+      // Kept from step to step: releasing between them presses jump again every frame, and off the step's face that is a wall kick back.
+      window.stageDebug.replayInputs([{ frame: 0, held }, { frame: 1, held }], { keepHeld: true })
       if (hold > 0) hold -= 1
     }
     window.stageDebug.replayInputs([{ frame: 0, held: [] }, { frame: 1, held: [] }])
@@ -221,6 +222,11 @@ export async function runPyroRouteScenario(name, { outputDir, storyUrl, readStat
     // The respawn sequence finishes on real frames: wait until the hero is alive and standing first.
     await waitForState(page, (next) => next.playerState?.hp > 0 && next.newPlayer?.locomotion?.grounded === true, 15000, 'alive before the boss approach')
     await shield(600000)
+    // V11-14: the lane's vents fire in a wave (each 364ms after the one to its left): set the clock so the first two burn.
+    await place(4830, 214)
+    await page.evaluate(() => { window.__phaserGame.scene.getScene('Game').data.get('stageMechanics').clockMs = 1500 })
+    await advanceFrames(page, 3)
+    await capture('vent-lane-wave')
     await place(5140, 214)
     await waitForState(page, (next) => next.playerState?.hp > 0 && next.newPlayer?.locomotion?.grounded === true, 5000, 'standing at the end of the vent lane')
     const approach = await drive({ targetX: 5300, maxFrames: 200, jumps: [{ atX: 5150, hold: 12 }] })

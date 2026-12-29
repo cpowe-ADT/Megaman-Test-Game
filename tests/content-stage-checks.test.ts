@@ -78,12 +78,13 @@ test('checkBackdropCoversVertical fails a tall stage with no background layers',
   assert.equal(checkBackdropCoversVertical(arena).ok, false)
 })
 
-test('checkBackdropCoversVertical passes a tall stage once it has a layer (backdropLayerSpans always joins the upward copy)', () => {
-  const arena = {
-    background: { baseColor: '#000', layers: [{ key: 'sky', y: 100, scrollFactorX: 0.2 }] },
+test('checkBackdropCoversVertical needs the skyline in the upper half of the frame at the top of the climb', () => {
+  const arena = (y: number) => ({
+    background: { baseColor: '#000', layers: [{ key: 'sky', y, scrollFactorX: 0.2 }] },
     verticalSegments: [{ id: 'v', x: 0, width: 448, verticalScreens: 2 }]
-  }
-  assert.equal(checkBackdropCoversVertical(arena).ok, true)
+  })
+  assert.equal(checkBackdropCoversVertical(arena(60)).ok, true)
+  assert.equal(checkBackdropCoversVertical(arena(100)).ok, false)
 })
 
 test('checkBossRoomInsideStage passes a room built from the world width', () => {

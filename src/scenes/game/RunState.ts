@@ -34,6 +34,7 @@ export interface RunStateHost {
   paused: boolean
   victoryTriggered: boolean
   gameOverTriggered: boolean
+  fallingToDeath: boolean
   activeStageId: string
   activeBossId?: ActiveRunSaveData['bossId']
   respawnPoint?: Vec2
@@ -105,20 +106,15 @@ export class RunState {
       if (!group) {
         return
       }
-      group.children.iterate((child) => {
-        const sprite = child as Phaser.Physics.Arcade.Sprite | undefined
-        if (!sprite?.active) {
-          return false
-        }
-        if (host.projectileSystem?.recycle(sprite)) {
-          return false
-        }
+      // A copy, not `children.iterate`: that stops at the first callback that returns false, and recycling edits the group.
+      for (const child of [...group.getChildren()]) {
+        const sprite = child as Phaser.Physics.Arcade.Sprite
+        if (!sprite.active || host.projectileSystem?.recycle(sprite)) continue
         const body = sprite.body as Phaser.Physics.Arcade.Body | undefined
         body?.setVelocity(0, 0)
         body && (body.enable = false)
         sprite.setActive(false).setVisible(false)
-        return false
-      })
+      }
     }
 
     disableGroup(host.playerBullets)
@@ -169,7 +165,8 @@ export class RunState {
 
   captureActiveRunSnapshot(): ActiveRunSaveData | null {
     const host = this.host
-    if (!host.activeBossId) {
+    // The last life is spent from the blow: nothing may write the run back during the death beats (V11-04).
+    if (!host.activeBossId || (host.fallingToDeath && host.playerLives <= 0)) {
       return null
     }
     host.flushStatistics()
@@ -180,7 +177,8 @@ export class RunState {
       stageElapsedMs: host.sessionStats.stageElapsedMs,
       stageId,
       bossId: host.activeBossId,
-      playerHp: Math.max(Number.EPSILON, host.playerHp),
+      // A save during a death with lives left resumes as the respawn would: at full health.
+      playerHp: host.fallingToDeath ? Math.max(1, Math.round(host.playerMaxHp)) : Math.max(Number.EPSILON, host.playerHp),
       playerMaxHp: Math.max(1, Math.round(host.playerMaxHp)),
       playerLives: Math.max(0, Math.round(host.playerLives)),
       currentWeaponIndex: Math.max(0, Math.round(host.currentWeaponIndex)),

@@ -1,15 +1,16 @@
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/renderPolicy'
-import { GAMEPLAY_VIEWPORT_TOP } from '../config/gameplayLayout'
+import { GAMEPLAY_VIEWPORT_TOP, HUD_LABELS_BOTTOM } from '../config/gameplayLayout'
 
 /**
  * Where the blocking dialogue panel and the toast lane sit (05c playtest fix, 2026-09-24).
  *
  * Both used to hug the bottom of the frame. The 112px briefing panel hid the hero standing on the floor at
  * the start of the tutorial, and the lane covered the floor row, hero and boss feet included. In play both
- * now hang from the HUD band, where stages keep sky and background, and stop above `PLAY_OVERLAY_MAX_BOTTOM`
- * so the floor row (feet on about y 214 to 230) stays visible. Stage Select keeps the bottom panel.
+ * now hang from the top, where stages keep sky and background, and stop above `PLAY_OVERLAY_MAX_BOTTOM`
+ * so the floor row (feet on about y 214 to 230) stays visible. Stage Select keeps the bottom panel. The HUD
+ * rails hide while the panel is open (V11-10); the lane shares the screen with them (`toastLayout.ts`).
  */
-export const OVERLAY_TOP = GAMEPLAY_VIEWPORT_TOP + 3
+export const OVERLAY_TOP = GAMEPLAY_VIEWPORT_TOP + 8
 
 /** Nothing a play overlay draws may reach below this row: a hero standing on the floor is drawn from about y 190. */
 export const PLAY_OVERLAY_MAX_BOTTOM = 160
@@ -65,7 +66,7 @@ export function dialoguePanelLayout(placement: DialoguePlacement): DialoguePanel
   }
 }
 
-/** The toast lane's top edge in play; it grows downward to fit wrapped lines. */
+/** The toast lane's top edge in play, under the HUD's name rows; it grows downward to fit wrapped lines. */
 export function toastLaneTop(): number {
-  return OVERLAY_TOP
+  return HUD_LABELS_BOTTOM + 2
 }

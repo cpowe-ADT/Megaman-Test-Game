@@ -1,5 +1,6 @@
 /** Settings: defaults and validation for volume, key and pad bindings, touch-controls mode and the other persisted options. */
 import { ACTION_NAMES, DEFAULT_BINDINGS, DEFAULT_PAD_BINDINGS, PAD_INPUTS, type InputBindings, type PadBindings, type PadInput } from '../input/ActionState'
+import { AUTOMATION } from '../config/automation'
 import { PIXEL_SCALING_MODES, setPixelScalingSource, type PixelScaling } from '../config/renderPolicy'
 type SettingsStorage = { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
@@ -29,6 +30,13 @@ export const SETTINGS_DEFAULTS: Omit<KnownSettings, 'bindings' | 'padBindings'> 
   musicVolume: 8, sfxVolume: 8, screenShake: true, storyReplay: false, reducedFlashing: false, pixelScaling: 'smooth', touchControls: 'auto'
 })
 export const VOLUME_STEPS = 10
+/**
+ * What a player who has never saved a setting starts with: the system's reduced-motion preference turns Reduced
+ * Flashing on and Screen Shake (and rumble) off. Automation ignores it, so gates run the same on every machine.
+ */
+export function firstRunSettings(options: { automation: boolean; prefersReducedMotion: boolean }): Partial<KnownSettings> {
+  return !options.automation && options.prefersReducedMotion ? { reducedFlashing: true, screenShake: false } : {}
+}
 const KEY = 'settings.v1'
 const keyCodes = new Set([
   ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(key => `Key${key}`),
@@ -91,11 +99,13 @@ function objectPatch(value: unknown): object {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
 }
 export class SettingsStore {
-  private memory: SettingsData = validateSettings({})
+  private memory: SettingsData
   /** Last stored string and its validated value: input reads settings several times a frame. */
   private parsed: { raw: string; value: SettingsData } | null = null
   private readonly listeners = new Set<(settings: SettingsData) => void>()
-  constructor(private readonly storage?: SettingsStorage) {}
+  constructor(private readonly storage?: SettingsStorage, firstRun: Partial<KnownSettings> = {}) {
+    this.memory = validateSettings(firstRun)
+  }
   /** Storage is still read every call so outside writes (smoke fixtures, another tab) take effect; only an unchanged string skips the parse. */
   get(): SettingsData {
     try {
@@ -130,7 +140,10 @@ export class SettingsStore {
 function browserStorage(): SettingsStorage | undefined {
   try { return typeof localStorage === 'undefined' ? undefined : localStorage } catch { return undefined }
 }
-export const Settings = new SettingsStore(browserStorage())
+function systemPrefersReducedMotion(): boolean {
+  try { return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true } catch { return false }
+}
+export const Settings = new SettingsStore(browserStorage(), firstRunSettings({ automation: AUTOMATION.enabled, prefersReducedMotion: systemPrefersReducedMotion() }))
 // The render scale asks on every resize; main.ts imports this module before it measures the first one.
 setPixelScalingSource(() => Settings.get().pixelScaling)
 

@@ -1,6 +1,10 @@
+import { BOSS_RETRY_BAR } from '../../boss/fightBeats'
+import { stageVisits } from './stageVisits'
 import type Phaser from 'phaser'
 import AudioService from '../../audio'
 import { BossProjectileController, resolveBossMuzzleY } from '../../boss/framework/BossProjectileController'
+import { phaseRiserRate } from '../../audio/combatSfx'
+import { BOSS_INTRO_TIMING } from '../../boss/fightBeats'
 import { HAZARD_PIECES_BY_ATTACK, type BossHazardId } from '../../boss/hazards/hazardSpawners'
 import { getBossAttackCombatProfile } from '../../bosses/bossCombatProfiles'
 import type { BossId } from '../../bosses/types'
@@ -11,10 +15,11 @@ import { IDENTITY } from '../../content/identity'
 import { evaluateFinalGate, getLocationCheckId } from '../../progression'
 import type { CampaignSessionStatistics } from '../../progression/statistics'
 import type { ProjectileSystem } from '../../projectiles'
-import { Save } from '../../systems/Save'
+import { Profiles, Save } from '../../systems/Save'
 import type { HUD } from '../../ui/HUD'
+import type { HudStatusLabel } from '../../ui/HudStatusLabel'
 import { StageClearCards } from '../../ui/StageClearCards'
-import { clearRewardItemId, computeStageResults } from '../../ui/beats/stageResults'
+import { clearRewardItemId, clearRecord, computeStageResults } from '../../ui/beats/stageResults'
 import { buildWeaponGetView, isSpecialWeaponId, type WeaponGetView } from '../../ui/beats/weaponGet'
 import { BossBodies } from './BossBodies'
 import { BossHazards } from './BossHazards'
@@ -24,8 +29,8 @@ import type { CameraDirector } from './CameraDirector'
 import { omegaActsOf } from './OmegaActs'
 import { currentStoryPolicy, pendingMilestoneId, type StoryDirector } from './StoryDirector'
 
-/** Icicles hang from this far below the camera's top: under the HUD panels, not over them. */
-const HAZARD_CEILING_BELOW_VIEW_TOP = 66
+/** Icicles hang from this far below the camera's top: near the frame's edge, clear of the boss's name. */
+const HAZARD_CEILING_BELOW_VIEW_TOP = 24
 
 /** The Game scene state the boss beats read and write (the scene itself supplies add, tweens, time and the rest). */
 export interface BossBeatsState {
@@ -45,13 +50,14 @@ export interface BossBeatsState {
   bossName?: string
   stageId?: string
   currentPhaseName: string
-  phaseLabel?: Phaser.GameObjects.Text
+  phaseLabel?: Pick<HudStatusLabel, 'setText'>
   hud?: Pick<HUD, 'setBossBarVisible' | 'updateBossHp' | 'setBossBarFill'>
   activeBossRoom?: { x: number; width: number }
   hitstopRemainingFrames: number
+  readonly fallingToDeath: boolean
   readonly cameraDirector: Pick<CameraDirector, 'onHitstop'>
   bossUiBinder?: Pick<BossUIBinder, 'onFightStart' | 'onBossDeath'>
-  storyDirector?: Pick<StoryDirector, 'playBossIntro' | 'playBossDefeat' | 'onBossPhaseTwo' | 'onFinalePhase' | 'buildWeaponGetCard'>
+  storyDirector?: Pick<StoryDirector, 'playBossIntro' | 'playBossDefeat' | 'onBossPhaseTwo' | 'onFinalePhase' | 'playFinaleOffer' | 'buildWeaponGetCard'>
   /** The weapon-get card and stage results (part 12i); `Game` builds it at stage entry with the entry save. */
   victoryModal?: StageClearCards
   sessionStats?: Pick<CampaignSessionStatistics, 'stageElapsedMs'>
@@ -89,6 +95,8 @@ export class BossBeats {
   readonly hazards: BossHazards
   /** The hurtbox and contact hitbox beside the floor body (prompt 07 phase 7.0, EVAL-P7-010). */
   readonly bodies: BossBodies
+  /** Set by `bossDebug.forceVictory`: the next clear is a debug skip and sets no record. */
+  forcedClear = false
   private listening = false
 
   constructor(private readonly host: BossBeatsHost) {
@@ -105,12 +113,19 @@ export class BossBeats {
     this.listening = true
     const onInterrupted = (event: { attackId?: string }) => host.bossProjectileController?.cancelPendingAttack(String(event?.attackId ?? ''))
     const onPhase = (event: { phaseIndex?: number; phaseData?: { desperation?: boolean } }) => {
-      // Phase two (and any later phase) crossfades the boss track to its phase-two layer; a no-op after the first.
-      if (Number(event?.phaseIndex ?? 0) >= 1) AudioService.setMusicPhase(2)
+      // Phase two (and any later phase) jumps to the song's phase-two half on the next bar line; a no-op after the first.
+      const wait = Number(event?.phaseIndex ?? 0) >= 1 ? AudioService.setMusicPhase(2) : null
+      if (wait !== null) AudioService.playSfx('phase_riser', { rate: phaseRiserRate(wait) })
       if (event?.phaseData?.desperation) this.presentation.beginDesperation()
       if (event?.phaseIndex === 1) host.storyDirector?.onBossPhaseTwo()
       // The Core's three transitions carry the three `finale_phase` lines; a rematch in the archive carries none.
-      if (host.stageId === FINAL_STAGE_ID && !omegaActsOf(host)?.isRematch()) host.storyDirector?.onFinalePhase(Number(event?.phaseIndex ?? 0))
+      // Phase three is the blocking offer and refusal; the field is cleared first so the hero is not hit on the way back.
+      if (host.stageId === FINAL_STAGE_ID && !omegaActsOf(host)?.isRematch()) {
+        const phase = Number(event?.phaseIndex ?? 0)
+        // Not over a dying hero: the line is not marked seen, so the next try at the Core plays it.
+        if (phase === 3 && !host.fallingToDeath) host.storyDirector?.playFinaleOffer(() => this.clearFieldForBeat())
+        else if (phase !== 3) host.storyDirector?.onFinalePhase(phase)
+      }
     }
     host.events.on('boss-attack-interrupted', onInterrupted)
     host.events.on('boss-phase-change', onPhase)
@@ -121,6 +136,14 @@ export class BossBeats {
       this.bodies.forget()
       this.listening = false
     })
+  }
+
+  /** Every boss shot, hazard and pending attack goes while a story beat holds the fight (`StoryDirector.playFinaleOffer`). */
+  private clearFieldForBeat(): void {
+    this.host.bossController?.interruptForBeat()
+    this.host.bossProjectileController?.cancelAllPending()
+    this.hazards.clear()
+    this.host.disableProjectileGroups()
   }
 
   initializeProjectileController(): void {
@@ -262,7 +285,9 @@ export class BossBeats {
     host.bossEncounterActive = true
     host.lockBossGate()
     host.applyBossRoomCameraLock()
-    AudioService.playMusic(host, 'boss', { bossId: host.bossController?.blueprint.id })
+    // The song's downbeat lands when the WARNING ends.
+    AudioService.playMusic(host, 'boss', { bossId: host.bossController?.blueprint.id, hold: true })
+    host.time.delayedCall(BOSS_INTRO_TIMING.warningMs, () => AudioService.releaseMusic())
     AudioService.playSfx('boss_activate')
     const phase = host.bossController?.currentPhase
     if (phase) {
@@ -278,6 +303,10 @@ export class BossBeats {
       element: `${String(blueprint?.element ?? 'Normal').toUpperCase()} TYPE`,
       color: blueprint?.theme.accent ?? 0xffffff
     }
+    if (stageVisits.meetBoss(blueprint?.id ?? card.name)) {
+      this.presentation.playShortIntro(() => this.fillBarThenFight(BOSS_RETRY_BAR))
+      return
+    }
     this.presentation.playIntro(card, () => {
       // A rematch in the Warden Archive has no intro dialogue (the Core's belongs to the Core).
       if (!host.storyDirector || omegaActsOf(host)?.isRematch()) {
@@ -289,14 +318,15 @@ export class BossBeats {
     })
   }
 
-  private fillBarThenFight(): void {
+  private fillBarThenFight(timing?: typeof BOSS_RETRY_BAR): void {
     const host = this.host
     this.presentation.fillBar(
       () => {
         host.bossUiBinder?.onFightStart()
         host.hud?.setBossBarVisible(Boolean(host.bossHp))
       },
-      () => this.beginBossCombat()
+      () => this.beginBossCombat(),
+      timing
     )
   }
 
@@ -310,6 +340,8 @@ export class BossBeats {
 
   onBossDefeated(): void {
     const host = this.host
+    const forced = this.forcedClear
+    this.forcedClear = false
     if (host.bossDeathHandled) {
       return
     }
@@ -350,13 +382,13 @@ export class BossBeats {
     const gate = evaluateFinalGate(Save.load())
     const milestoneCount = clearedCount !== previousClearedCount ? clearedCount : null
     host.registry.set('ui.stageSelect.milestoneCount', milestoneCount !== null && pendingMilestoneId(milestoneCount) ? milestoneCount : null)
-    const showVictory = () => this.showBossVictory(stage, bossName, gate.unlocked, rewardId)
+    const showVictory = () => this.showBossVictory(stage, bossName, gate.unlocked, rewardId, forced)
     // The boss stays for its defeat frames and chained explosion; the defeat dialogue follows the freeze. Iona's
     // registry line for the weapon is on the weapon-get card now (part 12i), not trailing the defeat dialogue.
     this.presentation.playDeath(
       () => host.disableBossCombatActors(),
       () => {
-        AudioService.playSfx('stage_clear')
+        AudioService.playMusic(host, 'victory')
         if (host.storyDirector) {
           host.storyDirector.playBossDefeat(showVictory)
         } else {
@@ -367,13 +399,25 @@ export class BossBeats {
   }
 
   /** The weapon-get card (what the claim gave, if anything), the stage results, then the victory return. */
-  private showBossVictory(stage: ReturnType<typeof getCampaignStage>, bossName: string, finalRouteUnlocked: boolean, rewardId: string | null): void {
+  private showBossVictory(stage: ReturnType<typeof getCampaignStage>, bossName: string, finalRouteUnlocked: boolean, rewardId: string | null, forced: boolean): void {
     const host = this.host
-    host.victoryModal ??= new StageClearCards(host, host.progressionSave)
-    host.victoryModal.show({
+    const cards = (host.victoryModal ??= new StageClearCards(host, host.progressionSave))
+    const results = computeStageResults({
+      stageId: stage.id,
+      entry: cards.entry,
+      clear: host.progressionSave,
+      elapsedMs: host.sessionStats?.stageElapsedMs ?? 0,
+      run: cards.runSoFar(),
+      previousBest: Profiles.active()?.stageBests[stage.id]
+    })
+    stageVisits.reset()
+    const record = clearRecord(results, forced)
+    if (record) Profiles.recordStageBest(stage.id, record)
+    cards.show({
+      stageId: stage.id,
       stageTitle: stage.district || stage.title,
       reward: rewardId ? this.rewardView(rewardId) : null,
-      results: computeStageResults({ stageId: stage.id, entry: host.victoryModal.entry, clear: host.progressionSave, elapsedMs: host.sessionStats?.stageElapsedMs ?? 0 }),
+      results,
       onNext: () => {
         if (stage.id === FINAL_STAGE_ID) {
           host.scene.start('EndingScene')

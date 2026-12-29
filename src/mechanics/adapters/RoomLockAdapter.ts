@@ -14,7 +14,6 @@ import {
   isWaveLock,
   resolveCameraRoomIndex,
   resolveWorldCeiling,
-  roomLockKeyHint,
   roomLockWaveToSpawn,
   verticalSegmentRoom,
   type RoomLockDefinition,
@@ -24,7 +23,7 @@ import {
   type RoomRect,
   type VerticalSegmentDefinition
 } from '../roomLock'
-import { GAMEPLAY_VIEWPORT_TOP } from '../../config/gameplayLayout'
+import { HUD_LABELS_BOTTOM } from '../../config/gameplayLayout'
 import { MAIN_GROUND_HEIGHT } from '../../stage/stageGeometry'
 import type { EnemyLevelMarker } from '../../enemy/types'
 import {
@@ -40,6 +39,8 @@ import {
   scrapGateFrameIndex
 } from '../mechanicsVisuals'
 import { mechanicsArtReady, mechanicsFrameName, playMechanicHit, playMechanicSfx, setMechanicsFrame } from './mechanicsArt'
+import { hintText } from '../../input/inputHints'
+import { inputDevice } from '../../input/inputDevice'
 import { roomLockPhaseSfx } from '../../audio/mechanicsSfx'
 
 /** A verb gate's world-space sign: key and verb from the live bindings (`C  SLASH`), shown near the closed gate. */
@@ -60,7 +61,11 @@ export type RoomLockAdapterDeps = {
   runtime: () => RoomLockRuntime | undefined
   /** A lock armed: the story director plays Rook's recorded prompt and the lane shows the key hint. */
   /** The lock's position in the stage's `roomLocks` (the coach line with the same position plays). */
-  onArmed: (lockIndex: number, keyHint: string) => void
+  onArmed: (lockIndex: number, keyHint: string, verb: RoomLockInput) => void
+  /** The armed lock's verb is done, or the hero left its room: the persistent key hint goes (V11-16). */
+  onHintDone?: () => void
+  /** The hero is back in a lock's room, still closed: its persistent hint returns (V11-16). */
+  onHintResume?: (verb: RoomLockInput) => void
   /** A defeat lock closed (the mid-boss room): the story director plays the stage's `miniboss_callout` on the radio lane. */
   onDefeatLockArmed?: (lockId: string) => void
   /**
@@ -102,6 +107,8 @@ export class RoomLockAdapter {
   private readonly defaultWorld: RoomRect
   private prevSample: RoomLockVerbSample | null = null
   private cameraRoom = -1
+  /** The lock whose key hint is showing, or -1. */
+  private hintLock = -1
   /** Locks first (their indexes are the coach-line positions), then the gateless vertical segments, always open. */
   private readonly rooms: { room: RoomRect }[]
   private readonly segmentPhases: { phase: 'open' }[]
@@ -214,7 +221,7 @@ export class RoomLockAdapter {
         signWidth: sign.panel.width,
         signHeight: SIGN_HEIGHT,
         view: { x: view.x, y: view.y, width: view.width, height: view.height },
-        hudBandPx: GAMEPLAY_VIEWPORT_TOP
+        hudBandPx: HUD_LABELS_BOTTOM
       })
       sign.container.setPosition(position.x, position.y)
     })
@@ -240,10 +247,14 @@ export class RoomLockAdapter {
       this.states[index] = armed
       this.prevSample = null
       const lock = this.locks[index]
-      if (lock.requiredInput) this.deps.onArmed(index, roomLockKeyHint(lock.requiredInput, Settings.get().bindings))
+      if (lock.requiredInput) {
+        this.hintLock = index
+        this.deps.onArmed(index, hintText(lock.requiredInput, inputDevice.current, Settings.get().bindings, Settings.get().padBindings), lock.requiredInput)
+      }
       else if (!isWaveLock(lock)) this.deps.onDefeatLockArmed?.(lock.id)
       if (isDefeatLock(lock)) this.deps.armDefeatMarkers?.(lock.defeatMarkers ?? [])
     }
+    this.syncHint(index)
     if (index >= 0 && this.states[index].phase === 'locked' && isDefeatLock(this.locks[index])) {
       const before = this.states[index]
       this.commit(index, applyRoomLockDefeats(before, this.deps.clearedMarkers?.() ?? []))
@@ -260,6 +271,19 @@ export class RoomLockAdapter {
     }
     this.syncBounds(player)
     this.syncArt(player)
+  }
+
+  /** The persistent hint belongs to the lock whose room the hero is in while its gate is still closed. */
+  private syncHint(roomIndex: number): void {
+    const open = roomIndex >= 0 && this.states[roomIndex].phase === 'locked' && this.locks[roomIndex].requiredInput !== null
+    if (this.hintLock >= 0 && (!open || roomIndex !== this.hintLock)) {
+      this.hintLock = -1
+      this.deps.onHintDone?.()
+    }
+    if (open && this.hintLock < 0) {
+      this.hintLock = roomIndex
+      this.deps.onHintResume?.(this.locks[roomIndex].requiredInput as RoomLockInput)
+    }
   }
 
   private apply(index: number, verb: RoomLockInput, player: Phaser.Physics.Arcade.Sprite): void {

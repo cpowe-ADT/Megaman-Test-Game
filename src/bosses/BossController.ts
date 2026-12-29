@@ -327,6 +327,16 @@ export class BossController extends Phaser.GameObjects.Container {
     }
   }
 
+  /** Drops the attack in progress and its motion, which runs on the scene clock a dialogue does not stop (`BossBeats.clearFieldForBeat`). */
+  interruptForBeat(): void {
+    this.bossBrain.interruptAttack()
+    this.motionController?.finishAttack()
+    this.awaitingActionLanding = false
+    this.landingPresentationUntilMs = 0
+    this.lastLifecyclePhase = 'done'
+    this.lastMotionIntent = 'hold'
+  }
+
   /** The phase the brain is in (0 for phase one; desperation counts after the authored phases). */
   get phaseIndex(): number {
     return this.bossBrain.currentPhaseIndex

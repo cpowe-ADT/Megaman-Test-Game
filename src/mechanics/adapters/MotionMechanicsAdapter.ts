@@ -4,39 +4,35 @@ import { NEUTRAL_PLAYER_ENVIRONMENT, type PlayerEnvironment } from '../../player
 import { conveyorBox, conveyorCarryAt, conveyorCarryDeltaX, conveyorShotCarryAt, conveyorSpeed, type ConveyorDefinition } from '../conveyor'
 import type { Box } from '../crumbleGroup'
 import { currentFlowDirection, type CurrentZoneDefinition } from '../currentZone'
+import { flowDabs, flowSeed, type FlowStyle } from '../flowStreaks'
 import type { ZoneRect } from '../forceZone'
 import { resolveHeroEnvironment } from '../heroEnvironment'
 import { iceFloorBox, type IceFloorDefinition } from '../iceFloor'
 import { MECHANICS_V2_ATLAS } from '../mechanicsVisuals'
 import {
   CONVEYOR_BELT_TOP_ROW,
-  FLOW_SCROLL_PX_PER_S,
-  MAGNET_FIELD_TINT,
   MAGNET_PLATE_HEIGHT,
   MAGNET_PLATE_TOP_ROW,
   MECHANICS_V2_FRAME_SIZE,
   conveyorFrameIndex,
   conveyorTileLayout,
-  flowFrameIndex,
-  flowTileOffsetX,
   iceTileFrameIndex,
-  liftTileOffsetY,
   magnetFrameIndex,
   mechanicsV2Frame,
   windArtAlpha,
-  windLiftFrameIndex
 } from '../mechanicsV2Visuals'
 import { resolveWindZone, windCycleAt, type ResolvedWindZone, type WindPhase } from '../windZone'
 import { mechanicsFrameName, mechanicsV2ArtReady, playMechanicSfx, setMechanicsV2Frame, type MechanicsFrame } from './mechanicsArt'
 import { windPhaseSfx } from '../../audio/mechanicsSfx'
 import { WaterLevelGateAdapter } from './WaterLevelGateAdapter'
 import { LaneSwapAdapter } from './LaneSwapAdapter'
+import { CarryLiftAdapter, carryLiftDefinitions } from './CarryLiftAdapter'
 
 export type MotionMechanicsDeps = {
   scene: Phaser.Scene
   player: () => Phaser.Physics.Arcade.Sprite | undefined
   runtime: () => { setEnvironment?(environment: Partial<PlayerEnvironment> | null): void } | undefined
-  platforms: () => { findPlatformVisual(id: string): Phaser.GameObjects.GameObject | undefined } | undefined
+  platforms: () => { findPlatformVisual(id: string): Phaser.GameObjects.GameObject | undefined; getSolidGroup?(): Phaser.Physics.Arcade.StaticGroup | undefined } | undefined
   /** Forwarded to `WaterLevelGateAdapter`'s `flagged` (the Water District pilot, prompt 07 7.6 item 14). */
   waterFlagged?: () => boolean
 }
@@ -45,19 +41,21 @@ type Hideable = Phaser.GameObjects.GameObject & { setVisible(value: boolean): un
 /** `carried`: bodies moved this frame; `shots`: shots moved this frame; `shotFrames`: shot-frames since the stage began. */
 type BeltEntry = { def: ConveyorDefinition; speed: number; box: Box; art?: Phaser.GameObjects.TileSprite; carried: number; shots: number; shotFrames: number }
 type IceEntry = { def: IceFloorDefinition; box: Box; art?: Phaser.GameObjects.TileSprite }
-type CurrentEntry = { def: CurrentZoneDefinition; direction: 1 | -1; art?: Phaser.GameObjects.TileSprite; plain?: Phaser.GameObjects.Rectangle }
+/** `drawn`: the streak rects on screen this frame, 0 while calm or out of view. */
+type CurrentEntry = { def: CurrentZoneDefinition; direction: 1 | -1; streaks?: Phaser.GameObjects.Graphics; drawn: number; plain?: Phaser.GameObjects.Rectangle }
 type WindEntry = {
   zone: ResolvedWindZone
   phase: WindPhase
   untilBlowMs: number
-  art?: Phaser.GameObjects.TileSprite
+  streaks?: Phaser.GameObjects.Graphics
+  drawn: number
+  alpha: number
   plate?: Phaser.GameObjects.Image
   plain?: Phaser.GameObjects.Rectangle
 }
 
-const CURRENT_ALPHA = 0.6
-const LIFT_ALPHA = 0.8
-const MAGNET_FIELD_ALPHA = 0.55
+/** A timed lift's share of its streaks while it builds. */
+const LIFT_BUILDING_ALPHA = 0.4
 const PLAIN_ZONE_COLOR = { current: 0x3fa7ff, wind: 0xdff4ff, magnet: 0xa99bff } as const
 /** Zone art sits just under the hero (it read over the hero at depth 1); belts and ice stand at the platforms' art depth. */
 const ZONE_DEPTH_UNDER_HERO = 0.5
@@ -85,10 +83,12 @@ export class MotionMechanicsAdapter {
   private readonly water: WaterLevelGateAdapter
   /** 12d lane-swapping carry platforms (`laneSwap.ts`): moved on the clock, ridden as belts. */
   private readonly swaps: LaneSwapAdapter
+  /** V11-15 vertical carry lifts (`carryLift.ts`): moved on the clock, the hero standing on one is carried. */
+  private readonly lifts: CarryLiftAdapter
 
   constructor(
     private readonly deps: MotionMechanicsDeps,
-    arena: Pick<StageArenaDefinition, 'conveyors' | 'iceFloors' | 'currentZones' | 'windZones' | 'waterLevelGates' | 'laneSwaps'>
+    arena: Pick<StageArenaDefinition, 'conveyors' | 'iceFloors' | 'currentZones' | 'windZones' | 'waterLevelGates' | 'laneSwaps' | 'midPlatforms'>
   ) {
     this.art = mechanicsV2ArtReady(deps.scene)
     this.zoneDepth = (deps.player()?.depth ?? 0) - ZONE_DEPTH_UNDER_HERO
@@ -103,19 +103,20 @@ export class MotionMechanicsAdapter {
     }
     for (const def of arena.currentZones ?? []) {
       const direction = currentFlowDirection(def)
-      const entry: CurrentEntry = { def, direction }
-      if (this.art) entry.art = this.createZoneArt(def, 'current', 0).setAlpha(CURRENT_ALPHA).setFlipX(direction < 0)
+      const entry: CurrentEntry = { def, direction, drawn: 0 }
+      if (this.art) entry.streaks = this.createStreaks()
       else entry.plain = this.createPlainZone(def, PLAIN_ZONE_COLOR.current, 0.18)
       this.currents.push(entry)
     }
     for (const def of arena.windZones ?? []) this.winds.push(this.createWind(resolveWindZone(def)))
     this.water = new WaterLevelGateAdapter({ scene: deps.scene, player: deps.player, art: this.art, depth: this.zoneDepth, flagged: deps.waterFlagged }, arena.waterLevelGates ?? [])
     this.swaps = new LaneSwapAdapter({ platforms: deps.platforms }, arena.laneSwaps ?? [])
+    this.lifts = new CarryLiftAdapter({ player: deps.player, platforms: deps.platforms }, carryLiftDefinitions(arena.midPlatforms))
   }
 
   /** Any movement mechanic on this stage (a stage without one never touches the hero's environment). */
   get active(): boolean {
-    return this.belts.length + this.ice.length + this.currents.length + this.winds.length + this.water.count + this.swaps.count > 0
+    return this.belts.length + this.ice.length + this.currents.length + this.winds.length + this.water.count + this.swaps.count + this.lifts.count > 0
   }
 
   /** The belts' and ice floors' own drawing is hidden; the art stands on the body's top edge. */
@@ -147,11 +148,8 @@ export class MotionMechanicsAdapter {
       .setDepth(SURFACE_DEPTH)
   }
 
-  private createZoneArt(rect: ZoneRect, group: 'current' | 'wind_gust' | 'wind_lift', index: 0 | 1): Phaser.GameObjects.TileSprite {
-    return this.deps.scene.add
-      .tileSprite(rect.x + rect.width / 2, rect.y, rect.width, rect.height, MECHANICS_V2_ATLAS.key, mechanicsV2Frame(group, index))
-      .setOrigin(0.5, 0)
-      .setDepth(this.zoneDepth)
+  private createStreaks(): Phaser.GameObjects.Graphics {
+    return this.deps.scene.add.graphics().setDepth(this.zoneDepth)
   }
 
   private createPlainZone(rect: ZoneRect, color: number, alpha: number): Phaser.GameObjects.Rectangle {
@@ -159,19 +157,14 @@ export class MotionMechanicsAdapter {
   }
 
   private createWind(zone: ResolvedWindZone): WindEntry {
-    const entry: WindEntry = { zone, phase: 'calm', untilBlowMs: 0 }
+    const entry: WindEntry = { zone, phase: 'calm', untilBlowMs: 0, drawn: 0, alpha: 0 }
     const magnet = zone.style === 'magnet'
     if (!this.art) {
       entry.plain = this.createPlainZone(zone.rect, magnet ? PLAIN_ZONE_COLOR.magnet : PLAIN_ZONE_COLOR.wind, 0.16)
       return entry
     }
-    if (zone.kind === 'gust') {
-      entry.art = this.createZoneArt(zone.rect, 'wind_gust', 0).setFlipX(zone.direction < 0).setVisible(false)
-      return entry
-    }
-    entry.art = this.createZoneArt(zone.rect, 'wind_lift', 1).setAlpha(magnet ? MAGNET_FIELD_ALPHA : LIFT_ALPHA)
+    entry.streaks = this.createStreaks()
     if (magnet) {
-      entry.art.setTint(MAGNET_FIELD_TINT)
       entry.plate = this.deps.scene.add
         .image(zone.rect.x + zone.rect.width / 2, 0, MECHANICS_V2_ATLAS.key, mechanicsV2Frame('magnet_lift', 0))
         .setOrigin(0.5, 0)
@@ -193,6 +186,7 @@ export class MotionMechanicsAdapter {
     }
     this.water.update(clockMs)
     this.swaps.update(clockMs)
+    this.lifts.update(clockMs, frame === null)
     this.draw(clockMs)
     if (!frame || !this.active) return
     this.carryBodies(frame.stepMs)
@@ -254,11 +248,32 @@ export class MotionMechanicsAdapter {
     for (const belt of this.belts) if (belt.art) setMechanicsV2Frame(belt.art, 'conveyor', conveyorFrameIndex(belt.speed, clockMs))
     for (const entry of this.ice) if (entry.art) setMechanicsV2Frame(entry.art, 'ice_tile', iceTileFrameIndex(clockMs))
     for (const entry of this.currents) {
-      if (!entry.art) continue
-      setMechanicsV2Frame(entry.art, 'current', flowFrameIndex(clockMs))
-      entry.art.tilePositionX = flowTileOffsetX(clockMs, FLOW_SCROLL_PX_PER_S.current, MECHANICS_V2_FRAME_SIZE.current.width)
+      entry.drawn = this.drawStreaks(entry.streaks, entry.def.id, entry.def, 'water', entry.direction, 1, clockMs)
     }
     for (const wind of this.winds) this.drawWind(wind, clockMs)
+  }
+
+  /** Redraws one zone's streaks; a calm or off-screen zone costs nothing. */
+  private drawStreaks(
+    graphics: Phaser.GameObjects.Graphics | undefined,
+    id: string,
+    rect: ZoneRect,
+    style: FlowStyle,
+    direction: 1 | -1,
+    alpha: number,
+    clockMs: number
+  ): number {
+    if (!graphics) return 0
+    const view = this.deps.scene.cameras.main.worldView
+    const seen = alpha > 0 && rect.x < view.right && rect.x + rect.width > view.x && rect.y < view.bottom && rect.y + rect.height > view.y
+    graphics.setVisible(seen)
+    if (!seen) return 0
+    graphics.clear()
+    const dabs = flowDabs(rect, style, direction, clockMs, flowSeed(id))
+    for (const dab of dabs) {
+      graphics.fillStyle(dab.color, dab.alpha * alpha).fillRect(dab.x, dab.y, dab.width, dab.height)
+    }
+    return dabs.length
   }
 
   private drawWind(wind: WindEntry, clockMs: number): void {
@@ -267,19 +282,12 @@ export class MotionMechanicsAdapter {
       wind.plain.setVisible(phase !== 'calm').setAlpha(phase === 'blowing' ? 1 : 0.5)
       return
     }
-    const art = wind.art
-    if (!art) return
-    if (zone.kind === 'gust') {
-      const alpha = windArtAlpha(phase)
-      art.setVisible(alpha > 0).setAlpha(alpha)
-      setMechanicsV2Frame(art, 'wind_gust', flowFrameIndex(clockMs))
-      art.tilePositionX = flowTileOffsetX(clockMs, FLOW_SCROLL_PX_PER_S.gust, MECHANICS_V2_FRAME_SIZE.wind_gust.width)
-      return
-    }
-    // A lift (or magnet field) shows while blowing, faint while a timed one builds.
-    art.setVisible(phase !== 'calm')
-    setMechanicsV2Frame(art, 'wind_lift', windLiftFrameIndex(clockMs))
-    art.tilePositionY = liftTileOffsetY(clockMs, FLOW_SCROLL_PX_PER_S.lift, MECHANICS_V2_FRAME_SIZE.wind_lift.height)
+    const gust = zone.kind === 'gust'
+    wind.alpha = gust ? windArtAlpha(phase) : phase === 'blowing' ? 1 : phase === 'calm' ? 0 : LIFT_BUILDING_ALPHA
+    const style: FlowStyle = gust ? 'wind' : zone.style === 'magnet' ? 'magnet' : 'lift'
+    // Lifts and magnets always pull up.
+    const direction = gust && zone.direction > 0 ? 1 : -1
+    wind.drawn = this.drawStreaks(wind.streaks, zone.id, zone.rect, style, direction, wind.alpha, clockMs)
     if (wind.plate) {
       const index = magnetFrameIndex(phase === 'blowing', clockMs)
       setMechanicsV2Frame(wind.plate, 'magnet_lift', index)
@@ -305,9 +313,7 @@ export class MotionMechanicsAdapter {
         id: entry.def.id,
         direction: entry.direction,
         heroInside: this.zoneIds.includes(entry.def.id),
-        frame: mechanicsFrameName(entry.art),
-        flipX: Boolean(entry.art?.flipX),
-        tileX: entry.art ? Math.round(entry.art.tilePositionX) : null
+        streaks: entry.drawn
       })),
       windZones: this.winds.map((wind) => ({
         id: wind.zone.id,
@@ -317,21 +323,22 @@ export class MotionMechanicsAdapter {
         phase: wind.phase,
         untilBlowMs: Math.round(wind.untilBlowMs),
         heroInside: this.zoneIds.includes(wind.zone.id),
-        frame: mechanicsFrameName(wind.art),
-        alpha: wind.art ? Number(wind.art.alpha.toFixed(2)) : null,
+        streaks: wind.drawn,
+        alpha: wind.streaks ? Number(wind.alpha.toFixed(2)) : null,
         plateFrame: mechanicsFrameName(wind.plate)
       })),
       heroEnvironment: { ...this.environment, beltId: this.beltId, iceId: this.iceId, zoneIds: [...this.zoneIds] },
       ...this.water.getDebugState(),
-      ...this.swaps.getDebugState(this.beltId)
+      ...this.swaps.getDebugState(this.beltId),
+      ...this.lifts.getDebugState()
     }
   }
 
   destroy(): void {
     this.belts.forEach((belt) => belt.art?.destroy())
     this.ice.forEach((entry) => entry.art?.destroy())
-    this.currents.forEach((entry) => { entry.art?.destroy(); entry.plain?.destroy() })
-    this.winds.forEach((wind) => { wind.art?.destroy(); wind.plate?.destroy(); wind.plain?.destroy() })
+    this.currents.forEach((entry) => { entry.streaks?.destroy(); entry.plain?.destroy() })
+    this.winds.forEach((wind) => { wind.streaks?.destroy(); wind.plate?.destroy(); wind.plain?.destroy() })
     this.water.destroy()
   }
 }

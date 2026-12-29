@@ -123,7 +123,7 @@ test('12d rockfall active span: a timer spawner waits only while the hero is ins
 })
 
 test('12d room lock waves: the next wave spawns when the last falls; the gate opens on the final wave', () => {
-  const marker = (id: string) => ({ id, typeKey: 'enemy_bouncer', x: 100, y: 80, spawnTriggerX: 0, retireTriggerX: 600 })
+  const marker = (id: string) => ({ id, typeKey: 'enemy_bouncer', x: 100, y: 80 })
   const lock: RoomLockDefinition = { id: 'pad', room: { x: 0, y: 0, width: 448, height: 252 }, gateX: 448, defeatMarkers: ['a', 'b'], waves: [[marker('c'), marker('d')], []] }
   assert.deepEqual([isDefeatLock(lock), isWaveLock(lock), isWaveLock({ defeatMarkers: ['a'] }), isWaveLock({ waves: [[marker('c')]] })], [true, true, false, false])
   let state = armRoomLock(createRoomLockState(lock))
@@ -326,8 +326,6 @@ test('Structural Works enemies: 18+ placements of the five brief families, the w
   assert.deepEqual([...new Set(markers.map((entry) => entry.typeKey))].sort(), [...families, 'custodian_walker_basalt'].sort())
   for (const family of families) assert.ok(markers.filter((entry) => entry.typeKey === family).length >= 2, `${family} appears more than once`)
   for (const entry of markers) {
-    assert.ok((entry.spawnTriggerX ?? 0) <= entry.x - SCREEN, `${entry.id} spawns a screen ahead`)
-    assert.ok((entry.retireTriggerX ?? 0) > entry.x, `${entry.id} retires behind`)
     assert.ok(arena.checkpoints.every((checkpoint) => Math.abs(checkpoint.x - entry.x) > 48), `${entry.id} is not on a checkpoint`)
   }
   const locks = arena.roomLocks ?? []
@@ -337,7 +335,7 @@ test('Structural Works enemies: 18+ placements of the five brief families, the w
   const lock = plain[0]
   assert.deepEqual(lock.defeatMarkers, BASALT_TITAN_MIDBOSS_MARKERS)
   const walker = markers.find((entry) => entry.id === 'basalt_mid_custodian')!
-  assert.ok(walker.typeKey === 'custodian_walker_basalt' && walker.x > lock.room.x && walker.x < lock.gateX && (walker.retireTriggerX ?? 0) > lock.gateX)
+  assert.ok(walker.typeKey === 'custodian_walker_basalt' && walker.x > lock.room.x && walker.x < lock.gateX)
   const pad = byId.get('basalt_head_pad')!
   assert.ok(walker.patrolMinX! >= pad.left && walker.patrolMaxX! <= pad.right && walker.y === pad.top - 51, 'it walks the load-lined pad')
   const stompGroup = (arena.crumbleGroups ?? []).find((group) => group.trigger === 'stomp')!
@@ -359,12 +357,12 @@ test('Structural Works enemies: 18+ placements of the five brief families, the w
   for (const wave of waves) {
     for (const id of wave.defeatMarkers ?? []) {
       const entry = markers.find((marker) => marker.id === id)!
-      assert.ok(entry.x > wave.room.x && entry.x < wave.gateX && (entry.retireTriggerX ?? 0) > wave.gateX, `${id} fights inside ${wave.id}`)
+      assert.ok(entry.x > wave.room.x && entry.x < wave.gateX, `${id} fights inside ${wave.id}`)
     }
     for (const entry of (wave.waves ?? []).flat()) {
       placements += 1
       assert.ok(families.includes(entry.typeKey), `${entry.id} is a brief family`)
-      assert.ok(entry.x > wave.room.x && entry.x < wave.gateX && entry.spawnTriggerX === wave.room.x && (entry.retireTriggerX ?? 0) > wave.gateX, `${entry.id} drops into ${wave.id}`)
+      assert.ok(entry.x > wave.room.x && entry.x < wave.gateX, `${entry.id} drops into ${wave.id}`)
       assert.ok(!markers.some((marker) => marker.id === entry.id), `${entry.id} is not a streamed marker`)
     }
     assert.ok([...(wave.defeatMarkers ?? [])].some((id) => markers.find((marker) => marker.id === id)?.typeKey === 'enemy_shock_hopper'), 'shock hoppers on the pads')

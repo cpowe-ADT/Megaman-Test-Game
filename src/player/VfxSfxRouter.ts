@@ -1,5 +1,7 @@
 import Phaser from 'phaser'
 import AudioService from '../audio'
+import { chargeFullSfx, heroSfxKeys, isFootstepFrame } from '../audio/combatSfx'
+import { playerShotGate } from '../audio/shotSfx'
 import type { PlayerRuntimeEvent } from './types'
 import { GAMEPLAY_TEXTURE_KEYS } from '../ui/gameplay/GameplayTextures'
 import { resolveSwordTrailPose } from './SwordTrailProfile'
@@ -49,7 +51,9 @@ export class VfxSfxRouter {
   /** The weapon colour the aura last drew with (13d); undefined is the Buster's own per-level escalation. */
   private chargeAuraTint: number | undefined = undefined
 
-  constructor(private readonly scene: Phaser.Scene, private readonly player: Phaser.GameObjects.Sprite) {}
+  constructor(private readonly scene: Phaser.Scene, private readonly player: Phaser.GameObjects.Sprite) {
+    player.on?.(Phaser.Animations.Events.ANIMATION_UPDATE, this.onAnimationFrame, this)
+  }
 
   dispatch(events: PlayerRuntimeEvent[]): void {
     if (this.destroyed) {
@@ -57,13 +61,14 @@ export class VfxSfxRouter {
     }
     for (const event of events) {
       if (event.type === 'vfx') {
+        // A refused shot (three on screen, or no energy) has no muzzle flash.
+        if (event.key.startsWith('fx_muzzle_') && playerShotGate.refused()) continue
         this.spawnVfx(event.key)
-      } else if (event.type === 'sfx') {
-        this.playSfx(event.key)
       } else if (event.type === 'hitstop') {
         this.scene.events.emit('player.hitstop', event.frames)
       }
     }
+    heroSfxKeys(events).forEach((key) => this.playSfx(key))
   }
 
   destroy(): void {
@@ -71,6 +76,9 @@ export class VfxSfxRouter {
       return
     }
     this.destroyed = true
+    this.player.off?.(Phaser.Animations.Events.ANIMATION_UPDATE, this.onAnimationFrame, this)
+    AudioService.setChargeHold(0)
+    playerShotGate.reset()
     this.scaleTween?.stop()
     this.scaleTween = undefined
     this.ownedTimers.forEach((timer) => timer.remove(false))
@@ -103,6 +111,9 @@ export class VfxSfxRouter {
     if (this.destroyed) {
       return
     }
+    AudioService.setChargeHold(level)
+    const full = chargeFullSfx(this.chargeAuraLevel, level)
+    if (full) AudioService.playSfx(full)
     if (level === 0) {
       this.chargeAura?.setVisible(false)
       this.chargeAuraLevel = 0
@@ -436,6 +447,15 @@ export class VfxSfxRouter {
   }
 
   private playSfx(key: string): void {
-    AudioService.playSfx(key)
+    if (key !== 'shot_basic' && !key.startsWith('shot_charge_')) {
+      AudioService.playSfx(key)
+      return
+    }
+    const shot = playerShotGate.resolve(key)
+    if (shot) AudioService.playSfx(shot.key, { rate: shot.rate })
+  }
+
+  private onAnimationFrame(animation: Phaser.Animations.Animation, frame: Phaser.Animations.AnimationFrame): void {
+    if (isFootstepFrame(animation.key, frame.index, animation.frames.length)) AudioService.playSfx('footstep')
   }
 }

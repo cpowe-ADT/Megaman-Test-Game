@@ -21,7 +21,7 @@ import { chromium } from 'playwright'
 const WARDENS = ['pyro_maw', 'tide_reaver', 'volt_hopper', 'basalt_titan', 'ferro_blade', 'mire_wraith', 'gale_vixen', 'glacier_ronin']
 const WEAPONS = ['FlameSerpent', 'HydroLance', 'ThunderSpike', 'QuakeKnuckle', 'MagcutDisc', 'AcidGlob', 'AeroDarts', 'FrostShatter']
 /** One hero position per act-1 screen (on what it stands on; the climb and the shaft from inside). */
-const ACT1_SHOTS = [[120, 214], [560, 214], [1052, 182], [1700, 214], [1880, 214], [2616, -90], [2952, 78], [3490, 214], [3996, 214], [4144, 166]]
+const ACT1_SHOTS = [[120, 214], [560, 214], [1052, 182], [1700, 214], [1880, 214], [2616, -176], [2952, 78], [3490, 214], [3996, 214], [4144, 166]]
 const ACT3_SHOTS = [[5720, 214], [6150, 214], [6600, 214], [6940, 214]]
 
 export async function runOmegaActsScenario(name, { outputDir, storyUrl, readState, waitForState, advanceFrames, tapKey }) {
@@ -131,6 +131,23 @@ export async function runOmegaActsScenario(name, { outputDir, storyUrl, readStat
     mark('loaded')
 
     // (a) Act 1: the contact sheet, crossing checkpoint 2 (the radio) on the way; real input over the act-1 checkpoint.
+    await shield()
+    // (a2) V11-14/15: the climb's carry lift raises a hero standing on it (the stage clock set test-side to its start;
+    // first, while the climb's coolant is still low).
+    await place(2480, 104)
+    await page.evaluate(() => { window.__phaserGame.scene.getScene('Game').data.get('stageMechanics').clockMs = 0 })
+    await advanceFrames(page, 12)
+    const liftStart = await readState(page)
+    const climbLift = (next) => (next.mechanics?.carryLifts ?? []).find((entry) => entry.id === 'omega_climb_lift')
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      await advanceFrames(page, 20)
+      state = await readState(page)
+      ;(evidence.climbTrace ??= []).push([climbLift(state)?.top, Math.round(state.player.y), climbLift(state)?.heroOn, state.playerState?.hp])
+      if ((climbLift(state)?.top ?? 999) <= 60) break
+    }
+    evidence.climbLift = { before: climbLift(liftStart), after: climbLift(state), heroBefore: liftStart.player?.y, heroAfter: state.player?.y }
+    assert.ok(climbLift(state)?.heroOn === true && state.player.y < liftStart.player.y - 60, `the hero rides the climb lift up (${JSON.stringify(evidence.climbLift)} ${JSON.stringify(evidence.climbTrace)})`)
+    await capture('climb-lift')
     await shield()
     for (const [index, [x, y]] of ACT1_SHOTS.entries()) {
       await place(x, y)
@@ -292,7 +309,41 @@ export async function runOmegaActsScenario(name, { outputDir, storyUrl, readStat
       }
       await until(async () => { const next = await readState(page); return next.story?.flags?.includes(`finale_phase_${phase}`) ? next : null }, `finale_phase_${phase}`, 120)
       await advanceFrames(page, 20)
-      if (phase === 3) await capture('finale')
+      if (phase === 3) {
+        // V11-16: phase three is a blocking beat (OMEGA's offer, WREN's refusal), and the hero cannot be hit during it or just after.
+        const beat = await readState(page)
+        assert.equal(beat.dialogue?.active, true, 'the offer and the refusal block the fight')
+        assert.equal(beat.dialogue.sequenceId, 'finale_phase_3')
+        assert.equal(beat.dialogue.lineCount, 3)
+        await capture('finale')
+        const probe = () => page.evaluate(() => window.__phaserGame.scene.getScene('Game').requestPlayerDamage({ amount: 1, sourceType: 'boss_projectile', sourceId: 'smoke_probe' }).accepted)
+        await page.evaluate(() => window.__phaserGame.scene.getScene('Game').newPlayerRuntime.resetForRespawn(1))
+        await advanceFrames(page, 4)
+        assert.equal(await probe(), false, 'no hit lands while the beat plays')
+        await advanceFrames(page, 120)
+        assert.equal(await probe(), false, 'still none after a long wait on the beat')
+        const field = () => page.evaluate(() => {
+          const game = window.__phaserGame.scene.getScene('Game')
+          const shots = game.bossProjectileController
+          return { shots: game.bossBullets.getChildren().filter((shot) => shot.active).length, queued: shots.pendingAttacks.length + shots.scheduledShots.length, attack: game.bossController.bossBrain.attackController.activeAttackId ?? null }
+        })
+        evidence.finaleField = await field()
+        assert.deepEqual(evidence.finaleField, { shots: 0, queued: 0, attack: null }, 'no shot, queued attack or running attack waits behind the beat')
+        await page.evaluate(() => window.stageDebug?.skipDialogue?.())
+        await advanceFrames(page, 20)
+        assert.equal((await readState(page)).dialogue?.active ?? false, false, 'skipping ends the beat')
+        assert.equal(await probe(), false, 'the frames just after the beat are covered too')
+        // The Core may land its own hit first, and the i-frames after it refuse the probe: either one shows the shield is gone.
+        const hpNow = async () => Number((await readState(page)).playerState?.hp ?? 0)
+        const hpAtEnd = await hpNow()
+        evidence.finaleBeatShieldEnds = false
+        for (let step = 0; step < 40 && !evidence.finaleBeatShieldEnds; step += 1) {
+          await advanceFrames(page, 5)
+          evidence.finaleBeatShieldEnds = (await probe()) || (await hpNow()) < hpAtEnd
+        }
+        assert.equal(evidence.finaleBeatShieldEnds, true, 'the shield is a short tail, not a permanent state')
+        await shield()
+      }
     }
     evidence.finaleLines = ['finale_phase_1', 'finale_phase_2', 'finale_phase_3']
     for (let hit = 0; hit < 20 && Number((await readState(page)).bossState?.hp?.current ?? 1) > 0; hit += 1) {

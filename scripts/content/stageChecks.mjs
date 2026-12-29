@@ -6,8 +6,8 @@
 // what the game actually draws. `audit-levels.mjs` (report-only) and `lint-levels.mjs` (enforcing) both
 // call `runAllChecks` and `summarizeStage`.
 import {
-  backdropCoverageTop,
-  backdropLayerSpans,
+  backdropClimbShift,
+  backdropHorizonY,
   mainGroundPlatforms,
   stageVerticalTop
 } from '../../src/stage/stageGeometry.ts'
@@ -16,7 +16,6 @@ import fs from 'node:fs'
 import { auditPickupPlacements } from '../../src/content/pickupPlacementRule.ts'
 import { PICKUPS_ATLAS, PICKUP_ART_GROUPS } from '../../src/ui/pickups/pickupArt.ts'
 import { GAME_HEIGHT, GAME_WIDTH } from '../../src/config/renderPolicy.ts'
-import { GAMEPLAY_VIEWPORT_TOP } from '../../src/config/gameplayLayout.ts'
 
 // Measured on the real build and repeated verbatim in every rebuilt stage file's header comment
 // (heatWorks.ts, basaltTitan.ts, omegaFortress.ts, glacierRonin.ts, mireWraith.ts, ferroBlade.ts,
@@ -202,8 +201,8 @@ export function checkHazardsOnSolid(stageId, arena, routeWidth) {
   return { ok: offenders.length === 0, offenders }
 }
 
-/** The backdrop covers every vertical segment: `backdropLayerSpans` (reused from `StageBackdrop`'s own
- *  render call, not reimplemented) must reach the stage's highest point for every parallax layer. */
+/** A stage taller than one screen has a picture, and from its highest camera position the skyline is still in the
+ *  frame's upper half (`backdropClimbShift`, `StageBackdrop`'s own rule), so a climb never looks out on flat sky. */
 export function checkBackdropCoversVertical(arena) {
   const top = stageVerticalTop(arena, GAME_HEIGHT)
   if (top >= 0) return { ok: true, offenders: [] }
@@ -211,9 +210,8 @@ export function checkBackdropCoversVertical(arena) {
   if (layers.length === 0) {
     return { ok: false, offenders: [{ reason: 'no background layers for a stage with a vertical segment or room lock' }] }
   }
-  const offenders = layers
-    .filter((layer) => backdropCoverageTop(backdropLayerSpans(layer.y, top, GAME_HEIGHT, GAMEPLAY_VIEWPORT_TOP)) > top)
-    .map((layer) => ({ key: layer.key, reason: 'layer spans stop short of the stage top' }))
+  const skyline = backdropHorizonY(layers) + backdropClimbShift(top)
+  const offenders = skyline > GAME_HEIGHT / 2 ? [{ skyline, reason: 'the skyline sinks past the middle of the frame at the top of the stage' }] : []
   return { ok: offenders.length === 0, offenders }
 }
 

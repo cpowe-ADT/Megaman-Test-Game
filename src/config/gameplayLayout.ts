@@ -1,6 +1,9 @@
-export const GAMEPLAY_VIEWPORT_TOP = 58
+/** The playfield is the whole frame (V11-10): the HUD floats over it as rails. */
+export const GAMEPLAY_VIEWPORT_TOP = 0
+/** The HUD's name rows and the boss's status end here, screen game px; only the rails at the two edges reach lower. */
+export const HUD_LABELS_BOTTOM = 38
 // Player frames extend up to 32px above their compact Arcade body. Keeping the
-// body below this ceiling preserves the full sprite beneath the fixed HUD.
+// body below this ceiling keeps the full sprite under the HUD's name rows; the stages' shortcut checks rely on it.
 export const GAMEPLAY_ACTOR_CEILING = 90
 
 // Camera follow layout, game pixels (prompt 05 §5.3b, read by `cameraFollow.ts`'s pure step).

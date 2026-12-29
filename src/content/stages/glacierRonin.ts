@@ -91,8 +91,8 @@ function spike(id: string, x: number, surfaceTop = FLOOR): StageHazardDefinition
 }
 
 /** An icicle under a ceiling slab: it drops when the hero passes under, or on the gallery's rhythm. */
-function icicle(id: string, x: number, rhythm?: IcicleRhythm): IcicleDefinition {
-  return { id, x, y: CEILING_LINE, floorY: FLOOR, ...(rhythm ? { rhythm } : {}) }
+function icicle(id: string, x: number, rhythm?: IcicleRhythm, triggerHalfWidth?: number): IcicleDefinition {
+  return { id, x, y: CEILING_LINE, floorY: FLOOR, ...(rhythm ? { rhythm } : {}), ...(triggerHalfWidth ? { triggerHalfWidth } : {}) }
 }
 
 /** The gallery's beat: one drop per 2.4s of stage clock; the offsets make a wave along each bay. */
@@ -115,11 +115,11 @@ function shelves(id: string, left: number, count: number, width: number): Crumbl
 
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and turrets use their own y. */
 const standingOn = (top: number) => top - 51
-/** Brief and prompt 02: every placement spawns at least 448px before its x (camera-relative). */
-const SPAWN_AHEAD = 452
+/** A laser eye's own y so its lane crosses a hero standing on `top`: a jump clears it, a dash ducks under. */
+const laneOver = (top: number) => top - 26
 
-function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number], retireAfter = 200): EnemyLevelMarker {
-  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1], spawnTriggerX: x - SPAWN_AHEAD, retireTriggerX: x + retireAfter }
+function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -149,6 +149,8 @@ export const GLACIER_RONIN_FLOOR_GAPS: FloorGap[] = [
   { x: 800, width: 96 },
   { x: 1184, width: 164 },
   { x: 1952, width: 128 },
+  // V11-14: gallery bay 2's middle ice lane is a frozen pit (a hop from one grip patch to the next).
+  { x: 3776, width: 96 },
   { x: 5040, width: 96 }
 ]
 
@@ -197,10 +199,9 @@ export const GLACIER_RONIN_ICE: IceFloorDefinition[] = [
   ice('glacier_gallery_ice_1b', 3408, 3504),
   ice('glacier_gallery_ice_1c', 3552, 3600),
   ice('glacier_gallery_ice_2a', 3632, 3728),
-  ice('glacier_gallery_ice_2b', 3776, 3872),
   ice('glacier_gallery_ice_2c', 3920, 3968),
-  ice('glacier_gallery_ice_3a', 4000, 4096),
-  ice('glacier_gallery_ice_3b', 4144, 4240),
+  // Bay 3: one unbroken 240px lane (no grip patch in the middle), the icicle wave running along it.
+  ice('glacier_gallery_ice_3a', 4000, 4240),
   ice('glacier_gallery_ice_3c', 4288, 4368),
   ice('glacier_lane_ice', 4672, 4992)
 ]
@@ -211,21 +212,19 @@ export const GLACIER_RONIN_SAFE_PATCHES: Array<{ left: number; right: number }> 
   { left: 3504, right: 3552 },
   { left: 3728, right: 3776 },
   { left: 3872, right: 3920 },
-  { left: 4096, right: 4144 },
   { left: 4240, right: 4288 }
 ]
 
 export const GLACIER_RONIN_ICICLES: IcicleDefinition[] = [
   // Teach and escalate: they drop when the hero passes under (a running hero is clear before they land).
   icicle('glacier_icicle_teach_1', 1040),
-  icicle('glacier_icicle_teach_2', 1104),
-  icicle('glacier_icicle_esc_1', 1520),
-  icicle('glacier_icicle_esc_2', 1584),
+  icicle('glacier_icicle_teach_2', 1104, undefined, 90),
+  icicle('glacier_icicle_esc_1', 1520, undefined, 140),
+  icicle('glacier_icicle_esc_2', 1584, undefined, 180),
   // The gallery: over the middle of each ice lane, on the rhythm.
   icicle('glacier_icicle_gallery_1a', 3312, beat(0)),
   icicle('glacier_icicle_gallery_1b', 3456, beat(800)),
   icicle('glacier_icicle_gallery_2a', 3680, beat(400)),
-  icicle('glacier_icicle_gallery_2b', 3824, beat(1200)),
   icicle('glacier_icicle_gallery_3a', 4048, beat(0)),
   icicle('glacier_icicle_gallery_3b', 4192, beat(800)),
   icicle('glacier_icicle_gallery_3c', 4328, beat(1600))
@@ -258,33 +257,34 @@ export const GLACIER_RONIN_LOCATION_ANCHORS: LocationAnchors = {
 
 /**
  * 20 placements of the brief's seven types (armored bot 4, frost turret 4, drone 3, gunner 3, laser eye 2,
- * bouncer 2, mine bot 2) and the mini-boss; each spawns once the hero is 452px short of it (off camera)
- * and retires behind. The gallery's turrets sit on each bay's far stack, one lane each. The custodian stands
+ * bouncer 2, mine bot 2) and the mini-boss; the camera streams each in a screen
+ * ahead (`markerStreaming.ts`). The gallery's turrets sit on each bay's far stack, one lane each. The custodian stands
  * 368px into its room, so it wakes as the hero enters (its reach is 360px).
  */
 export const GLACIER_RONIN_ENEMIES: EnemyLevelMarker[] = [
   enemy('glacier_teach_scraper', 'enemy_armored_bot', 700, standingOn(FLOOR), [632, 768]),
   enemy('glacier_teach_drone', 'enemy_drone', 900, 140),
-  enemy('glacier_teach_eye', 'enemy_laser_eye', 1296, 206),
-  enemy('glacier_esc_scraper', 'enemy_armored_bot', 1560, standingOn(FLOOR), [1470, 1604]),
-  enemy('glacier_esc_mine', 'enemy_mine_bot', 1752, standingOn(196)),
-  enemy('glacier_store_drone', 'enemy_drone', 1880, 40, undefined, 300),
+  enemy('glacier_teach_eye', 'enemy_laser_eye', 1140, laneOver(FLOOR)),
+  enemy('glacier_esc_scraper', 'enemy_armored_bot', 1608, standingOn(FLOOR), [1588, 1622]),
+  enemy('glacier_esc_mine', 'enemy_mine_bot', 1752, standingOn(196), [1736, 1760]),
+  // Low under the ice ledge: at launch height its patrol crossed the dash jump from the ice ledge to the sub tank.
+  enemy('glacier_store_drone', 'enemy_drone', 1810, 180, [1790, 1830]),
   enemy('glacier_store_gunner', 'enemy_gunner_bot', 2150, standingOn(FLOOR), [2096, 2190]),
   enemy('glacier_store_turret', 'enemy_frost_turret', 2228, 180),
   enemy('glacier_secret_bouncer', 'enemy_bouncer', 2470, standingOn(168)),
-  enemy('glacier_secret_eye', 'enemy_laser_eye', 2580, 120),
+  enemy('glacier_secret_eye', 'enemy_laser_eye', 2580, laneOver(168)),
   // 12c: "it slides further than it means to" (the brief's mini-boss line) — the Glacier skin's ice-slide variant.
   { ...enemy('glacier_mid_custodian', 'custodian_walker_glacier', 3056, standingOn(FLOOR), [2768, 3104]), variant: 'glacier_slide' },
   enemy('glacier_gallery_mine', 'enemy_mine_bot', 3440, standingOn(FLOOR)),
   enemy('glacier_gallery_turret_1', 'enemy_frost_turret', 3590, 164),
-  enemy('glacier_gallery_scraper', 'enemy_armored_bot', 3850, standingOn(FLOOR), [3790, 3910]),
+  enemy('glacier_gallery_scraper', 'enemy_armored_bot', 3560, standingOn(FLOOR), [3512, 3600]),
   enemy('glacier_gallery_turret_2', 'enemy_frost_turret', 3958, 164),
   enemy('glacier_gallery_gunner', 'enemy_gunner_bot', 4200, standingOn(FLOOR), [4150, 4280]),
   enemy('glacier_gallery_turret_3', 'enemy_frost_turret', 4358, 164),
   enemy('glacier_pre_bouncer', 'enemy_bouncer', 4640, standingOn(FLOOR)),
   enemy('glacier_pre_drone', 'enemy_drone', 4900, 140),
   enemy('glacier_pre_gunner', 'enemy_gunner_bot', 5000, standingOn(FLOOR), [4960, 5030]),
-  enemy('glacier_pre_armored', 'enemy_armored_bot', 5220, standingOn(FLOOR), [5150, 5240])
+  enemy('glacier_pre_armored', 'enemy_armored_bot', 4816, standingOn(FLOOR), [4770, 4870])
 ]
 
 /**

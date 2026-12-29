@@ -122,7 +122,7 @@ test('a health drop at full HP gives weapon energy, then SYSTEM OK; ammo and bon
 
 test('a life drop grants an extra life, or reports the cap when one exists and is already hit', () => {
   let run = effects(10, 10, 1)
-  assert.deepEqual(applyDropReward('life', run.fx), { sfx: 'pickup_bonus', message: '1UP' })
+  assert.deepEqual(applyDropReward('life', run.fx), { sfx: 'extra_life', message: '1UP' })
   assert.deepEqual(run.calls, ['life'])
   run = effects(10, 10, 0)
   assert.deepEqual(applyDropReward('life', run.fx), { sfx: 'pickup_bonus', message: 'LIFE MAX' })

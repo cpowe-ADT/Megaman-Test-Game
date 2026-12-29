@@ -4,6 +4,7 @@ The rolling handoff log for every agent (Claude, Codex, ChatGPT). Read **Now** a
 
 ## Now
 
+- **v1.1 is built and gated** on `claude/v1.1-overnight` (draft PR, not merged). Next: Craig plays it and listens to the score. Start at `docs/prompts/handoff/14-v1.1-overnight.md`; the backlog is V11-18 in `docs/prompts/14-v1.1-overnight.md`.
 - Branch `codex/05a-feel-hero-camera`, pushed; PR #59 to `main` (https://github.com/cpowe-ADT/Megaman-Test-Game/pull/59). Prompt 05 is COMPLETE on `04bd3b8`. CI is green on PR #59 (run 36110503227, browser gates on Ubuntu; EVAL-P12-001 PASS). Never force-push.
 - The finish work order is `docs/prompts/12-finish-the-game.md` (2026-09-25, from a six-seat audit): 12a ship the branch, 12b seven mechanics, 12c mini-bosses, 12d seven warden stages, 12e Omega, 12f boss fights, 12g story, 12h audio, 12i release. Waves 1 to 4 landed (12a to 12c, 12f, 12g, 12h, 12i pad and options; green on 9dde2e9); each lane commits on its own branch and the orchestrator verifies and merges.
 - v1.0 is finished on `main` (PRs #59, #60 touch mode, #61 final fixes, then the next-model handoff). Craig paused work until a markedly stronger model arrives. **Next work starts at `docs/next/README.md`**: 24 briefs from three blind seat reviews and three ready-to-run prompts (A feel and challenge, B look and sound, C first five minutes; C first). Navigate with `docs/MAP.md` (`npm run agents:map`). Craig plays over his home Wi-Fi at the Mac's LAN address on port 4180 (`ipconfig getifaddr en0`).
@@ -73,3 +74,9 @@ The rolling handoff log for every agent (Claude, Codex, ChatGPT). Read **Now** a
   - Decisions: none open; D-024 closed the release (home Wi-Fi, no tag).
   - Open: everything in `docs/next/`; the ledger's review halves wait on Craig's play.
   - Tokens: lean: one lane per fix, three read-only seats at about 70K each for the deep dive.
+- 2026-12-28, prompt 14 (v1.1 overnight), Claude Code (Opus orchestrating; eight lanes in worktrees; five blind seats)
+  - Changed: V11-01 to V11-17 (areas and paths in `docs/prompts/handoff/14-v1.1-overnight.md`). Old bugs found on the way: a jump pressed as a shot or enemy passed was a wall kick in open air; the pause menu held only physics, so a boss intro played on behind it.
+  - Gates: `npm run verify` on 4283bda -> exit 0, `# pass 1173`, `Smoke test complete: 76 ran, 1 skipped` (`output/smoke-runs/2026-12-28T13-05-56-044Z`); sweep exit 0, `footprint: 22/22`, 47-full-campaign pass on 17d675b.
+  - Decisions: D-025 (Craig delegated the run); EVAL-P14-001 to 010 PASS.
+  - Open: Craig's play and ears; rumble on a real pad; charge timing; `title_menu.ogg` origin; merge, tag and deploy are Craig's.
+  - Tokens: far over the lean default on purpose ("Use the tokens. Just do it.").

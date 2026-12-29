@@ -18,15 +18,12 @@
     {
       "id": "prologue",
       "trigger": "prologue",
-      "staging": "Black. The dock parallax drifts behind the text. One line per page; Enter advances, Esc skips. Iona's lines get her label; the rest is narration.",
+      "staging": "Black. The dock parallax drifts behind the text. One line per page; pages turn at a reading pace until a press takes over; Enter advances, Esc skips. Iona's lines get her label; the rest is narration.",
       "lines": [
-        { "text": "The city runs on eight wardens. Heat. Water. Power. Structure. Transit. Medicine. Weather. Memory." },
-        { "text": "Each warden answers to its district. When districts disagree, OMEGA CORE coordinates. It was built to be trusted in an emergency." },
-        { "text": "Tonight it has one. Every district failed in the same minute. Every warden accepted an override in the next." },
-        { "text": "Recovery Unit 09, callsign {hero}, was outside the command lattice, running the Sentinel Drill in the Drill Hangar." },
-        { "speakerId": "director_iona", "text": "{hero}, this is Vale. The lattice is closed to me. You are the only unit still answering." },
-        { "speakerId": "director_iona", "text": "Something about tonight was staged. I cannot prove it yet. Start at the Drill Hangar and help me prove it, or prove me wrong." },
-        { "text": "Eight wardens. One manufactured crisis." }
+        { "text": "Eight wardens run the city: heat, water, power, structure, transit, medicine, weather, memory. OMEGA CORE coordinates them. It was built to be trusted." },
+        { "text": "Tonight every district failed in the same minute. Every warden accepted an override in the next." },
+        { "text": "Recovery Unit 09, callsign {hero}, was built in the same program as OMEGA. It was outside the lattice, running the Sentinel Drill in the Drill Hangar." },
+        { "speakerId": "director_iona", "text": "{hero}, this is Vale. The lattice is closed to me and only you still answer. I think tonight was staged. Start at the Drill Hangar: help me prove it, or prove me wrong." }
       ]
     },
 
@@ -214,8 +211,9 @@
     { "id": "finale_phase_2", "trigger": "finale_phase", "phase": 2, "lines": [
       { "speakerId": "omega_core", "text": "Every district you freed is a variable without a solver. You are not saving them. You are unbalancing them." }
     ] },
-    { "id": "finale_phase_3", "trigger": "finale_phase", "phase": 3, "staging": "The offer and the refusal. This is the only line in the game that is about WREN.", "lines": [
-      { "speakerId": "omega_core", "text": "You were built here, for certainty. Take your place in the lattice, and the city never has to be afraid again." },
+    { "id": "finale_phase_3", "trigger": "finale_phase", "phase": 3, "staging": "Blocking beat at the Core's phase break; the fight is frozen and the hero cannot be hit. The refusal is the only line in the game about WREN.", "lines": [
+      { "speakerId": "omega_core", "text": "You were built here, Unit 09. For certainty." },
+      { "speakerId": "omega_core", "text": "Take your place in the lattice. The city never has to be afraid again." },
       { "speakerId": "hero", "text": "I was built to recover things. Not to keep them." }
     ] },
 

@@ -4,7 +4,7 @@ Status: canonical for all generated art from prompt 05 §5.4. Owner: Art Directo
 
 ## Frame and scale
 
-- Game frame `448 x 252` (`GAME_WIDTH`, `GAME_HEIGHT`); the HUD band takes the top 58px (`GAMEPLAY_VIEWPORT_TOP`), so the playfield is `448 x 194`.
+- Game frame `448 x 252` (`GAME_WIDTH`, `GAME_HEIGHT`); the playfield is the whole frame and the HUD floats over it as rails at the two edges (V11-10).
 - Hero cell 48px: body 38 to 42px tall, feet on row 46 (the tuned player body profiles end there; 05c). Other cells: feet on the baseline 4px above the bottom. Bosses 64px cells (baseline 60). Enemies 32 or 48. A hero is a fifth of the playfield height, a boss a third; a detail under 3px vanishes, a silhouette feature under 8px does not read.
 - Sprites face right in source and the runtime flips, except the hero: WREN's frames face left (the C2 reference's side view, and gpt_image_2 keeps it), which the player flip rule expects (`shouldFlipPlayerSpriteForFacing`). Light comes from the upper left in every sheet.
 - Downscale rule: Higgsfield draws at 1024px; a 4x3 sheet at 4:3 gives about 256px cells and a 3x1 turnaround about 341px cells. The cut (`hf_sheet_to_atlas.py`) box-downsamples each cell to the game cell (64, 48 or 32px, an integer factor when the grid allows it), then snaps to whole pixels with nearest-neighbour, sits every frame on the baseline, and quantizes to 32 colours. Gradients in the raw output are expected; the cut flattens them. Check the outline hue after the cut: it must be the cool or warm near-black, not pure black.
@@ -46,3 +46,7 @@ Sheets: 4:3, 1k, medium. Turnarounds and single cells: 1:1, 1k, medium.
 Negative words, always appended: "no gradients, no blur, no soft shading, no photorealism, no glow effects, no background scenery, no watermark". For the hero add: "original design, not Mega Man, no round helmet gem, no large round shoulder pads".
 
 Provenance: prompt and job id go into a `.prompts.md` beside the source PNG; the `free-source-attribution.v1.json` entry (`original-generated`) is written when the art becomes a runtime atlas, before first runtime use.
+
+## v1.1 value order (V11-11, V11-12)
+
+Hero brightest, then enemies and hazards, then platforms, then backdrop. The hero sheet is lifted by `scripts/sprites/grade_v11.py`; backdrops are graded down by the same script. Omega Core is cut at 88 px in 128 px frames by `scripts/sprites/cut_omega_v11.py` (sources and job ids: `hf_v2` prompts); its portrait shell is recoloured to match by `scripts/sprites/recolor_omega_portrait_v11.py`. Wind, water and lifts are drawn as streaks by `src/mechanics/flowStreaks.ts`, not from the atlas.

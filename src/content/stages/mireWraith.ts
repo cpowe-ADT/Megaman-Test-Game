@@ -81,16 +81,8 @@ function walkway(id: string, left: number, count: number, width: number) {
 /** Ground enemies spawn 51px above what they stand on and settle; fliers and the fly traps use their own y. */
 const standingOn = (top: number) => top - 51
 
-function enemy(
-  id: string,
-  typeKey: EnemyLevelMarker['typeKey'],
-  x: number,
-  y: number,
-  spawnTriggerX: number,
-  retireTriggerX: number,
-  patrol?: [number, number]
-): EnemyLevelMarker {
-  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1], spawnTriggerX, retireTriggerX }
+function enemy(id: string, typeKey: EnemyLevelMarker['typeKey'], x: number, y: number, patrol?: [number, number]): EnemyLevelMarker {
+  return { id, typeKey, x, y, patrolMinX: patrol?.[0], patrolMaxX: patrol?.[1] }
 }
 
 const checkpoint = (id: string, x: number, triggerX: number, radioSequenceId?: string) => ({
@@ -124,13 +116,12 @@ export const MIRE_WRAITH_FLOOR_GAPS: FloorGap[] = [
 
 export const MIRE_WRAITH_HAZARDS: StageHazardDefinition[] = [
   thorns('mire_thorns_intro', 360),
-  thorns('mire_thorns_teach', 1264),
+  thorns('mire_thorns_teach', 1100),
   thorns('mire_thorns_esc', 1912),
+  // The old thorn lane became the acid flood; one of its three thorns stands here to keep the stage's count.
+  thorns('mire_thorns_esc_2', 1740),
   thorns('mire_thorns_works_1', 4344),
-  thorns('mire_thorns_works_2', 4440),
-  thorns('mire_thorns_lane_1', 4816),
-  thorns('mire_thorns_lane_2', 4912),
-  thorns('mire_thorns_lane_3', 5008)
+  thorns('mire_thorns_works_2', 4440)
 ]
 
 export const MIRE_WRAITH_PLATFORMS: StagePlatformDefinition[] = [
@@ -159,7 +150,13 @@ export const MIRE_WRAITH_PLATFORMS: StagePlatformDefinition[] = [
   ledge('mire_climb_7', 3784, 3864, -68),
   ledge('mire_climb_8', 3672, 3736, -112),
   ledge('mire_climb_9', 3784, 3864, -150),
-  block('mire_works_landing', 3896, 4024, 188)
+  block('mire_works_landing', 3896, 4024, 188),
+  // V11-14, the acid taught before the tower: a refuge crate in the switch room (acid topY 220 stays 24px under its top).
+  block('mire_acid_crate', 1262, 1318, 196),
+  // V11-14, the last lane flooded (Central Core's flood run with this stage's acid): three blocks over it.
+  block('mire_lane_block_1', 4816, 4880, 188),
+  block('mire_lane_block_2', 4928, 4992, 164),
+  block('mire_lane_block_3', 5040, 5104, 188)
 ]
 
 export const MIRE_WRAITH_CRUMBLES: CrumbleGroupDefinition[] = [
@@ -206,6 +203,35 @@ export const MIRE_WRAITH_ACID: RisingLiquidDefinition[] = [
   }
 ]
 
+/**
+ * V11-14: two more acids, both small. The teach: a plate at the room's mouth trips 136px of shallow acid (it covers
+ * the floor 1.1s later; a runner is across first, a hero who dawdles takes the crate) 48px short of checkpoint 2's
+ * respawn. The lane: a plate-less flood the lane's trigger starts, over three blocks (about 1.9s to cover the floor).
+ */
+export const MIRE_WRAITH_TEACH_ACID: RisingLiquidDefinition = {
+  id: 'mire_acid_teach',
+  x: 1208,
+  width: 136,
+  floorY: FLOOR + 40,
+  topY: 220,
+  riseMs: 1600,
+  triggerX: 1224,
+  switchBox: { x: 1224, y: 188, width: 16, height: 96 },
+  color: ACID,
+  surfaceColor: ACID_SURFACE
+}
+export const MIRE_WRAITH_LANE_ACID: RisingLiquidDefinition = {
+  id: 'mire_acid_lane',
+  x: 4768,
+  width: 360,
+  floorY: FLOOR + 40,
+  topY: 204,
+  riseMs: 3500,
+  triggerX: 4784,
+  color: ACID,
+  surfaceColor: ACID_SURFACE
+}
+
 export const MIRE_WRAITH_ROOM_LOCKS: RoomLockDefinition[] = [
   { id: 'mire_midboss_lock', room: { x: 2240, y: 0, width: 448, height: 252 }, gateX: 2688, defeatMarkers: MIRE_WRAITH_MIDBOSS_MARKERS }
 ]
@@ -224,30 +250,30 @@ export const MIRE_WRAITH_LOCATION_ANCHORS: LocationAnchors = {
 
 /**
  * 18 placements of the brief's five types (mine bot 5, drone 4, fly trap 3, shield drone 3, bouncer 3)
- * and the mini-boss; each spawns once the hero is 448px short of it (off camera) and retires behind. The
+ * and the mini-boss; the camera streams each in a screen ahead (`markerStreaming.ts`). The
  * serpent spawns while the hero is still on the escalate floor, wakes as the hero enters (its reach is
  * 360px), and tunnels and lunges between the room's walls.
  */
 export const MIRE_WRAITH_ENEMIES: EnemyLevelMarker[] = [
-  enemy('mire_teach_mine', 'enemy_mine_bot', 688, standingOn(196), 240, 880),
-  enemy('mire_teach_fly', 'enemy_fly_trap', 1160, 194, 712, 1330),
-  enemy('mire_teach_drone', 'enemy_drone', 1300, 150, 852, 1480),
-  enemy('mire_esc_shield', 'enemy_shield_drone', 1650, 130, 1200, 1820),
-  enemy('mire_esc_mine', 'enemy_mine_bot', 1690, standingOn(FLOOR), 1240, 1830),
-  enemy('mire_esc_bouncer', 'enemy_bouncer', 1750, standingOn(FLOOR), 1300, 1880),
-  enemy('mire_esc_fly', 'enemy_fly_trap', 1840, 186, 1392, 1990),
-  enemy('mire_esc_drone', 'enemy_drone', 2040, 140, 1590, 2200),
-  enemy('mire_mid_serpent', 'drill_serpent', 2600, standingOn(FLOOR), 2150, 2800, [2280, 2648]),
-  enemy('mire_secret_mine', 'enemy_mine_bot', 2960, standingOn(168), 2510, 3100),
-  enemy('mire_secret_shield', 'enemy_shield_drone', 3080, 120, 2630, 3180),
-  enemy('mire_tower_fly', 'enemy_fly_trap', 3310, 225, 2860, 3480),
-  enemy('mire_tower_drone', 'enemy_drone', 3720, -40, 3270, 3980),
-  enemy('mire_tower_mine', 'enemy_mine_bot', 3824, standingOn(-68), 3370, 3980),
-  enemy('mire_works_bouncer', 'enemy_bouncer', 4280, standingOn(FLOOR), 3830, 4420),
-  enemy('mire_works_shield', 'enemy_shield_drone', 4400, 130, 3950, 4560),
-  enemy('mire_pre_mine', 'enemy_mine_bot', 4700, standingOn(FLOOR), 4250, 4840),
-  enemy('mire_pre_drone', 'enemy_drone', 4960, 140, 4510, 5100),
-  enemy('mire_pre_bouncer', 'enemy_bouncer', 5080, standingOn(FLOOR), 4630, 5160)
+  enemy('mire_teach_mine', 'enemy_mine_bot', 688, standingOn(196)),
+  enemy('mire_teach_fly', 'enemy_fly_trap', 1160, 194),
+  enemy('mire_teach_drone', 'enemy_drone', 1140, 150, [1100, 1176]),
+  enemy('mire_esc_shield', 'enemy_shield_drone', 1650, 130),
+  enemy('mire_esc_mine', 'enemy_mine_bot', 1660, standingOn(FLOOR), [1640, 1670]),
+  enemy('mire_esc_fly', 'enemy_fly_trap', 1840, 186),
+  enemy('mire_esc_drone', 'enemy_drone', 2040, 140, [2010, 2084]),
+  enemy('mire_esc_bouncer', 'enemy_bouncer', 2050, standingOn(FLOOR), [2010, 2090]),
+  enemy('mire_mid_serpent', 'drill_serpent', 2600, standingOn(FLOOR), [2280, 2648]),
+  enemy('mire_secret_mine', 'enemy_mine_bot', 2960, standingOn(168)),
+  enemy('mire_secret_shield', 'enemy_shield_drone', 3080, 120),
+  enemy('mire_tower_fly', 'enemy_fly_trap', 3310, 225),
+  enemy('mire_tower_drone', 'enemy_drone', 3720, -40),
+  enemy('mire_tower_mine', 'enemy_mine_bot', 3824, standingOn(-68)),
+  enemy('mire_works_bouncer', 'enemy_bouncer', 4280, standingOn(FLOOR)),
+  enemy('mire_works_shield', 'enemy_shield_drone', 4400, 130),
+  enemy('mire_pre_mine', 'enemy_mine_bot', 4700, standingOn(FLOOR)),
+  enemy('mire_pre_drone', 'enemy_drone', 4960, 110),
+  enemy('mire_pre_bouncer', 'enemy_bouncer', 4540, standingOn(FLOOR))
 ]
 
 /**
@@ -288,7 +314,7 @@ export const MIRE_WRAITH_PATCH: StageExtensionPatch = {
     floorGaps: MIRE_WRAITH_FLOOR_GAPS,
     locationAnchors: MIRE_WRAITH_LOCATION_ANCHORS,
     verticalSegments: MIRE_WRAITH_VERTICAL_SEGMENTS,
-    risingLiquids: MIRE_WRAITH_ACID,
+    risingLiquids: [...MIRE_WRAITH_ACID, MIRE_WRAITH_TEACH_ACID, MIRE_WRAITH_LANE_ACID],
     crumbleGroups: MIRE_WRAITH_CRUMBLES,
     breakableWalls: MIRE_WRAITH_BREAKABLE_WALLS
   }

@@ -3,23 +3,41 @@ import { FEEL_FRAME_MS } from './config'
 /** Pure hit feel rules (prompt 05 §5.2 items 1, 2 and 6): contact hit-stop, shake budget, hurt blink. */
 
 export type ShakeConfig = { intensity: number; duration: number }
-export type ContactHitKind = 'sword_ground' | 'sword_air' | 'pellet' | 'boss_weakness'
+export type ContactHitKind = 'sword_ground' | 'sword_air' | 'sword_finisher' | 'pellet' | 'charge' | 'boss_weakness'
 
 /** Heavy at 0.025 moved a 448px view about 11px; no shake goes above this. */
 export const SHAKE_INTENSITY_CAP = 0.016
 
 export const SHAKES = {
+  /** Quake Knuckle's floor hit. */
+  quake: { intensity: 0.004, duration: 90 },
   light: { intensity: 0.005, duration: 100 },
   medium: { intensity: 0.012, duration: 180 },
   heavy: { intensity: SHAKE_INTENSITY_CAP, duration: 300 }
 } as const satisfies Record<string, ShakeConfig>
 
-/** Hit-stop only when something is hit: sword 5 grounded / 4 air, pellet 2, boss weakness 8. */
+/**
+ * Hit-stop only when something is hit: sword 5 grounded / 4 air / 8 on the finisher, a level 3 or 4 charge 3, boss
+ * weakness 8. A pellet has none (V11-01): at the 120 ms fire rate two frames each froze the game 28% of the time.
+ */
 export const CONTACT_HIT_FEEL: Record<ContactHitKind, { hitstopFrames: number; shake?: ShakeConfig }> = {
-  sword_ground: { hitstopFrames: 5, shake: SHAKES.medium },
-  sword_air: { hitstopFrames: 4, shake: SHAKES.medium },
-  pellet: { hitstopFrames: 2 },
+  sword_ground: { hitstopFrames: 5, shake: SHAKES.light },
+  sword_air: { hitstopFrames: 4, shake: SHAKES.light },
+  sword_finisher: { hitstopFrames: 8, shake: SHAKES.medium },
+  pellet: { hitstopFrames: 0 },
+  charge: { hitstopFrames: 3 },
   boss_weakness: { hitstopFrames: 8, shake: SHAKES.medium }
+}
+
+/** Only combo hit 3 shakes the screen at medium; every other saber hit is light. */
+export function swordContactKind(hit: { grounded: boolean; move?: string }): ContactHitKind {
+  if (hit.move === 'combo3') return 'sword_finisher'
+  return hit.grounded ? 'sword_ground' : 'sword_air'
+}
+
+/** The charge level a shot's contact is weighed by: levels 3 and 4 stop the world for a moment, the rest do not. */
+export function shotContactKind(chargeLevel: number | undefined): ContactHitKind {
+  return Number(chargeLevel ?? 0) >= 3 ? 'charge' : 'pellet'
 }
 
 /** A boss hit is a weakness hit (8-frame hit-stop) only at 1.4x or more and only when damage landed (not IMMUNE or BLOCKED). */

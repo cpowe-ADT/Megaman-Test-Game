@@ -6,6 +6,8 @@ export type MovementTuningConfig = {
   accel: number
   decel: number
   airAccel: number
+  /** Air steering after a wall kick, until a wall, the floor, a dash or a hit: gentle, so the kick crosses a shaft. */
+  wallKickSteerAccel: number
   gravity: number
   terminalVelocity: number
   jumpVelocity: number
@@ -35,6 +37,7 @@ export type DashConfig = {
   dashCooldownMs: number
   dashCancelRules: {
     canShootDuringDash: boolean
+    /** Combo hit 1 (or the air spin) comes out at once and the dash carries on under it. */
     canSlashDuringDash: boolean
   }
 }
@@ -49,6 +52,9 @@ export type ChargeProjectileConfig = {
 
 export type BlasterConfig = {
   fireRateMs: number
+  /** A shot pressed this late in the hurt lock still fires when it ends; one pressed inside the fire window always waits for it. */
+  shotBufferMs: number
+  /** The Buster's speed in `src/content/weapons.ts`, which the shot itself reads; a test keeps the two equal. */
   pelletSpeed: number
   pelletDamage: number
   chargeThresholdsMs: [number, number, number, number]
@@ -157,9 +163,12 @@ export const WORLD_GRAVITY_Y = 800
 /** Release is ignored for the first 3 physics frames of a jump, so a tap and a 50ms hold give the same minimum hop. */
 export const JUMP_MIN_HOLD_MS = 3 * FEEL_FRAME_MS
 
-/** A landing faster than this (px/s) is hard: squash, dust and a short control lag. */
-export const HARD_LANDING_SPEED = 400
-export const HARD_LANDING_LAG_MS = 80
+/**
+ * A landing faster than this (px/s) is hard: squash and dust. A full jump lands at about 528, so only real
+ * drops qualify (terminal velocity is 550). No landing takes control away (V11-01): the lag is 0.
+ */
+export const HARD_LANDING_SPEED = 540
+export const HARD_LANDING_LAG_MS = 0
 export const LANDING_SQUASH_FRAMES = 6
 
 /** Counts a hit-stop authored in 60Hz frames down by elapsed time; returns 0 once spent. */
@@ -242,9 +251,11 @@ const baseSwordWindowAir = (hitbox: HitboxShape): SwordWindowConfig => ({
 export const PLAYER_GAMEPLAY_CONFIG: PlayerGameplayConfig = {
   movement: {
     runSpeed: 220,
-    accel: 1700,
-    decel: 2100,
-    airAccel: 1050,
+    accel: 4400,
+    decel: 6600,
+    airAccel: 3300,
+    // The air accel before V11-01. At 3300 a kick died 42px out: no climb without steering, and a lone wall got easier.
+    wallKickSteerAccel: 1050,
     gravity: 1050,
     terminalVelocity: 550,
     jumpVelocity: -400,
@@ -268,22 +279,23 @@ export const PLAYER_GAMEPLAY_CONFIG: PlayerGameplayConfig = {
     dashCooldownMs: 60,
     dashCancelRules: {
       canShootDuringDash: true,
-      canSlashDuringDash: false
+      canSlashDuringDash: true
     }
   },
   blaster: {
     fireRateMs: 120,
-    pelletSpeed: 260,
+    shotBufferMs: 120,
+    pelletSpeed: 370,
     pelletDamage: 1,
-    chargeThresholdsMs: [190, 390, 710, 1020],
+    chargeThresholdsMs: [350, 600, 850, 1100],
     perLevelProjectile: {
-      1: { size: 1.05, speed: 300, damage: 1, pierce: 0, impactFxKey: 'fx_impact_charge_lv1' },
-      2: { size: 1.2, speed: 330, damage: 2, pierce: 0, impactFxKey: 'fx_impact_charge_lv2' },
-      3: { size: 1.45, speed: 360, damage: 3, pierce: 1, impactFxKey: 'fx_impact_charge_lv3' },
-      4: { size: 1.8, speed: 390, damage: 4, pierce: 1, impactFxKey: 'fx_impact_charge_lv4' }
+      1: { size: 1.05, speed: 400, damage: 1, pierce: 0, impactFxKey: 'fx_impact_charge_lv1' },
+      2: { size: 1.2, speed: 430, damage: 2, pierce: 0, impactFxKey: 'fx_impact_charge_lv2' },
+      3: { size: 1.45, speed: 460, damage: 3, pierce: 1, impactFxKey: 'fx_impact_charge_lv3' },
+      4: { size: 1.8, speed: 500, damage: 4, pierce: 1, impactFxKey: 'fx_impact_charge_lv4' }
     },
-    chargeCancelOnHit: true,
-    chargeCancelOnSlash: true
+    chargeCancelOnHit: false,
+    chargeCancelOnSlash: false
   },
   sword: {
     comboEnabled: true,
@@ -340,7 +352,7 @@ export const PLAYER_GAMEPLAY_CONFIG: PlayerGameplayConfig = {
   },
   damage: {
     maxHp: 8,
-    iFramesMs: 650,
+    iFramesMs: 1000,
     hitstunMs: {
       light: 170,
       heavy: 280

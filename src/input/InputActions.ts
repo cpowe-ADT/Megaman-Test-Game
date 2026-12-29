@@ -4,6 +4,8 @@ import AudioService from '../audio'
 import { Settings } from '../systems/Settings'
 import { ActionState, ACTION_NAMES, INPUT_ACTIONS, readPadInputs, resolveKeyboardActions, resolvePadActions, type HeldActions, type InputAction, type ActionSnapshot, type PadInput, type PadSample } from './ActionState'
 import type { DigitalButtonPad } from './DigitalButtonPad'
+import { Rumble } from './rumble'
+import { inputDevice } from './inputDevice'
 import { bindVisibilityPause, type VisibilityPauseHooks } from './visibilityPause'
 
 const adapters = new WeakMap<Phaser.Scene, SceneInputActions>()
@@ -42,6 +44,8 @@ class KeyboardHub {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) event.preventDefault()
       AudioService.unlock()
       if (event.repeat) return
+      Rumble.noteDevice('keyboard')
+      inputDevice.note('keyboard')
       this.changePhysicalSource(() => this.held.add(event.code))
     }
     const up = (event: KeyboardEvent) => this.changePhysicalSource(() => this.held.delete(event.code))
@@ -76,6 +80,8 @@ class KeyboardHub {
     const next = this.injectedPad ? readPadInputs(this.injectedPad) : readConnectedPads()
     if (sameInputs(next, this.padHeld)) return
     const pressed = [...next].filter(input => !this.padHeld.has(input))
+    if (pressed.length > 0 && !this.injectedPad) Rumble.noteDevice('pad')
+    if (pressed.length > 0) inputDevice.note('gamepad')
     this.changePhysicalSource(() => { this.padHeld = next })
     for (const input of pressed) this.padPressListeners.forEach(listener => listener(input))
   }
@@ -134,6 +140,7 @@ export class SceneInputActions {
     this.removeTouchListener?.()
     this.buttons = buttons
     this.removeTouchListener = buttons.onChange((before, after) => {
+      Rumble.noteDevice('touch')
       if (this.hub.eventOwner() === this.scene) this.state.latch(this.rawHeld(before), this.rawHeld(after))
     })
   }

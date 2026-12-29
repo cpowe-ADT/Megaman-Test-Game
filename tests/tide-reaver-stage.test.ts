@@ -283,7 +283,7 @@ test('Water District secrets: the heart needs wall kicks, the sub tank needs hig
   assert.deepEqual([byCategory.sub_tank.x, byCategory.capsule.y, byCategory.pickup_bonus.x], [3008, -204.5, 4560])
 })
 
-test('Water District enemies: 18+ placements of the five brief families and the nest, each spawning 448px+ ahead and retiring behind', () => {
+test('Water District enemies: 18+ placements of the five brief families and the nest', () => {
   const stage = getCampaignStage('tide_reaver')
   const markers = stage.enemyMarkers
   assert.ok(markers.length >= 18)
@@ -295,8 +295,6 @@ test('Water District enemies: 18+ placements of the five brief families and the 
     assert.ok(markers.filter((entry) => entry.typeKey === family).length >= 2, `${family} appears more than once`)
   }
   for (const entry of markers) {
-    assert.ok((entry.spawnTriggerX ?? 0) <= entry.x - SCREEN, `${entry.id} spawns a screen ahead`)
-    assert.ok((entry.retireTriggerX ?? 0) > entry.x, `${entry.id} retires behind`)
     assert.ok(stage.arena.checkpoints.every((checkpoint) => Math.abs(checkpoint.x - entry.x) > 48), `${entry.id} is not on a checkpoint`)
   }
   const lock = (stage.arena.roomLocks ?? []).find((entry) => isDefeatLock(entry))
@@ -304,7 +302,7 @@ test('Water District enemies: 18+ placements of the five brief families and the 
   assert.deepEqual(lock.defeatMarkers, TIDE_REAVER_MIDBOSS_MARKERS)
   for (const id of TIDE_REAVER_MIDBOSS_MARKERS) {
     const entry = markers.find((marker) => marker.id === id)
-    assert.ok(entry && entry.typeKey === 'relay_turret_nest' && entry.x > lock.room.x && entry.x < lock.gateX && (entry.retireTriggerX ?? 0) > lock.gateX, `${id} fights inside the room`)
+    assert.ok(entry && entry.typeKey === 'relay_turret_nest' && entry.x > lock.room.x && entry.x < lock.gateX, `${id} fights inside the room`)
   }
   const housing = stage.arena.midPlatforms.find((platform) => platform.id === 'tide_intake_housing')!
   const nest = markers.find((marker) => marker.id === 'tide_mid_nest')!

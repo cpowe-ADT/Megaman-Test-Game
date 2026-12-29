@@ -89,6 +89,12 @@ export async function runTideRouteScenario(name, { outputDir, storyUrl, readStat
     }
     function driveAsleep(plan) {
       const game = window.__phaserGame.scene.getScene('Game')
+      // A start inside the stepped frames, so no free-running frame moves the hero or the water first.
+      if (plan.start) {
+        game.player.setPosition(plan.start.x, plan.start.y)
+        game.player.body?.setVelocity?.(0, 0)
+        game.data.get('stageMechanics').clockMs = plan.start.clockMs
+      }
       const jumps = [...(plan.jumps ?? [])].sort((a, b) => a.atX - b.atX)
       const log = []
       let hold = 0
@@ -115,6 +121,7 @@ export async function runTideRouteScenario(name, { outputDir, storyUrl, readStat
         const grounded = Boolean(game.player.body?.blocked?.down)
         if (!grounded) left = true
         if (plan.untilGrounded && left && grounded) break
+        if (plan.untilAboveY !== undefined && game.player.y < plan.untilAboveY) break
         groundedFor = grounded ? groundedFor + 1 : 0
         if (pressed && !grounded) pressed = null
         if (pressed && hold === 0 && grounded) {
@@ -179,8 +186,8 @@ export async function runTideRouteScenario(name, { outputDir, storyUrl, readStat
     assert.ok(walk.x >= 1060 && walk.hp > 0, `walked to the first sluice (${JSON.stringify(walk)})`)
     mark('a')
 
-    // (c) The sluice: shut while the water behind it is high (1.5s high, then 2s falling), open at low water (3s).
-    await setClock(17000)
+    // (c) The sluice: shut while the water behind it is high (0.5s high, then 1s falling), open at low water (3s); V11-14 cycle 5.5s.
+    await setClock(16500)
     const held = await drive({ targetX: 1140, maxFrames: 40, stallJumps: false })
     state = await readState(page)
     evidence.teachGateClosed = { held, water: water(state, 'tide_lock_teach') }
@@ -188,11 +195,11 @@ export async function runTideRouteScenario(name, { outputDir, storyUrl, readStat
     await capture('teach-sluice-closed')
     // Each phase-dependent step sets the clock just before its stepped drive, and asserts on a state read before
     // its capture: under load a screenshot or a real-time wait can outlast a 3s hold.
-    await setClock(20500)
+    await setClock(18000)
     state = await readState(page)
     assert.deepEqual([water(state, 'tide_lock_teach').phase, water(state, 'tide_lock_teach').gateClosed], ['low', false], 'low water opens the sluice')
     await capture('teach-sluice-open')
-    await setClock(20500)
+    await setClock(18000)
     const through = await drive({ clearEnemies: true, targetX: 1400, maxFrames: 150 })
     evidence.teachGateOpen = { through, water: water(state, 'tide_lock_teach') }
     state = await waitForState(page, (next) => next.stageRuntime?.checkpointIndex === 1, 6000, 'checkpoint 2 on real input')
@@ -294,10 +301,12 @@ export async function runTideRouteScenario(name, { outputDir, storyUrl, readStat
     mark('d')
 
     // (f) The flooded shaft: the rising water floats the hero up; the exit sluice holds at high water, opens at low.
-    await place(3312, 214)
-    await setClock(35500)
-    state = await waitForState(page, (next) => next.player.y < -120, 30000, 'floated up the shaft on the rising water')
-    state = await capture('shaft-high')
+    // Stepped, like the other moves: the current at the foot pushes left on purpose, and an idle hero on uneven
+    // frames can drift out through the intake, where there is no water to lift him.
+    evidence.shaftRise = await drive({ right: false, clearEnemies: true, maxFrames: 600, untilAboveY: -120, start: { x: 3312, y: 214, clockMs: 35500 } })
+    state = await readState(page)
+    assert.ok(evidence.shaftRise.minY < -120, `floated up the shaft on the rising water (${JSON.stringify(evidence.shaftRise)})`)
+    await capture('shaft-high')
     evidence.shaftFloat = { hero: state.player, camera: state.camera, water: water(state, 'tide_shaft_water'), segment: byId(mech(state).verticalSegments, 'tide_shaft'), environment: mech(state).heroEnvironment }
     assert.equal(byId(mech(state).verticalSegments, 'tide_shaft')?.cameraHeld, true, 'camera held to the shaft')
     assert.ok(state.camera.scrollY < -100, `camera followed up (scrollY ${state.camera.scrollY})`)
@@ -308,22 +317,28 @@ export async function runTideRouteScenario(name, { outputDir, storyUrl, readStat
     assert.ok(capsuleChecks.includes('tide_reaver:capsule'), `capsule collected in the alcove (${capsuleChecks})`)
     await capture('capsule')
     await skipDialogue()
-    await setClock(39000)
+    await setClock(38000)
     await place(3528, -172)
     const blocked = await drive({ targetX: 3620, maxFrames: 40 })
     state = await readState(page)
     evidence.shaftBlocked = { blocked, water: water(state, 'tide_shaft_water') }
     assert.ok(blocked.x < 3568 && water(state, 'tide_shaft_water').gateClosed === true, `the exit sluice holds at high water (${JSON.stringify(evidence.shaftBlocked)})`)
-    await setClock(45000)
+    await setClock(41500)
     await standing('standing on the top ledge at low water')
-    await setClock(45000)
+    await setClock(41500)
     state = await readState(page)
     assert.deepEqual([water(state, 'tide_shaft_water').phase, water(state, 'tide_shaft_water').gateClosed], ['low', false], 'low water opens the exit sluice')
     // The water pilot: the radio fired at checkpoint 2, so the low line reads 186 here, not its base 230
     // (`tideReaver.ts`'s TIDE_SHAFT_LOW_Y minus TIDE_SHAFT_NOTCH_PX) -- one notch higher for the rest of the stage.
     assert.equal(water(state, 'tide_shaft_water').surfaceY, 186, `the flagged low line, one notch higher (${JSON.stringify(water(state, 'tide_shaft_water'))})`)
     await capture('shaft-low')
-    await setClock(45000)
+    // V11-14: the shaft's bonus ledge, a hop over the top ledge, holds the extra life (it left the works floor).
+    await place(3528, -232)
+    await advanceFrames(page, 30)
+    assert.ok((await collected()).includes('tide_reaver:extra_life'), 'the extra life on the shaft bonus ledge is collected')
+    await capture('shaft-bonus')
+    await place(3528, -172)
+    await setClock(41500)
     const exit = await drive({ targetX: 3640, maxFrames: 120 })
     state = await waitForState(page, (next) => next.newPlayer?.locomotion?.grounded === true && next.player.x > 3584, 8000, 'landed on the works floor past the right wall')
     evidence.shaftExit = { exit, landed: state.player }

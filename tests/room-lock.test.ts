@@ -72,7 +72,7 @@ test('room lock: saber reach, key hints from bindings, camera room', () => {
   assert.equal(formatKeyCode('Space'), 'SPACE')
   assert.deepEqual(
     (['jump', 'dash', 'wall_jump', 'charge', 'saber'] as const).map((input) => roomLockKeyHint(input, DEFAULT_BINDINGS)),
-    ['JUMP: SPACE', 'DASH: Z', 'WALL: JUMP OFF THE WALL', 'HOLD X TO CHARGE', 'SABER: C']
+    ['JUMP: SPACE', 'DASH: Z', 'WALL JUMP: SPACE', 'HOLD X TO CHARGE', 'SABER: C']
   )
   assert.equal(roomLockKeyHint('dash', { ...DEFAULT_BINDINGS, dash: ['ShiftLeft'] }), 'DASH: SHIFTLEFT')
   const tall: RoomLockDefinition = { ...DASH_LOCK, id: 't', room: { x: 896, y: -252, width: 448, height: 504 }, gateX: 1344 }

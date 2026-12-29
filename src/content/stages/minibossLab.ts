@@ -72,9 +72,7 @@ function placement(room: MinibossLabRoom): Pick<EnemyLevelMarker, 'x' | 'y' | 'p
 export const MINIBOSS_LAB_ENEMIES: EnemyLevelMarker[] = MINIBOSS_LAB_ROOMS.map((room) => ({
   id: room.markerId,
   typeKey: room.typeKey,
-  ...placement(room),
-  spawnTriggerX: room.roomX - 200,
-  retireTriggerX: room.gateX + 112
+  ...placement(room)
 }))
 
 export const MINIBOSS_LAB_ROOM_LOCKS: RoomLockDefinition[] = MINIBOSS_LAB_ROOMS.map((room) => ({

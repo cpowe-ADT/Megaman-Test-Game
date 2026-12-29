@@ -328,7 +328,7 @@ export async function runMechanicsMatrixScenario(name, { outputDir, url, readSta
     evidence.current = { current, dx: currentB.player.x - currentA.player.x, environment: env(currentB) }
     assert.deepEqual([current.heroInside, env(currentB).forceX, env(currentB).pushCap], [true, 420, 80], 'the current pushes the hero')
     assert.ok(evidence.current.dx > 8, `the current carries the hero with the flow (${evidence.current.dx}px)`)
-    assert.match(String(current.frame), /^mechanics_v2\/current\/00[0-3]$/)
+    assert.ok(current.streaks > 4, `the flow is drawn (${current.streaks} streak rects)`)
 
     // 6d. Gust: calm, faint streaks while it builds (the tell), then it blows the hero left.
     await waitForState(page, (next) => byId(mech(next).windZones, 'lab_gust')?.phase === 'building', 8000, 'gust builds')
@@ -342,6 +342,7 @@ export async function runMechanicsMatrixScenario(name, { outputDir, url, readSta
     const gust = byId(mech(gustB).windZones, 'lab_gust')
     evidence.gust = { building, gust, dx: gustB.player.x - gustA.player.x, environment: env(gustB) }
     assert.deepEqual([gust.phase, gust.alpha, env(gustB).forceX], ['blowing', 0.9, -900], 'the gust blows left')
+    assert.ok(gust.streaks > 4, `the gust is drawn (${gust.streaks} streak rects)`)
     assert.ok(evidence.gust.dx < -6, `the gust pushes the hero back (${evidence.gust.dx}px)`)
 
     // 6e. Lifts: the wind lift and Ferro's magnet lift raise a hero standing at their base.
@@ -352,6 +353,7 @@ export async function runMechanicsMatrixScenario(name, { outputDir, url, readSta
       const zone = byId(mech(lifted).windZones, id)
       evidence[id] = { y: lifted.player.y, zone, environment: env(lifted) }
       assert.ok(zone.heroInside && env(lifted).forceY < 0, `${id} pulls the hero up`)
+      assert.ok(zone.streaks > 4, `${id} is drawn (${zone.streaks} streak rects)`)
       assert.ok(lifted.player.y < 170, `${id} raised the hero (y ${lifted.player.y})`)
     }
     assert.match(String(evidence.lab_magnet.zone.plateFrame), /^mechanics_v2\/magnet_lift\/00[0-3]$/)

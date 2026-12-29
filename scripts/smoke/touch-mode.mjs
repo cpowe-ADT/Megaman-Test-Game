@@ -92,7 +92,7 @@ async function holdSet(page, action, down) {
 }
 
 export async function runTouchModeScenario(name, deps) {
-  const { outputDir, host, port, readState, waitForState, advanceFrames } = deps
+  const { outputDir, host, port, readState, waitForState, waitForPageCheck, advanceFrames } = deps
   const dir = scenarioDir(outputDir, name)
   const touchUrl = `http://${host}:${port}?renderer=canvas&automation=1&profiles=on&touchControls=1`
   const browser = await chromium.launch({ headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader'] })
@@ -158,42 +158,49 @@ export async function runTouchModeScenario(name, deps) {
     assert.equal(titleMenuState.touch?.set, 'menu', 'Title shows the menu set')
     assert.deepEqual([...titleMenuState.touch.buttons].sort(), ['aimDown', 'aimUp', 'cancel', 'confirm', 'moveLeft', 'moveRight'], 'the menu set is the cross plus A/B (confirm/cancel also drive SELECT/START)')
 
-    // v2: the Title row "TOUCH CONTROLS: ON/OFF", tapped directly on the canvas (not the overlay),
-    // toggles the same setting off, then back on.
-    await tapCanvas(page, 319, 194)
-    await waitForState(page, (state) => state.settings?.touchControls === 'off', 4000, 'tapping the Title row to turn touch controls off')
+    // The Title list, tapped on the canvas itself: OPTIONS, then its TOUCH CONTROLS row off, a tap to bring them back, then BACK.
+    const titleRow = (id) => page.evaluate((rowId) => { const b = window.__phaserGame.scene.getScene('Title').getDebugState().rows.find((row) => row.id === rowId).bounds; return { x: b.x + 60, y: b.y + b.height / 2 } }, id)
+    const optionRow = (id, x) => page.evaluate(([rowId, at]) => { const scene = window.__phaserGame.scene.getScene('Options'); return { x: at, y: scene.labels[scene.rows.findIndex((row) => row.id === rowId)].y } }, [id, x])
+    const tapAt = async (point) => { await tapCanvas(page, point.x, point.y); await advanceFrames(page, 2) }
+    await tapAt(await titleRow('options'))
+    await waitForState(page, (state) => state.scene === 'Options', 8000, 'tapping OPTIONS on the Title')
+    const touchRow = await optionRow('touchControls', 330)
+    await tapAt(touchRow)
+    await waitForState(page, (state) => state.settings?.touchControls === 'off', 4000, 'tapping the touch row to turn touch controls off')
     assert.equal((await readState(page)).touch?.shown, false, 'the overlay hides once touch controls are off')
-    await tapCanvas(page, 319, 194)
-    await waitForState(page, (state) => state.settings?.touchControls === 'on', 4000, 'tapping the Title row again to turn touch controls back on')
+    // Leaving the mode the start card was last seen in raises it again (`TouchOverlay.maybeShowStartCard`), so the next
+    // tap anywhere lands on the card and turns touch back on: the same path a phone player gets.
+    await tapAt(touchRow)
+    await waitForState(page, (state) => state.settings?.touchControls === 'on' && state.touch?.shown === true, 4000, 'a tap turning touch controls back on')
+    await advanceFrames(page, 4)
+    await tapAt(await optionRow('back', 224))
+    await waitForState(page, (state) => state.scene === 'Title', 8000, 'tapping BACK on Options')
 
-    // 4. A return to the title through the menu: NEW GAME opens the slot picker; BACK returns to Title
-    // before any campaign exists, proving Title is reachable and leavable with the menu set alone.
+    // 4. NEW GAME on a first run goes straight to the difficulty; BACK returns to Title with every slot still empty.
+    // The cursor is still on OPTIONS, where the finger left it.
+    await tap(page, 'aimUp')
+    await advanceFrames(page, 4)
     await tap(page, 'confirm')
-    await waitForState(page, (state) => state.scene === 'Profiles', 8000, 'OK on Title to open the slot picker (Craig\'s "stuck on save")')
+    await waitForState(page, (state) => state.scene === 'NewCampaign', 8000, 'OK on NEW GAME to open the difficulty cards')
     await tap(page, 'cancel')
-    await waitForState(page, (state) => state.scene === 'Title', 8000, 'BACK on the slot picker to return to Title')
+    await waitForState(page, (state) => state.scene === 'Title', 8000, 'BACK on the difficulty cards to return to Title')
 
-    // 1 (continued), tapping the menu item directly (Title's own PRESS START button, not the overlay):
-    // NEW GAME, the save slot's default name, NEW CAMPAIGN, the first-run controls page and the
-    // prologue, each closed with OK alone.
-    await tapCanvas(page, 224, 151)
-    await waitForState(page, (state) => state.scene === 'Profiles', 8000)
-    await tap(page, 'confirm') // empty slot -> name entry
-    await waitForState(page, (state) => state.profiles?.screen?.mode === 'name', 8000, 'OK on an empty slot to open name entry')
-    await tap(page, 'confirm') // cursor starts on END: OK alone accepts the default pilot name
-    await waitForState(page, (state) => Array.isArray(state.activeScenes) && state.activeScenes.includes('NewCampaign'), 8000, 'OK on the default name to reach NEW CAMPAIGN')
-    await advanceFrames(page, 4)
-    await tap(page, 'confirm') // arms confirm
-    await advanceFrames(page, 4)
-    await tap(page, 'confirm') // starts the campaign
-    await waitForState(page, (state) => state.scene !== 'NewCampaign', 8000, 'OK twice on NEW CAMPAIGN to start it')
+    // 1 (continued): the same by finger alone. A tap chooses a card, a second tap on it starts the campaign.
+    await tapAt(await titleRow('new_game'))
+    await waitForState(page, (state) => state.scene === 'NewCampaign', 8000, 'tapping NEW GAME')
+    await waitForState(page, (state) => state.newCampaign?.confirmArmed === true, 8000, 'the difficulty cards listening')
+    await tapAt({ x: 84, y: 100 })
+    assert.equal(await page.evaluate(() => window.__phaserGame.scene.getScene('NewCampaign').model.difficulty), 'assist', 'a tap chooses a card')
+    await capture('0b-difficulty-cards')
+    await tapAt({ x: 84, y: 100 })
+    await waitForState(page, (state) => state.scene !== 'NewCampaign', 8000, 'a second tap on the card to start the campaign')
 
-    // The first-run controls page (if this profile has not seen it) and the Game-scene stage card and
+    // The Game-scene stage card and
     // tutorial briefing dialogue all close on OK; the prologue (its own paged dialogue) skips entirely
     // on BACK (`PrologueScene`: "Enter advances, Esc skips"). Loops until the overlay reports the play
     // set, i.e. `Game.isPlayInputActive()` is true and nothing is left to close.
     let tutorialState = await readState(page)
-    for (let attempt = 0; attempt < 30 && !(tutorialState.scene === 'Game' && tutorialState.touch?.set === 'play'); attempt += 1) {
+    for (let attempt = 0; attempt < 90 && !(tutorialState.scene === 'Game' && tutorialState.touch?.set === 'play'); attempt += 1) {
       await tap(page, tutorialState.scene === 'Prologue' ? 'cancel' : 'confirm')
       await advanceFrames(page, 4)
       tutorialState = await readState(page)
@@ -241,19 +248,37 @@ export async function runTouchModeScenario(name, deps) {
 
     // 4. DASH JUMP: one tap presses dash and jump on the same frame, so the hero leaves the ground already
     // carrying dash speed (a plain jump has vx 0; a plain dash stays grounded). Found by id, not action.
+    // Shielded: on a slow machine the first gunner wears the hero down here, and a flinch drops the press.
+    await page.evaluate(() => window.__phaserGame.scene.getScene('Game').newPlayerRuntime.resetForRespawn(30000))
+    // From open floor: the walk above is timed, so at a high frame rate it ends against the shut jump gate, where no dash moves.
+    const beforeStep = await readState(page)
+    await page.evaluate(() => window.stageDebug.setPlayerX(60))
+    await advanceFrames(page, 20) // The shield also holds jumps back for 120 ms.
     await waitForState(page, (state) => state.newPlayer?.locomotion?.grounded === true, 6000, 'standing on the floor before DASH JUMP')
     const beforeDashJump = await readState(page)
     const dashJumpGroundY = Number(beforeDashJump.player?.y ?? 0)
     assert.ok(playSetState.touch.buttons.includes('dash') && playSetState.touch.buttons.includes('jump'), 'DASH JUMP adds no new action: it is dash plus jump')
     assert.equal(await page.evaluate(() => document.querySelector('.touch-btn[data-id="dashJump"]')?.textContent), 'DASH JUMP', 'the button is labelled DASH JUMP')
+    // Every frame is watched in the page: the ledge ahead ends the dash speed soon, and polling can miss it.
+    await page.evaluate((groundY) => {
+      const game = window.__phaserGame
+      const seen = { frames: 0, airborneSpeed: 0, rise: 0, fromX: game.scene.getScene('Game').player.x }
+      window.__dashJumpSeen = seen
+      const watch = () => {
+        const hero = game.scene.getScene('Game')?.player
+        if (!hero?.body || seen.frames >= 240) return void game.events.off('poststep', watch)
+        seen.frames += 1
+        if (hero.body.blocked.down || hero.y >= groundY) return
+        seen.airborneSpeed = Math.max(seen.airborneSpeed, Math.abs(hero.body.velocity.x))
+        seen.rise = Math.max(seen.rise, groundY - hero.y)
+      }
+      game.events.on('poststep', watch)
+    }, dashJumpGroundY)
     await holdById(page, 'dashJump', true)
     await advanceFrames(page, 5)
-    const dashJumpState = await waitForState(
-      page,
-      (state) => state.newPlayer?.locomotion?.grounded === false && Math.abs(Number(state.player?.vx ?? 0)) >= 250 && Number(state.player?.y ?? dashJumpGroundY) < dashJumpGroundY,
-      4000,
-      'tapping DASH JUMP to leave the ground at dash speed'
-    )
+    await waitForPageCheck(page, () => window.__dashJumpSeen.airborneSpeed >= 250 || window.__dashJumpSeen.frames >= 240, 8000, 'the dash-jump')
+    const dashJumpSeen = await page.evaluate(() => window.__dashJumpSeen)
+    assert.ok(dashJumpSeen.airborneSpeed >= 250 && dashJumpSeen.rise > 0, `tapping DASH JUMP leaves the ground at dash speed (${JSON.stringify({ ...dashJumpSeen, walkedTo: beforeStep.player?.x })})`)
     await holdById(page, 'dashJump', false)
     await capture('2-dash-jump')
     await waitForState(page, (state) => state.newPlayer?.locomotion?.grounded === true, 6000, 'landing after the dash-jump')
@@ -291,7 +316,7 @@ export async function runTouchModeScenario(name, deps) {
     await page.waitForFunction(() => window.__fs.requests === 2, null, { timeout: 4000 })
     assert.equal((await readState(page)).touch?.fullscreen?.active, true, 'the corner button enters full screen again')
 
-    const summary = { titleMenuState, playSetState, walkedState, jumpedState, shotState, pausedState, resumedState, tutorialState, dashJumpState, startFullscreen, cornerBoxes }
+    const summary = { titleMenuState, playSetState, walkedState, jumpedState, shotState, pausedState, resumedState, tutorialState, dashJumpSeen, startFullscreen, cornerBoxes }
     fs.writeFileSync(path.join(dir, 'summary.json'), JSON.stringify(summary, null, 2))
     assert.deepEqual(errors, [], `No browser errors; saw ${JSON.stringify(errors)}`)
     return summary

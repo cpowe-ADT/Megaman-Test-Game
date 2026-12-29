@@ -40,10 +40,9 @@ function marker(
   x: number,
   y: number,
   patrolMinX?: number,
-  patrolMaxX?: number,
-  runtime?: Partial<Pick<EnemyLevelMarker, 'spawnTriggerX' | 'spawnLeadX' | 'retireTriggerX' | 'persistent'>>
+  patrolMaxX?: number
 ): EnemyLevelMarker {
-  return { id, typeKey, x, y, patrolMinX, patrolMaxX, ...runtime }
+  return { id, typeKey, x, y, patrolMinX, patrolMaxX }
 }
 
 /** One tutorial screen whose exit gate opens on `requiredInput`; the shaft passes a taller room. */
@@ -70,6 +69,10 @@ const TUTORIAL_MID_PLATFORMS: StagePlatformDefinition[] = [
   { id: 'tutorial_dash_ledge_b', x: 848, y: 216, width: 64, height: 40, type: 'solid', color: 0x2a3a52 },
   { id: 'tutorial_shaft_wall_left', x: 1040, y: -30, width: 16, height: 424, type: 'wall', color: 0x3b4f6e },
   { id: 'tutorial_shaft_wall_right', x: 1120, y: 50, width: 16, height: 372, type: 'wall', color: 0x3b4f6e },
+  // V11-14: two 32px one-way rests in the kick shaft (64px between its walls), on alternate walls, the upper one
+  // holding the stage's health pickup, so 370px of the same kick has somewhere to stop.
+  { id: 'tutorial_shaft_rest_1', x: 1064, y: 94, width: 32, height: 8, type: 'oneWay', color: 0x304a6d },
+  { id: 'tutorial_shaft_rest_2', x: 1096, y: -56, width: 32, height: 8, type: 'oneWay', color: 0x304a6d },
   // 13h.3a: a one-way shelf above open floor (no pit under it), jump-reachable from the ground; a
   // breakable wall on top of it seals the right half as the secret's vault (see `arena.breakableWalls`).
   { id: 'tutorial_secret_shelf', x: 1900, y: 200, width: 90, height: 8, type: 'oneWay', color: 0x2a3a52 },
@@ -97,7 +100,9 @@ const TUTORIAL_LOCATION_ANCHORS: LocationAnchors = {
   // The brief's secret: "1 (capsule, saber wall)". Off the capsule's default (the dash bay) and onto the
   // shelf's vault half, behind `tutorial_secret_wall`; the offset from the shelf's top (196) is the
   // default anchor's own offset from the main floor (236 - 227.5 = 8.5), so it rests the same way.
-  capsule: { x: 1925, y: 187.5, rest: 'ground' }
+  capsule: { x: 1925, y: 187.5, rest: 'ground' },
+  // V11-14: the health bonus waits on the shaft's upper rest (top -60; same 9px offset as every ground anchor).
+  pickup_bonus: { x: 1096, y: -69, rest: 'ground' }
 }
 
 export const TUTORIAL_SENTINEL_PATCH: StageExtensionPatch = {
@@ -119,32 +124,15 @@ export const TUTORIAL_SENTINEL_PATCH: StageExtensionPatch = {
     { id: 'tutorial_check_spike_2', x: 2584, y: 230 }
   ],
   midPlatforms: TUTORIAL_MID_PLATFORMS,
-  // Brief roster (8 placements, 5 types) plus the charge target; spawn triggers keep one arrival at a time.
+  // The brief's roster (8 placements, 5 types; three stand in `campaign.ts`) plus the charge target. One arrival at a time (V11-06): walking right, each
+  // notices the hero at least 48px after the one before (`tests/enemy-placement.test.ts`).
   enemyMarkers: [
-    marker('tutorial_armored', 'enemy_armored_bot', 1600, 185, 1540, 1700, {
-      spawnTriggerX: 1400,
-      retireTriggerX: 1760
-    }),
-    marker('tutorial_drone_2', 'enemy_drone', 1740, 112, undefined, undefined, {
-      spawnTriggerX: 1640,
-      retireTriggerX: 1840
-    }),
-    marker('tutorial_gunner_2', 'enemy_gunner_bot', 2040, 185, 2010, 2080, {
-      spawnTriggerX: 1980,
-      retireTriggerX: 2150
-    }),
-    marker('tutorial_hopper_2', 'enemy_shock_hopper', 2150, 185, undefined, undefined, {
-      spawnTriggerX: 2080,
-      retireTriggerX: 2250
-    }),
-    marker('tutorial_shield', 'enemy_shield_drone', 2296, 128, undefined, undefined, {
-      spawnTriggerX: 2240,
-      retireTriggerX: 2420
-    }),
-    marker('tutorial_rocket', 'enemy_rocket_bot', 2368, 145, undefined, undefined, {
-      spawnTriggerX: 2260,
-      retireTriggerX: 2440
-    })
+    marker('tutorial_armored', 'enemy_armored_bot', 1662, 185, 1626, 1700),
+    marker('tutorial_drone_2', 'enemy_drone', 1750, 112),
+    marker('tutorial_gunner_2', 'enemy_gunner_bot', 2032, 185, 2016, 2048),
+    marker('tutorial_hopper_2', 'enemy_shock_hopper', 2150, 185),
+    marker('tutorial_shield', 'enemy_shield_drone', 2296, 128),
+    marker('tutorial_rocket', 'enemy_rocket_bot', 2368, 145, 2352, 2384)
   ],
   roomLocks: [
     teachRoom(0, 'jump'),

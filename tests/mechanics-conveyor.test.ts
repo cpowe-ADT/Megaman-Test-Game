@@ -17,6 +17,14 @@ test('conveyor: a grounded actor on the belt gets its speed; airborne or beside 
   assert.equal(conveyorSpeed({ ...belt, speed: undefined }), CONVEYOR_DEFAULT_SPEED)
 })
 
+test('conveyor: a belt carries an idle hero right off its end, never leaving it balanced on the lip', () => {
+  const lip = { right: standingAt(163.5), left: standingAt(36.5) } // half a pixel still over each end of 44..156
+  assert.equal(conveyorCarryAt([belt], lip.right, true).speed, 60)
+  assert.equal(conveyorCarryAt([belt], lip.left, true).speed, 0, 'the end it runs away from does not grab')
+  assert.equal(conveyorCarryAt([{ ...belt, speed: -60 }], lip.left, true).speed, -60)
+  assert.equal(conveyorCarryAt([belt], standingAt(164.1), true).speed, 0, 'off the belt')
+})
+
 test('conveyor: other bodies move by speed x time; the hero gets it as carry; the belt is a solid 12px platform', () => {
   assert.equal(conveyorCarryDeltaX(60, 500), 30)
   assert.equal(conveyorCarryDeltaX(-60, 1000), -60)

@@ -5,6 +5,8 @@ export type AutomationConfig = {
   storyIntro: boolean
   /** The pre-stage boss card (part 13g) is skipped under automation by default; `?bossIntro=on` asks a smoke to see it. */
   bossIntro: boolean
+  /** Weather, vignette and scene fades (V11-11): on in play, off under automation unless `?fx=on` asks. They never carry game state. */
+  cosmetics: boolean
 }
 
 function readBool(raw: string | boolean | undefined, fallback: boolean): boolean {
@@ -51,13 +53,12 @@ export function resolveAutomationConfig(
   >,
   search = typeof window !== 'undefined' ? window.location.search : ''
 ): AutomationConfig {
+  const enabled = readQueryFlag(search) || readBool(env.VITE_AUTOMATION, false) || readBool(env.VITE_SMOKE, false)
   return {
-    enabled:
-      readQueryFlag(search) ||
-      readBool(env.VITE_AUTOMATION, false) ||
-      readBool(env.VITE_SMOKE, false),
+    enabled,
     storyIntro: readStoryIntro(search),
-    bossIntro: readBossIntro(search)
+    bossIntro: readBossIntro(search),
+    cosmetics: readBool(new URLSearchParams(search ?? '').get('fx') ?? undefined, !enabled)
   }
 }
 
