@@ -30,6 +30,7 @@ function createControllerHarness(options: {
 }) {
   let now = 0
   const requests: any[] = []
+  const hazards: string[] = []
   const player = { x: 24, y: 64 }
   let phaseIndex = 0
   const group = createProjectileGroup()
@@ -58,11 +59,11 @@ function createControllerHarness(options: {
     getBossMovementBody: () => body as any,
     getTrailTint: () => 0x55ccff,
     createTrailEmitter: () => null,
-    spawnHazard: () => {}
+    spawnHazard: (id) => hazards.push(id)
   })
 
   return {
-    controller,
+    controller, hazards,
     requests,
     body,
     player,
@@ -207,12 +208,21 @@ test('V12-02: each warning ray matches its projectile in both facings, with cust
   }
 })
 
-test('V12-03: Rail Shot and Storm Grid warn the original column until release, only Storm Grid adds an orb', () => {
+test('V12-03/06: Rail Shot keeps the locked bolt and orb. Storm Grid starts one immediate rail tell', () => {
   for (const id of ['rail_shot', 'storm_grid']) {
     const attack = getBossDefinitionById('volt_hopper')!.attacks.find((entry) => entry.id === id)!
     const h = createControllerHarness({ isControllerDriven: true })
     h.controller.startLoop()
     h.controller.onBossAttack(toAttackPatternFromDefinition(attack), attack)
+    if (id === 'storm_grid') {
+      assert.deepEqual(h.hazards, ['storm_grid'])
+      assert.equal(warning(h).durationMs, 750)
+      h.update(attack.windupTime)
+      assert.deepEqual(h.hazards, ['storm_grid'])
+      assert.equal(h.requests.length, 0)
+      assert.equal(h.controller.getPendingTelegraphs().length, 0)
+      continue
+    }
     const marker = { group: 'floor_marker', x: 24, y: 80, follow: 'none' }
     assert.deepEqual(warning(h).marks[0], marker)
     h.player.x = 164
@@ -221,7 +231,7 @@ test('V12-03: Rail Shot and Storm Grid warn the original column until release, o
     assert.equal(h.requests.length, 0)
     h.update(attack.windupTime)
     assert.equal(h.controller.getPendingTelegraphs().length, 0)
-    assert.equal(h.requests.length, id === 'rail_shot' ? 1 : 2)
+    assert.equal(h.requests.length, 2)
     const [bolt, orb] = h.requests
     assert.equal(bolt.x, 24)
     assert.ok(bolt.y < h.player.y && bolt.velocity.y > 0)

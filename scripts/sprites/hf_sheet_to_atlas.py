@@ -15,6 +15,7 @@ Example:
 from __future__ import annotations
 
 import argparse
+from bisect import bisect_left, bisect_right
 import json
 import statistics
 from datetime import datetime, timezone
@@ -205,6 +206,7 @@ def update_manifest(args: argparse.Namespace, image_path: Path, json_path: Path,
     }
     if args.category == "bosses":
         payload["bossId"] = args.type_key
+        payload["loadScope"] = "stage"
     existing = next((e for e in manifest["entries"] if e.get("atlasKey") == atlas_key), None)
     if existing:
         existing.update(payload)
@@ -219,27 +221,98 @@ def update_manifest(args: argparse.Namespace, image_path: Path, json_path: Path,
         compat.open("a").write("\n")
 
 
+def luminance(pixel) -> int:
+    return round(0.299 * pixel[0] + 0.587 * pixel[1] + 0.114 * pixel[2])
+
+
+def tone_lut(source: list[int], reference: list[int]) -> list[int]:
+    """Luminance map (0 to 255) giving `source` the light and dark spread of `reference` (by percentile)."""
+    src, ref = sorted(source), sorted(reference)
+    lut = []
+    for value in range(256):
+        share = (bisect_left(src, value) + bisect_right(src, value)) / 2 / len(src)
+        lut.append(ref[min(len(ref) - 1, int(share * len(ref)))])
+    return lut
+
+
+def apply_tone(image: Image.Image, lut: list[int]) -> Image.Image:
+    """Scale each opaque pixel to its mapped luminance, keeping its hue."""
+    out = []
+    for r, g, b, a in image.getdata():
+        if a:
+            factor = lut[luminance((r, g, b))] / max(1, luminance((r, g, b)))
+            r, g, b = (min(255, round(channel * factor)) for channel in (r, g, b))
+        out.append((r, g, b, a))
+    toned = Image.new("RGBA", image.size)
+    toned.putdata(out)
+    return toned
+
+
 def cut_legacy(args: argparse.Namespace) -> None:
-    """Bosses, enemies, effects: unchanged behaviour (single-row atlas, per-frame quantize)."""
+    """Bosses, enemies, effects: optional reference scaling (single-row atlas, per-frame quantize)."""
     sheet = Image.open(args.input_path).convert("RGBA")
     cols, rows = parse_grid(args.grid)
     cell_w, cell_h = sheet.width // cols, sheet.height // rows
-    target = int(args.cell)
+    # A pose wider than the cell spills into the overflow instead of shrinking. The frame says so with a
+    # negative trim offset, so the engine still treats it as one cell: same origin, same feet, same flip.
+    spill = args.overflow
+    target = int(args.cell) + 2 * spill
+    baseline = args.baseline + spill
     name_by_index = anim_names_by_index(parse_anims(args.anims), args.type_key)
 
-    frames = []
+    sources = [Path(args.input_path).as_posix()]
+    palette = None
+    if args.palette_from:
+        reference = Image.open(args.palette_from).convert("RGBA")
+        colors = [pixel[:3] for pixel in reference.getdata() if pixel[3]]
+        strip = Image.new("RGB", (len(colors), 1))
+        strip.putdata(colors)
+        palette = strip.quantize(colors=args.colors)
+    scale = None
+    if args.body_height is not None:
+        heights = [
+            measure_content_height(key_magenta(sheet.crop(cell_rect(i, cols, cell_w, cell_h)), args.tolerance))
+            for i in parse_ref_cells(args.scale_ref_cells)
+        ]
+        scale = scale_from_reference_heights(heights, args.body_height)
+
+    smalls = []
     for index in range(cols * rows):
         x0, y0, x1, y1 = cell_rect(index, cols, cell_w, cell_h)
         cell = sheet.crop((x0, y0, x1, y1))
         keyed = key_magenta(cell, args.tolerance)
-        small = keyed.resize((target, target), Image.Resampling.BOX)
-        small = hard_alpha(small)
-        small = quantize_rgba(small, args.colors)
+        size = (target, target)
+        if scale is not None:
+            bounds = content_bounds(keyed)
+            if not bounds:
+                raise ValueError(f"Empty reference-scaled cell {index}")
+            keyed = keyed.crop(bounds)
+            # Keep extended weapons inside the cell without stretching the pose.
+            factor = min(scale, (target - 2) / keyed.width, baseline / keyed.height)
+            size = (round(keyed.width * factor), round(keyed.height * factor))
+        small = keyed.resize(size, Image.Resampling.BOX)
+        smalls.append(hard_alpha(small))
+
+    if args.palette_from and args.match_tone:
+        lut = tone_lut(
+            [luminance(pixel) for small in smalls for pixel in small.getdata() if pixel[3]],
+            [luminance(pixel) for pixel in reference.getdata() if pixel[3]],
+        )
+        smalls = [apply_tone(small, lut) for small in smalls]
+
+    frames = []
+    for small in smalls:
+        if palette is None:
+            small = quantize_rgba(small, args.colors)
+        else:
+            alpha = small.getchannel("A")
+            small = small.convert("RGB").quantize(palette=palette, dither=Image.Dither.NONE).convert("RGBA")
+            small.putalpha(alpha)
         frame = Image.new("RGBA", (target, target), (0, 0, 0, 0))
         bounds = content_bounds(small)
         if bounds:
             content = small.crop(bounds)
-            x, y = baseline_position(content.width, content.height, target, args.baseline)
+            x, y = baseline_position(content.width, content.height, target, baseline)
             frame.paste(content, (x, y), content)
         frames.append(frame)
 
@@ -252,9 +325,9 @@ def cut_legacy(args: argparse.Namespace) -> None:
         entries[name_by_index.get(i, f"{args.type_key}/misc/{i:03d}")] = {
             "frame": {"x": i * target, "y": 0, "w": target, "h": target},
             "rotated": False,
-            "trimmed": False,
-            "spriteSourceSize": {"x": 0, "y": 0, "w": target, "h": target},
-            "sourceSize": {"w": target, "h": target},
+            "trimmed": spill > 0,
+            "spriteSourceSize": {"x": -spill, "y": -spill, "w": target, "h": target},
+            "sourceSize": {"w": int(args.cell), "h": int(args.cell)},
         }
     image_path = out_dir / f"{args.type_key}.png"
     json_path = out_dir / (f"{args.type_key}.json" if args.category == "bosses" else f"{args.type_key}.atlas.json")
@@ -658,15 +731,20 @@ def main() -> None:
     parser.add_argument("--anims", required=True, help="name=start-end,... over the cell indices, row-major")
     parser.add_argument("--baseline", type=int, default=60, help="Row the bottom of the content sits on")
     parser.add_argument("--tolerance", type=int, default=60)
+    parser.add_argument("--palette-from", help="Reference atlas for non-player palette matching")
+    parser.add_argument("--overflow", type=int, default=0,
+                        help="Extra px kept around each cell so wide poses keep their scale (negative trim offset)")
+    parser.add_argument("--match-tone", action="store_true",
+                        help="With --palette-from: also match the reference's light and dark spread")
     parser.add_argument("--colors", type=int, default=32)
     parser.add_argument("--out-dir", dest="out_dir", default=None)
     parser.add_argument("--manifest", default="assets/sprites/manifest.v1.json")
     parser.add_argument("--generator", default="Higgsfield gpt_image_2")
     parser.add_argument("--body-height", dest="body_height", type=float, default=None,
-                         help="Player only: target body height in cell px; scales the sheet by "
+                         help="Target body height in cell px; scales the sheet by "
                               "body-height / median content height of --scale-ref-cells")
     parser.add_argument("--scale-ref-cells", dest="scale_ref_cells", default=None,
-                         help="Player only: comma-separated linear cell indices used to measure body height")
+                         help="Comma-separated linear cell indices used to measure body height")
     parser.add_argument("--atlas-columns", dest="atlas_columns", type=int, default=16,
                          help="Player only: output atlas grid width in frames")
     parser.add_argument("--append", action="store_true",

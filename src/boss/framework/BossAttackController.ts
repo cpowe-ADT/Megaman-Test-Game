@@ -37,6 +37,7 @@ export class BossAttackController {
   private lastAttackId?: string
   private selectionDeck: string[] = []
   private deckIndex = 0
+  private sinceSignature = 0
 
   constructor(attacks: BossAttackDefinition[]) {
     this.modules = new Map(attacks.map((attack) => [attack.id, new TimedAttackModule(attack)]))
@@ -106,7 +107,9 @@ export class BossAttackController {
         : []
 
     const pool = panicCandidates.length > 0 ? panicCandidates : filteredByRepeat
-    const selectedFromDeck = this.pickFromDeck(pool)
+    // The third start takes priority over panic, deck order and cooldown, even across phase changes.
+    const due = this.sinceSignature >= 2 ? candidates.find((module) => module.definition.signature) : undefined
+    const selectedFromDeck = due ?? this.pickFromDeck(pool)
     const selected =
       selectedFromDeck ??
       pickWeighted(
@@ -125,6 +128,7 @@ export class BossAttackController {
       return undefined
     }
 
+    this.sinceSignature = selected.definition.signature ? 0 : this.sinceSignature + 1
     selected.Enter(ctx)
     this.activeModule = selected
     return selected.definition
@@ -214,7 +218,7 @@ export class BossAttackController {
       if (!this.unlockedAttacks.has(id) || !this.isEnabled(id)) {
         return
       }
-      if ((this.cooldownsMs.get(id) ?? 0) > 0) {
+      if (!(module.definition.signature && this.sinceSignature >= 2) && (this.cooldownsMs.get(id) ?? 0) > 0) {
         return
       }
       const requirements = module.definition.requirements

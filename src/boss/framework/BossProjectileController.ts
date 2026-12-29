@@ -175,6 +175,16 @@ export class BossProjectileController {
       return
     }
 
+    // A signature owns its tell from frame zero. No delayed second spawn or old volley across the safe lane.
+    if (attackData?.signature) {
+      this.cancelAllPending()
+      this.options.projectileGroup.children.iterate((child) => {
+        if (child.active) this.options.projectileSystem.recycle(child, 'expired')
+        return true
+      })
+      this.options.spawnHazard(attackData.signature, origin, attackData)
+    }
+
     const playerPosition = this.options.getPlayerPosition()
     const direction =
       this.options.getBossAttackFacing?.() ??
@@ -182,7 +192,7 @@ export class BossProjectileController {
     this.pendingAttacks.push({
       attack,
       attackData,
-      spawns: planBossSpawns(attack, attackData, direction, this.options.getPhaseIndex?.() ?? 0, playerPosition?.x),
+      spawns: attackData?.signature ? [] : planBossSpawns(attack, attackData, direction, this.options.getPhaseIndex?.() ?? 0, playerPosition?.x),
       startedAt: now,
       executeAt: now + Math.max(0, attack.telegraph.telegraphMs),
       direction

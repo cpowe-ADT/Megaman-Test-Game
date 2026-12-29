@@ -4,6 +4,7 @@ import { AUTOMATION } from '../../config/automation'
 import { HERO_COMBAT_ATLASES } from '../../combat/heroCombatVisuals'
 import { getCampaignStage } from '../../content/campaign'
 import { MECHANICS_ATLAS, MECHANICS_V2_ATLAS } from '../../mechanics/mechanicsVisuals'
+import { bossAttackAtlasKey } from '../../bosses/bossAttackFrames'
 import { HAZARDS_ATLAS } from '../../boss/hazardArt'
 import { TELEGRAPHS_ATLAS } from '../../boss/telegraphArt'
 import { HUD_ICONS_ATLAS, WEAPONS_ATLAS, WEAPONS_CHARGED_ATLAS } from '../../projectiles/weaponArt'
@@ -146,12 +147,20 @@ export const STAGE_SCOPED_ATLASES: readonly LoadableAtlasEntry[] = [
     atlasKey: `atlas_${bossId}`,
     runtimeImage: `/assets/sprites/bosses/${bossId}.png`,
     runtimeData: `/assets/sprites/bosses/${bossId}.json`
+  })),
+  // The drawn attack poses (V12-08), loaded and evicted with the boss they belong to.
+  ...STAGE_SCOPED_BOSS_IDS.map((bossId) => ({
+    id: `boss-${bossId.replace(/_/g, '-')}-attacks`,
+    atlasKey: bossAttackAtlasKey(bossId),
+    runtimeImage: `/assets/sprites/bosses/${bossId}_attacks.png`,
+    runtimeData: `/assets/sprites/bosses/${bossId}_attacks.json`
   }))
 ]
 
 export function stageScopedAtlases(stageId: string, bossId: string = getCampaignStage(stageId).bossId): LoadableAtlasEntry[] {
   const used = new Set(getCampaignStage(stageId).enemyMarkers.map((marker) => `atlas_${marker.typeKey}`))
   used.add(`atlas_${bossId}`)
+  used.add(bossAttackAtlasKey(bossId))
   return STAGE_SCOPED_ATLASES.filter((entry) => used.has(entry.atlasKey))
 }
 

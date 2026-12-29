@@ -1,4 +1,6 @@
+import { BOSS_ROOM_FLOOR_Y } from '../boss/bossRoomLayout'
 import Phaser from 'phaser'
+import { bossAttackAtlasKey, resolveBossAttackFrame, signatureRow } from './bossAttackFrames'
 import { GAME_WIDTH } from '../config/renderPolicy'
 import { computeBossBodyOffset, measureContactOffset } from './bossBodyAlignment'
 import { BossBlueprint, AttackPattern, type BossGroundReport, type BossId } from './types'
@@ -238,7 +240,8 @@ export class BossController extends Phaser.GameObjects.Container {
             attackProfile,
             this.x,
             playerX,
-            this.lastGroundY || this.y
+            attack.signature ? BOSS_ROOM_FLOOR_Y - this.contactOffsetY : this.lastGroundY || this.y,
+            { bounds: this.getSafeMovementBounds(), playerY: this.scene.registry.get('player_y') ?? this.y }
           )
           this.lastLifecyclePhase = 'windup'
           this.lastMotionIntent = attackProfile.motion.kind
@@ -255,7 +258,7 @@ export class BossController extends Phaser.GameObjects.Container {
         this.pushRuntimeTrace('attack_resolved')
         const grounded = this.body?.onFloor?.() || this.body?.blocked?.down || false
         const waitsForLanding =
-          !grounded &&
+          !this.motionController?.signature && !grounded &&
           (this.lastMotionIntent === 'jump_to' ||
             this.lastMotionIntent === 'dive_to' ||
             this.lastMotionIntent === 'slam_to_floor')
@@ -346,12 +349,12 @@ export class BossController extends Phaser.GameObjects.Container {
     const body = this.body
     return resolveBossBodies({
       plan: this.blueprint.bodies ?? defaultBossBodyPlan(this.blueprint.spritePlan.frame),
-      contactDamage: this.blueprint.baseStats.contactDamage,
+      contactDamage: this.motionController?.signature ? 0 : this.blueprint.baseStats.contactDamage,
       feet: { x: body?.center?.x ?? this.x, y: body?.bottom ?? this.y },
       facing: this.sprite.flipX ? -1 : 1,
       activeAttackId: this.bossBrain.activeAttackId ?? null,
       lifecycle: this.bossBrain.activeAttackLifecycle ?? null,
-      attacks: this.contactAttacks
+      attacks: this.motionController?.signature ? [] : this.contactAttacks
     })
   }
 
@@ -681,6 +684,12 @@ export class BossController extends Phaser.GameObjects.Container {
     }
   }
 
+  get activeSignature() {
+    const hazard = this.motionController?.signature
+    const elapsedMs = this.bossBrain.activeAttackElapsedMs
+    return hazard && elapsedMs != null ? { hazard, elapsedMs } : undefined
+  }
+
   getAttackFacing(): -1 | 1 {
     return this.attackFacing
   }
@@ -902,6 +911,7 @@ export class BossController extends Phaser.GameObjects.Container {
     this.sprite.setScale(1)
     this.sprite.setAngle(0)
     if (runtimeState !== 'ATTACKING') return
+    if (this.showDrawnAttack(lifecycle)) return
 
     if (lifecycle === 'windup') {
       this.sprite.setTint(this.blueprint.theme.glow)
@@ -919,6 +929,23 @@ export class BossController extends Phaser.GameObjects.Container {
       this.sprite.setScale(1.1, 0.88)
       this.sprite.setTint(this.blueprint.theme.primary)
     }
+  }
+
+  /** The drawn pose for this moment of the attack (V12-08); false when the boss has no sheet, so the old pose shows. */
+  private showDrawnAttack(lifecycle: BossAttackLifecyclePhase): boolean {
+    const id = this.lastFiredAttackId
+    const key = bossAttackAtlasKey(this.blueprint.id)
+    if (!id || !this.scene.textures.exists(key)) return false
+    const attack = this.runtimeDefinition.attacks.find((entry) => entry.id === id)
+    const windupMs = this.motionController?.activeAttack?.windupTime ?? attack?.windupTime ?? 1
+    const progress = (this.bossBrain.activeAttackElapsedMs ?? 0) / Math.max(1, windupMs)
+    const row = attack?.signature ? signatureRow(this.blueprint.id, id) : id
+    const frame = resolveBossAttackFrame(this.blueprint.id, row, lifecycle, progress)
+    if (!frame) return false
+    this.sprite.anims.stop()
+    this.sprite.setTexture(key, frame)
+    if (lifecycle === 'windup') this.sprite.setTint(this.blueprint.theme.glow)
+    return true
   }
 
   private pushRuntimeTrace(event: BossRuntimeTrace['event']): void {

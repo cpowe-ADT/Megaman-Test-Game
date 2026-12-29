@@ -1,4 +1,5 @@
 /** The boss roster: every boss blueprint (BOSS_ROSTER) in campaign order, with lookups by id. */
+import { signatureAttack } from '../boss/hazards/signatureSpawners'
 import { IDENTITY } from '../content/identity'
 import { BossBlueprint, BossId, WeaknessTable } from './types'
 
@@ -43,11 +44,9 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         name: 'Giga Hop',
         hitbox: { width: 30, height: 34, damage: 1 },
         state: 'jump',
-        description: 'A short, slow hop that aims to land near the player.',
-        telegraph: { telegraphMs: 350, warningFx: 'wave', anchor: 'self' },
-        executeMs: 600,
-        cooldownMs: 900,
-        // Movement: Applies upward velocity then eases toward player mid-air.
+        description: 'Marks a landing, hops onto it and kneels.',
+        ...signatureAttack('giga_hop'),
+        cooldownMs: 900
       },
       {
         name: 'Guard Shot',
@@ -76,7 +75,7 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         shortName: 'NOMINAL',
         threshold: 1,
         enraged: false,
-        description: 'Demonstrates hop, shot, and stomp slowly for onboarding.',
+        description: 'Alternates marked hops with single shots.',
         newAttacks: [],
         cadenceMultiplier: 1
       },
@@ -85,10 +84,10 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         shortName: 'OVERRIDE',
         threshold: 0.4,
         enraged: true,
-        description: 'Combines stomp shock with hop follow-ups; shorter warning windows.',
+        description: 'Pairs marked hops with quicker stomps.',
         newAttacks: ['Stomp Shock'],
-        retireAttacks: ['Giga Hop'],
-        retimeAttacks: { 'Guard Shot': { telegraphMs: 300, cooldownMs: 560 } },
+        retireAttacks: ['Guard Shot'],
+        retimeAttacks: { 'Stomp Shock': { telegraphMs: 300, cooldownMs: 560 } },
         cadenceMultiplier: 1.1
       }
     ],
@@ -191,12 +190,9 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         hitbox: { width: 40, height: 28, offsetX: 6 },
         shortName: 'IGNITION',
         state: 'dash',
-        description: 'Ground dash leaving burning puddles that linger.',
-        telegraph: { telegraphMs: 280, warningFx: 'fan-lines', anchor: 'self' },
-        executeMs: 260,
-        cooldownMs: 900,
-        // Movement: Applies rapid horizontal velocity; spawns puddle each 24px.
-        spawns: ['burn_puddle']
+        description: 'Sends a front of fire across the floor below the pillar caps.',
+        ...signatureAttack('ignition_dash'),
+        cooldownMs: 900
       },
       {
         name: 'Blaze Lob',
@@ -214,7 +210,7 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         shortName: 'STABLE',
         threshold: 1,
         enraged: false,
-        description: 'Alternates between lobs and flame streams with long pauses.',
+        description: 'Alternates lobs and floor sweeps.',
         newAttacks: [],
         cadenceMultiplier: 1
       },
@@ -223,8 +219,8 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         shortName: 'THERMAL',
         threshold: 0.55,
         enraged: true,
-        description: 'Ignition Dash leaves larger puddles; Serpent Stream sweeps faster.',
-        newAttacks: ['Ignition Dash'],
+        description: 'Pairs the floor sweep with Serpent Stream.',
+        newAttacks: ['Serpent Stream'],
         retireAttacks: ['Blaze Lob'],
         retimeAttacks: { 'Serpent Stream': { telegraphMs: 240, cooldownMs: 560 } },
         cadenceMultiplier: 1.35
@@ -334,12 +330,9 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         hitbox: { width: 34, height: 36 },
         shortName: 'RIPTIDE',
         state: 'special',
-        description: 'Clings to the ceiling over the hero, then drops onto that column; splash pillars rise either side.',
-        telegraph: { telegraphMs: 360, warningFx: 'reticle', anchor: 'target' },
-        executeMs: 520,
-        cooldownMs: 1100,
-        // Movement: Rises to the ceiling tracking the hero, then falls straight down; spawns splash pillars on landing.
-        spawns: ['splash_pillar']
+        description: 'Locks a dive column and leaves a pocket beside the impact.',
+        ...signatureAttack('riptide_crash'),
+        cooldownMs: 1100
       }
     ],
     phases: [
@@ -348,7 +341,7 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         shortName: 'PATROL',
         threshold: 1,
         enraged: false,
-        description: 'Alternates hover shots and grounded lances.',
+        description: 'Alternates levitation and marked dives.',
         newAttacks: [],
         cadenceMultiplier: 1
       },
@@ -357,8 +350,8 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         shortName: 'ABYSSAL',
         threshold: 0.55,
         enraged: true,
-        description: 'Introduces Riptide Crash and faster levitation strafes.',
-        newAttacks: ['Riptide Crash'],
+        description: 'Adds Lance Volley between dives.',
+        newAttacks: ['Lance Volley'],
         retireAttacks: ['Jet Levitate'],
         retimeAttacks: { 'Lance Volley': { telegraphMs: 250, cooldownMs: 620 } },
         cadenceMultiplier: 1.3
@@ -458,14 +451,11 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         spawns: ['charge_mine']
       },
       {
-        name: 'Rail Shot',
+        name: 'Storm Grid',
         state: 'shoot',
-        description: 'Aims a lightning bolt that chains vertically.',
-        telegraph: { telegraphMs: 300, warningFx: 'fan-lines', anchor: 'target' },
-        executeMs: 240,
-        cooldownMs: 540,
-        spawns: ['vertical_bolt'],
-        piercesIFrames: true
+        description: 'Lights two rails at a time. Follow the dark rail through both strikes.',
+        ...signatureAttack('storm_grid'),
+        cooldownMs: 540
       },
       {
         name: 'Impulse Dash',
@@ -485,7 +475,7 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         shortName: 'CYCLING',
         threshold: 1,
         enraged: false,
-        description: 'Performs hop into rail shot loops.',
+        description: 'Alternates charged hops and two rounds of Storm Grid.',
         newAttacks: [],
         cadenceMultiplier: 1
       },
@@ -493,21 +483,21 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         name: 'Overvoltage',
         threshold: 0.55,
         enraged: true,
-        description: 'Adds Impulse Dash mix-ups; mines chain lightning on detonation.',
+        description: 'Dashes between rail strikes.',
         newAttacks: ['Impulse Dash'],
-        retireAttacks: ['Rail Shot'],
-        retimeAttacks: { 'Capacitor Charge': { telegraphMs: 220, cooldownMs: 520 } },
+        retireAttacks: ['Capacitor Charge'],
+        retimeAttacks: { 'Impulse Dash': { telegraphMs: 160, cooldownMs: 520 } },
         cadenceMultiplier: 1.4
       }
     ],
     desperation: {
       name: 'Overload',
       threshold: 0.2,
-      description: 'Desperation at 20% HP: Storm Grid.',
+      description: 'Desperation at 20% HP: Rail Shot.',
       cadenceMultiplier: 1.5,
       flashPalette: [0xffffff, 0xffff8d, 0xfff3b0],
       attack: {
-        name: 'Storm Grid',
+        name: 'Rail Shot',
         state: 'summon',
         description: 'Calls a bolt onto the hero and a static orb along the floor.',
         telegraph: { telegraphMs: 400, warningFx: 'reticle', anchor: 'target' },
@@ -606,12 +596,9 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         name: 'Crustquake',
         hitbox: { width: 44, height: 30 },
         state: 'special',
-        description: 'Leaps up and slams to create radial boulders.',
-        telegraph: { telegraphMs: 400, warningFx: 'fan-lines', anchor: 'self' },
-        executeMs: 480,
-        cooldownMs: 1000,
-        // Movement: Slow rise, heavy slam, spawn boulder projectiles.
-        spawns: ['boulder_radial']
+        description: 'Cracks the floor around a refuge, then slams outside it.',
+        ...signatureAttack('crustquake'),
+        cooldownMs: 1000
       }
     ],
     phases: [
@@ -628,10 +615,10 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         shortName: 'FRACTURE',
         threshold: 0.55,
         enraged: true,
-        description: 'Shockwaves travel faster; Barrage adds falling debris.',
+        description: 'Raises individual pillars between slams.',
         newAttacks: ['Basalt Barrage'],
-        retireAttacks: ['Crustquake'],
-        retimeAttacks: { 'Fault Punch': { telegraphMs: 280, cooldownMs: 680 } },
+        retireAttacks: ['Fault Punch'],
+        retimeAttacks: { 'Basalt Barrage': { telegraphMs: 280, cooldownMs: 680 } },
         cadenceMultiplier: 1.2
       }
     ],
@@ -722,11 +709,9 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         name: 'Vector Slice',
         hitbox: { width: 40, height: 30, offsetX: 8 },
         state: 'dash',
-        description: 'Teleport slash across the arena leaving a metal trail.',
-        telegraph: { telegraphMs: 220, warningFx: 'reticle', anchor: 'target' },
-        executeMs: 200,
-        cooldownMs: 640,
-        // Movement: Instantly move to mirrored side before striking.
+        description: 'Flashes the arrival anchor and cuts towards the locked position.',
+        ...signatureAttack('vector_slice'),
+        cooldownMs: 640
       },
       {
         name: 'Mag Disc',
@@ -762,10 +747,10 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         shortName: 'RELENTLESS',
         threshold: 0.55,
         enraged: true,
-        description: 'Adds Polar Snare and chains teleports twice in a row.',
+        description: 'Sets magnetic traps between slashes.',
         newAttacks: ['Polar Snare'],
         retireAttacks: ['Mag Disc'],
-        retimeAttacks: { 'Vector Slice': { telegraphMs: 180, cooldownMs: 520 } },
+        retimeAttacks: { 'Polar Snare': { telegraphMs: 180, cooldownMs: 520 } },
         cadenceMultiplier: 1.35
       }
     ],
@@ -869,12 +854,9 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         name: 'Toxic Slide',
         hitbox: { width: 40, height: 18 },
         state: 'dash',
-        description: 'Slides into mist form, phasing through the player.',
-        telegraph: { telegraphMs: 240, warningFx: 'glow', anchor: 'self' },
-        executeMs: 200,
-        cooldownMs: 680,
-        // Movement: Temporarily disables collisions and leaves poison trail.
-        spawns: ['acid_trail']
+        description: 'Floods the channels, leaving one marked bank dry.',
+        ...signatureAttack('toxic_slide'),
+        cooldownMs: 680
       },
       {
         name: 'Glob Lob',
@@ -908,10 +890,10 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         name: 'Toxic Bloom',
         threshold: 0.55,
         enraged: true,
-        description: 'Slide leaves longer trails; vapor pods release homing motes.',
+        description: 'Adds vapor pods between floods.',
         newAttacks: ['Toxic Bloom'],
-        retireAttacks: ['Toxic Slide'],
-        retimeAttacks: { 'Glob Lob': { telegraphMs: 220, cooldownMs: 580 } },
+        retireAttacks: ['Glob Lob'],
+        retimeAttacks: { 'Toxic Bloom': { telegraphMs: 220, cooldownMs: 580 } },
         cadenceMultiplier: 1.25
       }
     ],
@@ -1001,12 +983,9 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         hitbox: { width: 38, height: 26, offsetX: 6, offsetY: 4 },
         shortName: 'TURBINE',
         state: 'dash',
-        description: 'Spins into a horizontal cyclone that travels across the arena.',
-        telegraph: { telegraphMs: 240, warningFx: 'wave', anchor: 'self' },
-        executeMs: 260,
-        cooldownMs: 700,
-        // Movement: Applies forward dash, lifts slightly off ground.
-        spawns: ['wind_hitbox']
+        description: 'Sends a gust through the marked floor or ledge lane.',
+        ...signatureAttack('turbine_slice'),
+        cooldownMs: 700
       },
       {
         name: 'Aero Volley',
@@ -1033,7 +1012,7 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         name: 'Sky Duel',
         threshold: 1,
         enraged: false,
-        description: 'Grounded spins and dart volleys with generous spacing.',
+        description: 'Alternates gusts and dart volleys.',
         newAttacks: [],
         cadenceMultiplier: 1
       },
@@ -1041,10 +1020,10 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         name: 'Squall Rush',
         threshold: 0.55,
         enraged: true,
-        description: 'Cyclone Lift occurs more often and adds aerial follow-up darts.',
+        description: 'Summons tornadoes between gusts.',
         newAttacks: ['Cyclone Lift'],
         retireAttacks: ['Aero Volley'],
-        retimeAttacks: { 'Turbine Slice': { telegraphMs: 190, cooldownMs: 560 } },
+        retimeAttacks: { 'Cyclone Lift': { telegraphMs: 190, cooldownMs: 560 } },
         cadenceMultiplier: 1.35
       }
     ],
@@ -1143,12 +1122,9 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
       {
         name: 'Frost Draw',
         state: 'shoot',
-        description: 'Draws katana to emit a freezing cone.',
-        telegraph: { telegraphMs: 320, warningFx: 'fan-lines', anchor: 'self' },
-        executeMs: 260,
-        cooldownMs: 720,
-        spawns: ['freeze_cone'],
-        piercesIFrames: true
+        description: 'Draws a blade just high enough to duck beneath.',
+        ...signatureAttack('frost_draw'),
+        cooldownMs: 720
       },
       {
         name: 'Shard Rain',
@@ -1174,10 +1150,10 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         shortName: 'BREAKPOINT',
         threshold: 0.55,
         enraged: true,
-        description: 'Slides extend longer, icicle rain overlaps zones.',
+        description: 'Drops icicles between blade sweeps.',
         newAttacks: ['Shard Rain'],
         retireAttacks: ['Glacier Slide'],
-        retimeAttacks: { 'Frost Draw': { telegraphMs: 250, cooldownMs: 580 } },
+        retimeAttacks: { 'Shard Rain': { telegraphMs: 250, cooldownMs: 580 } },
         cadenceMultiplier: 1.3
       }
     ],
@@ -1270,11 +1246,9 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         name: 'Lockdown Pulse',
         shortName: 'LOCKDOWN',
         state: 'special',
-        description: 'Pulses three floor sectors in sequence to force a reposition.',
-        telegraph: { telegraphMs: 460, warningFx: 'reticle', anchor: 'target' },
-        executeMs: 360,
-        cooldownMs: 1160,
-        spawns: ['ground_slam_hazard']
+        description: 'Previews two falling waves. Follow the shifting gap.',
+        ...signatureAttack('lockdown_pulse'),
+        cooldownMs: 1160
       },
       {
         name: 'Core Ram',
@@ -1313,10 +1287,10 @@ export const BOSS_ROSTER: Record<BossId, BossBlueprint> = {
         shortName: 'ENFORCEMENT',
         threshold: 0.62,
         enraged: true,
-        description: 'Adds armored rams between shortened projectile cycles.',
+        description: 'Adds armored rams between the paired waves.',
         newAttacks: ['Core Ram'],
-        retireAttacks: ['Lockdown Pulse'],
-        retimeAttacks: { 'Directive Volley': { telegraphMs: 290, cooldownMs: 620 } },
+        retireAttacks: ['Directive Volley'],
+        retimeAttacks: { 'Core Ram': { telegraphMs: 240, cooldownMs: 620 } },
         cadenceMultiplier: 1.22
       },
       {
