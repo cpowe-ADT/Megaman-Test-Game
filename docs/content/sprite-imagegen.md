@@ -93,3 +93,17 @@ npm run sprites:import -- --overwrite
 - both `source.runtimeImage` and `source.runtimeData` are defined
 
 If not, runtime keeps placeholder-generated textures.
+
+## V12-08 second boss atlases
+
+Use the prompts and references in `assets/sprites/source/bosses/attacks_v12.prompts.md`.
+Each row runs from early wind-up to late wind-up (60%), strike and recovery or landing.
+Cell 4 is the standing reference. Scale all poses from its 48px height, fitting long
+weapons inside the cell. `--palette-from` matches the base atlas palette and `--match-tone` its light and
+dark spread, so a new sheet does not sink into the background. Baseline 60 is exclusive.
+Run with Python and Pillow from the repository root.
+
+```bash
+.venv/bin/python scripts/sprites/hf_sheet_to_atlas.py --in assets/sprites/source/bosses/sentinel_rook_attacks.png --type-key sentinel_rook_attacks --grid 4x4 --cell 64 --baseline 60 --body-height 48 --scale-ref-cells 4 --generator "OpenAI image generation through Codex" --anims giga_hop=0-3,guard_shot=4-7,stomp_shock=8-11,rook_barrage=12-15 --palette-from assets/sprites/bosses/sentinel_rook.png --match-tone
+.venv/bin/python scripts/sprites/hf_sheet_to_atlas.py --in assets/sprites/source/bosses/ferro_blade_attacks.png --type-key ferro_blade_attacks --grid 4x4 --cell 64 --baseline 60 --body-height 48 --scale-ref-cells 4 --generator "OpenAI image generation through Codex" --anims vector_slice=0-3,mag_disc=4-7,polar_snare=8-11,disc_storm=12-15 --palette-from assets/sprites/bosses/ferro_blade.png --match-tone
+```

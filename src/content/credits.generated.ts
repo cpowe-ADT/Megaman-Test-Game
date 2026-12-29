@@ -60,5 +60,7 @@ export const ASSET_CREDITS: readonly string[] = [
   "Art: Original pickups (energy capsules, extra life, heart tank, sub tank, upgrade capsule), generated with Higgsfield (gpt_image_2) for this project (original-generated)",
   "Art: Original pickups v2 (health, weapon energy, extra life helmet, heart tank, lettered sub tank, amber capsule, bonus star), generated with Higgsfield (gpt_image_2) for this project (original-generated)",
   "Art: Original HUD icons (buster, warden weapons, saber, shield, heart, sub tank, capsule, key card), generated with Higgsfield (gpt_image_2) for this project (original-generated)",
-  "Art: OmegaPixel, an original pixel font drawn as a glyph table for this project and built with scripts/fonts/build-pixel-font.py (original)"
+  "Art: OmegaPixel, an original pixel font drawn as a glyph table for this project and built with scripts/fonts/build-pixel-font.py (original)",
+  "Art: Original Sentinel Rook attack art generated for this project with OpenAI image generation through Codex (original-generated)",
+  "Art: Original Ferro Blade attack art generated for this project with OpenAI image generation through Codex (original-generated)"
 ]

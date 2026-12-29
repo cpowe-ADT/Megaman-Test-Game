@@ -1,6 +1,6 @@
 {
   "version": "1",
-  "generatedAt": "2026-09-24",
+  "generatedAt": "2026-12-29",
   "entries": [
     {
       "id": "enemy-platformer-security-robot",
@@ -744,6 +744,32 @@
         "assets/fonts/omega-pixel.xml"
       ],
       "notes": "Part 12i (EVAL-P8-003). Author: the OMEGA Relay agents (Claude Code) for Craig. Generator: scripts/fonts/build-pixel-font.py (fontTools 4.66.0, Pillow); rebuild with .venv/bin/python scripts/fonts/build-pixel-font.py and verify with --check. Loaded by src/scenes/Preload.ts; per-surface use in docs/architecture/rendering.md."
+    },
+    {
+      "id": "boss-sentinel-rook-attacks-v12",
+      "family": "bosses",
+      "sourceUrl": "generated",
+      "license": "original-generated",
+      "attribution": "Original Sentinel Rook attack art generated for this project with OpenAI image generation through Codex",
+      "localSourcePath": "assets/sprites/source/bosses/sentinel_rook_attacks.png",
+      "runtimeOutputs": [
+        "assets/sprites/bosses/sentinel_rook_attacks.png",
+        "assets/sprites/bosses/sentinel_rook_attacks.json"
+      ],
+      "notes": "Reference assets/sprites/bosses/sentinel_rook.png. Prompts in assets/sprites/source/bosses/attacks_v12.prompts.md. Cut by scripts/sprites/hf_sheet_to_atlas.py."
+    },
+    {
+      "id": "boss-ferro-blade-attacks-v12",
+      "family": "bosses",
+      "sourceUrl": "generated",
+      "license": "original-generated",
+      "attribution": "Original Ferro Blade attack art generated for this project with OpenAI image generation through Codex",
+      "localSourcePath": "assets/sprites/source/bosses/ferro_blade_attacks.png",
+      "runtimeOutputs": [
+        "assets/sprites/bosses/ferro_blade_attacks.png",
+        "assets/sprites/bosses/ferro_blade_attacks.json"
+      ],
+      "notes": "Reference assets/sprites/bosses/ferro_blade.png. Prompts in assets/sprites/source/bosses/attacks_v12.prompts.md. Cut by scripts/sprites/hf_sheet_to_atlas.py."
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "version": "1",
-  "generatedAt": "2026-09-24",
+  "generatedAt": "2026-12-29",
   "entries": [
     {
       "id": "boss-sentinel-rook",
@@ -727,6 +727,40 @@
       },
       "loadScope": "game",
       "notes": "Higgsfield gpt_image_2 HUD icons (buster, the nine warden weapons, saber, shield, heart, sub_tank, capsule, key_card; 16px art in 18px cells); cut by scripts/sprites/cut_vfx_sheet.py (hud_icons_v1.json); provenance assets/ui/source/ui_v1.prompts.md. Game-scene resident: the HUD weapon icon (prompt 12 part 12f wave 3)."
+    },
+    {
+      "id": "boss-sentinel-rook-attacks",
+      "atlasKey": "atlas_sentinel_rook_attacks",
+      "frame": {
+        "width": 64,
+        "height": 64
+      },
+      "status": "ready",
+      "source": {
+        "runtimeImage": "/assets/sprites/bosses/sentinel_rook_attacks.png",
+        "runtimeData": "/assets/sprites/bosses/sentinel_rook_attacks.json",
+        "localImagePath": "assets/sprites/bosses/sentinel_rook_attacks.png",
+        "localDataPath": "assets/sprites/bosses/sentinel_rook_attacks.json"
+      },
+      "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from sentinel_rook_attacks.png.",
+      "bossId": "sentinel_rook_attacks"
+    },
+    {
+      "id": "boss-ferro-blade-attacks",
+      "atlasKey": "atlas_ferro_blade_attacks",
+      "frame": {
+        "width": 64,
+        "height": 64
+      },
+      "status": "ready",
+      "source": {
+        "runtimeImage": "/assets/sprites/bosses/ferro_blade_attacks.png",
+        "runtimeData": "/assets/sprites/bosses/ferro_blade_attacks.json",
+        "localImagePath": "assets/sprites/bosses/ferro_blade_attacks.png",
+        "localDataPath": "assets/sprites/bosses/ferro_blade_attacks.json"
+      },
+      "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from ferro_blade_attacks.png.",
+      "bossId": "ferro_blade_attacks"
     }
   ]
 }
