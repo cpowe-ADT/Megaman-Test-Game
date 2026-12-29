@@ -350,9 +350,15 @@ export async function runGaleRouteScenario(name, { outputDir, storyUrl, readStat
     state = await standing('on ledge A')
     evidence.toA = { toA, player: state.player }
     assert.ok(Math.abs(state.player.y - 78) <= 2 && state.player.x >= 4048, `on ledge A (${JSON.stringify(evidence.toA)})`)
-    await setClock(2 * BEAT_MS - 300)
-    await advanceFrames(page, 4)
+    // The gust is 300 ms away: hold the loop still while the picture is taken, or a slow machine reads it blowing.
+    await page.evaluate((ms) => {
+      const game = window.__phaserGame
+      game.loop.sleep()
+      game.scene.getScene('Game').data.get('stageMechanics').clockMs = ms
+      window.stepFrames(4, { manageLoop: false })
+    }, 2 * BEAT_MS - 300)
     state = await capture('mast-streaks')
+    await page.evaluate(() => window.__phaserGame.loop.wake())
     assert.equal(byId(mech(state).windZones, 'gale_gust_mast_1')?.phase, 'building', 'the streaks build before the gust')
     await setClock(2 * BEAT_MS + 200)
     await advanceFrames(page, 4)
