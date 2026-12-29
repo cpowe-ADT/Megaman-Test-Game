@@ -87,6 +87,10 @@ export class BossBase implements IBoss {
     return this.attackController.activeAttackId
   }
 
+  get activeAttackElapsedMs(): number | undefined {
+    return this.attackController.activeElapsedMs
+  }
+
   get activeAttackLifecycle(): string | undefined {
     return this.attackController.activeLifecycle
   }

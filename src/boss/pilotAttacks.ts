@@ -13,12 +13,12 @@ export const SERPENT_STREAM = { intervalMs: 90, fromAngle: 0.3, toAngle: -0.34, 
  * The flames of one Serpent Stream: when each leaves (ms after the attack executes) and its angle off the facing
  * line, for a boss facing right (positive is down; the controller mirrors it for a boss facing left).
  */
-export function serpentStreamSweep(activeMs: number): Array<{ atMs: number; angle: number }> {
-  const count = Math.max(2, Math.floor(Math.max(0, activeMs) / SERPENT_STREAM.intervalMs))
+export function serpentStreamSweep(activeMs: number, intervalMs: number = SERPENT_STREAM.intervalMs): Array<{ atMs: number; angle: number }> {
+  const count = Math.max(2, Math.floor(Math.max(0, activeMs) / intervalMs + 1e-9))
   return Array.from({ length: count }, (_, index) => {
     const t = index / (count - 1)
     return {
-      atMs: index * SERPENT_STREAM.intervalMs,
+      atMs: index * intervalMs,
       angle: SERPENT_STREAM.fromAngle + (SERPENT_STREAM.toAngle - SERPENT_STREAM.fromAngle) * t
     }
   })
