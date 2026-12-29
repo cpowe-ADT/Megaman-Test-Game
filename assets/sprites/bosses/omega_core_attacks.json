@@ -1,0 +1,500 @@
+{
+  "frames": {
+    "omega_core_attacks/directive_volley/000": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/directive_volley/001": {
+      "frame": {
+        "x": 160,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/directive_volley/002": {
+      "frame": {
+        "x": 320,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/directive_volley/003": {
+      "frame": {
+        "x": 480,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/lockdown_pulse/000": {
+      "frame": {
+        "x": 640,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/lockdown_pulse/001": {
+      "frame": {
+        "x": 800,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/lockdown_pulse/002": {
+      "frame": {
+        "x": 960,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/lockdown_pulse/003": {
+      "frame": {
+        "x": 1120,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/core_ram/000": {
+      "frame": {
+        "x": 1280,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/core_ram/001": {
+      "frame": {
+        "x": 1440,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/core_ram/002": {
+      "frame": {
+        "x": 1600,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/core_ram/003": {
+      "frame": {
+        "x": 1760,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/override_cascade/000": {
+      "frame": {
+        "x": 1920,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/override_cascade/001": {
+      "frame": {
+        "x": 2080,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/override_cascade/002": {
+      "frame": {
+        "x": 2240,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/override_cascade/003": {
+      "frame": {
+        "x": 2400,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/final_directive/000": {
+      "frame": {
+        "x": 2560,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/final_directive/001": {
+      "frame": {
+        "x": 2720,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/final_directive/002": {
+      "frame": {
+        "x": 2880,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/final_directive/003": {
+      "frame": {
+        "x": 3040,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/signature/000": {
+      "frame": {
+        "x": 3200,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/signature/001": {
+      "frame": {
+        "x": 3360,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/signature/002": {
+      "frame": {
+        "x": 3520,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    "omega_core_attacks/signature/003": {
+      "frame": {
+        "x": 3680,
+        "y": 0,
+        "w": 160,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": -16,
+        "y": -16,
+        "w": 160,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    }
+  },
+  "meta": {
+    "app": "scripts/sprites/hf_sheet_to_atlas.py",
+    "version": "1.0",
+    "image": "omega_core_attacks.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 3840,
+      "h": 160
+    },
+    "scale": "1",
+    "source": "assets/sprites/source/bosses/omega_core_attacks.png",
+    "sources": [
+      "assets/sprites/source/bosses/omega_core_attacks.png"
+    ],
+    "generator": "OpenAI image generation through Codex"
+  }
+}

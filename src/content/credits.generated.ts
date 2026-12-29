@@ -62,5 +62,13 @@ export const ASSET_CREDITS: readonly string[] = [
   "Art: Original HUD icons (buster, warden weapons, saber, shield, heart, sub tank, capsule, key card), generated with Higgsfield (gpt_image_2) for this project (original-generated)",
   "Art: OmegaPixel, an original pixel font drawn as a glyph table for this project and built with scripts/fonts/build-pixel-font.py (original)",
   "Art: Original Sentinel Rook attack art generated for this project with OpenAI image generation through Codex (original-generated)",
-  "Art: Original Ferro Blade attack art generated for this project with OpenAI image generation through Codex (original-generated)"
+  "Art: Original Ferro Blade attack art generated for this project with OpenAI image generation through Codex (original-generated)",
+  "Art: Original Pyro Maw attack art generated for this project with OpenAI image generation through Codex (original-generated)",
+  "Art: Original Tide Reaver attack art generated for this project with OpenAI image generation through Codex (original-generated)",
+  "Art: Original Volt Hopper attack art generated for this project with OpenAI image generation through Codex (original-generated)",
+  "Art: Original Basalt Titan attack art generated for this project with OpenAI image generation through Codex (original-generated)",
+  "Art: Original Mire Wraith attack art generated for this project with OpenAI image generation through Codex (original-generated)",
+  "Art: Original Gale Vixen attack art generated for this project with OpenAI image generation through Codex (original-generated)",
+  "Art: Original Glacier Ronin attack art generated for this project with OpenAI image generation through Codex (original-generated)",
+  "Art: Original Omega Core attack art generated for this project with OpenAI image generation through Codex (original-generated)"
 ]

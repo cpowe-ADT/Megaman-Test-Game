@@ -252,7 +252,11 @@ def cut_legacy(args: argparse.Namespace) -> None:
     sheet = Image.open(args.input_path).convert("RGBA")
     cols, rows = parse_grid(args.grid)
     cell_w, cell_h = sheet.width // cols, sheet.height // rows
-    target = int(args.cell)
+    # A pose wider than the cell spills into the overflow instead of shrinking. The frame says so with a
+    # negative trim offset, so the engine still treats it as one cell: same origin, same feet, same flip.
+    spill = args.overflow
+    target = int(args.cell) + 2 * spill
+    baseline = args.baseline + spill
     name_by_index = anim_names_by_index(parse_anims(args.anims), args.type_key)
 
     sources = [Path(args.input_path).as_posix()]
@@ -283,7 +287,7 @@ def cut_legacy(args: argparse.Namespace) -> None:
                 raise ValueError(f"Empty reference-scaled cell {index}")
             keyed = keyed.crop(bounds)
             # Keep extended weapons inside the cell without stretching the pose.
-            factor = min(scale, (target - 2) / keyed.width, args.baseline / keyed.height)
+            factor = min(scale, (target - 2) / keyed.width, baseline / keyed.height)
             size = (round(keyed.width * factor), round(keyed.height * factor))
         small = keyed.resize(size, Image.Resampling.BOX)
         smalls.append(hard_alpha(small))
@@ -307,7 +311,7 @@ def cut_legacy(args: argparse.Namespace) -> None:
         bounds = content_bounds(small)
         if bounds:
             content = small.crop(bounds)
-            x, y = baseline_position(content.width, content.height, target, args.baseline)
+            x, y = baseline_position(content.width, content.height, target, baseline)
             frame.paste(content, (x, y), content)
         frames.append(frame)
 
@@ -320,9 +324,9 @@ def cut_legacy(args: argparse.Namespace) -> None:
         entries[name_by_index.get(i, f"{args.type_key}/misc/{i:03d}")] = {
             "frame": {"x": i * target, "y": 0, "w": target, "h": target},
             "rotated": False,
-            "trimmed": False,
-            "spriteSourceSize": {"x": 0, "y": 0, "w": target, "h": target},
-            "sourceSize": {"w": target, "h": target},
+            "trimmed": spill > 0,
+            "spriteSourceSize": {"x": -spill, "y": -spill, "w": target, "h": target},
+            "sourceSize": {"w": int(args.cell), "h": int(args.cell)},
         }
     image_path = out_dir / f"{args.type_key}.png"
     json_path = out_dir / (f"{args.type_key}.json" if args.category == "bosses" else f"{args.type_key}.atlas.json")
@@ -727,6 +731,8 @@ def main() -> None:
     parser.add_argument("--baseline", type=int, default=60, help="Row the bottom of the content sits on")
     parser.add_argument("--tolerance", type=int, default=60)
     parser.add_argument("--palette-from", help="Reference atlas for non-player palette matching")
+    parser.add_argument("--overflow", type=int, default=0,
+                        help="Extra px kept around each cell so wide poses keep their scale (negative trim offset)")
     parser.add_argument("--match-tone", action="store_true",
                         help="With --palette-from: also match the reference's light and dark spread")
     parser.add_argument("--colors", type=int, default=32)

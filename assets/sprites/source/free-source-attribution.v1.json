@@ -770,6 +770,110 @@
         "assets/sprites/bosses/ferro_blade_attacks.json"
       ],
       "notes": "Reference assets/sprites/bosses/ferro_blade.png. Prompts in assets/sprites/source/bosses/attacks_v12.prompts.md. Cut by scripts/sprites/hf_sheet_to_atlas.py."
+    },
+    {
+      "id": "boss-pyro-maw-attacks-v12",
+      "family": "bosses",
+      "sourceUrl": "generated",
+      "license": "original-generated",
+      "attribution": "Original Pyro Maw attack art generated for this project with OpenAI image generation through Codex",
+      "localSourcePath": "assets/sprites/source/bosses/pyro_maw_attacks.png",
+      "runtimeOutputs": [
+        "assets/sprites/bosses/pyro_maw_attacks.png",
+        "assets/sprites/bosses/pyro_maw_attacks.json"
+      ],
+      "notes": "Reference assets/sprites/bosses/pyro_maw.png. Prompts in assets/sprites/source/bosses/attacks_v12.prompts.md. Cut by scripts/sprites/hf_sheet_to_atlas.py."
+    },
+    {
+      "id": "boss-tide-reaver-attacks-v12",
+      "family": "bosses",
+      "sourceUrl": "generated",
+      "license": "original-generated",
+      "attribution": "Original Tide Reaver attack art generated for this project with OpenAI image generation through Codex",
+      "localSourcePath": "assets/sprites/source/bosses/tide_reaver_attacks.png",
+      "runtimeOutputs": [
+        "assets/sprites/bosses/tide_reaver_attacks.png",
+        "assets/sprites/bosses/tide_reaver_attacks.json"
+      ],
+      "notes": "Reference assets/sprites/bosses/tide_reaver.png. Prompts in assets/sprites/source/bosses/attacks_v12.prompts.md. Cut by scripts/sprites/hf_sheet_to_atlas.py."
+    },
+    {
+      "id": "boss-volt-hopper-attacks-v12",
+      "family": "bosses",
+      "sourceUrl": "generated",
+      "license": "original-generated",
+      "attribution": "Original Volt Hopper attack art generated for this project with OpenAI image generation through Codex",
+      "localSourcePath": "assets/sprites/source/bosses/volt_hopper_attacks.png",
+      "runtimeOutputs": [
+        "assets/sprites/bosses/volt_hopper_attacks.png",
+        "assets/sprites/bosses/volt_hopper_attacks.json"
+      ],
+      "notes": "Reference assets/sprites/bosses/volt_hopper.png. Prompts in assets/sprites/source/bosses/attacks_v12.prompts.md. Cut by scripts/sprites/hf_sheet_to_atlas.py."
+    },
+    {
+      "id": "boss-basalt-titan-attacks-v12",
+      "family": "bosses",
+      "sourceUrl": "generated",
+      "license": "original-generated",
+      "attribution": "Original Basalt Titan attack art generated for this project with OpenAI image generation through Codex",
+      "localSourcePath": "assets/sprites/source/bosses/basalt_titan_attacks.png",
+      "runtimeOutputs": [
+        "assets/sprites/bosses/basalt_titan_attacks.png",
+        "assets/sprites/bosses/basalt_titan_attacks.json"
+      ],
+      "notes": "Reference assets/sprites/bosses/basalt_titan.png. Prompts in assets/sprites/source/bosses/attacks_v12.prompts.md. Cut by scripts/sprites/hf_sheet_to_atlas.py."
+    },
+    {
+      "id": "boss-mire-wraith-attacks-v12",
+      "family": "bosses",
+      "sourceUrl": "generated",
+      "license": "original-generated",
+      "attribution": "Original Mire Wraith attack art generated for this project with OpenAI image generation through Codex",
+      "localSourcePath": "assets/sprites/source/bosses/mire_wraith_attacks.png",
+      "runtimeOutputs": [
+        "assets/sprites/bosses/mire_wraith_attacks.png",
+        "assets/sprites/bosses/mire_wraith_attacks.json"
+      ],
+      "notes": "Reference assets/sprites/bosses/mire_wraith.png. Prompts in assets/sprites/source/bosses/attacks_v12.prompts.md. Cut by scripts/sprites/hf_sheet_to_atlas.py."
+    },
+    {
+      "id": "boss-gale-vixen-attacks-v12",
+      "family": "bosses",
+      "sourceUrl": "generated",
+      "license": "original-generated",
+      "attribution": "Original Gale Vixen attack art generated for this project with OpenAI image generation through Codex",
+      "localSourcePath": "assets/sprites/source/bosses/gale_vixen_attacks.png",
+      "runtimeOutputs": [
+        "assets/sprites/bosses/gale_vixen_attacks.png",
+        "assets/sprites/bosses/gale_vixen_attacks.json"
+      ],
+      "notes": "Reference assets/sprites/bosses/gale_vixen.png. Prompts in assets/sprites/source/bosses/attacks_v12.prompts.md. Cut by scripts/sprites/hf_sheet_to_atlas.py."
+    },
+    {
+      "id": "boss-glacier-ronin-attacks-v12",
+      "family": "bosses",
+      "sourceUrl": "generated",
+      "license": "original-generated",
+      "attribution": "Original Glacier Ronin attack art generated for this project with OpenAI image generation through Codex",
+      "localSourcePath": "assets/sprites/source/bosses/glacier_ronin_attacks.png",
+      "runtimeOutputs": [
+        "assets/sprites/bosses/glacier_ronin_attacks.png",
+        "assets/sprites/bosses/glacier_ronin_attacks.json"
+      ],
+      "notes": "Reference assets/sprites/bosses/glacier_ronin.png. Prompts in assets/sprites/source/bosses/attacks_v12.prompts.md. Cut by scripts/sprites/hf_sheet_to_atlas.py."
+    },
+    {
+      "id": "boss-omega-core-attacks-v12",
+      "family": "bosses",
+      "sourceUrl": "generated",
+      "license": "original-generated",
+      "attribution": "Original Omega Core attack art generated for this project with OpenAI image generation through Codex",
+      "localSourcePath": "assets/sprites/source/bosses/omega_core_attacks.png",
+      "runtimeOutputs": [
+        "assets/sprites/bosses/omega_core_attacks.png",
+        "assets/sprites/bosses/omega_core_attacks.json"
+      ],
+      "notes": "Reference assets/sprites/bosses/omega_core.png. Prompts in assets/sprites/source/bosses/attacks_v12.prompts.md. Cut by scripts/sprites/hf_sheet_to_atlas.py."
     }
   ]
 }

@@ -1,6 +1,14 @@
 const drawnAttacks = new Map<string, readonly string[]>([
   ['sentinel_rook', ['giga_hop', 'guard_shot', 'stomp_shock', 'rook_barrage']],
-  ['ferro_blade', ['vector_slice', 'mag_disc', 'polar_snare', 'disc_storm']]
+  ['ferro_blade', ['vector_slice', 'mag_disc', 'polar_snare', 'disc_storm']],
+  ['pyro_maw', ['serpent_stream', 'ignition_dash', 'blaze_lob', 'magma_geyser', 'signature']],
+  ['tide_reaver', ['jet_levitate', 'lance_volley', 'riptide_crash', 'maelstrom']],
+  ['volt_hopper', ['capacitor_charge', 'rail_shot', 'impulse_dash', 'storm_grid']],
+  ['basalt_titan', ['fault_punch', 'basalt_barrage', 'crustquake', 'tectonic_rift', 'signature']],
+  ['mire_wraith', ['toxic_slide', 'glob_lob', 'toxic_bloom', 'miasma_flood', 'signature']],
+  ['gale_vixen', ['turbine_slice', 'aero_volley', 'cyclone_lift', 'tempest']],
+  ['glacier_ronin', ['glacier_slide', 'frost_draw', 'shard_rain', 'absolute_zero']],
+  ['omega_core', ['directive_volley', 'lockdown_pulse', 'core_ram', 'override_cascade', 'final_directive', 'signature']]
 ])
 
 /** Progress is normalized within the current lifecycle stage. */

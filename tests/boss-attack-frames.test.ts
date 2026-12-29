@@ -6,7 +6,15 @@ import { resolveBossAttackFrame } from '../src/bosses/bossAttackFrames'
 
 for (const [boss, names] of Object.entries({
   sentinel_rook: ['Giga Hop', 'Guard Shot', 'Stomp Shock', 'Rook Barrage'],
-  ferro_blade: ['Vector Slice', 'Mag Disc', 'Polar Snare', 'Disc Storm']
+  ferro_blade: ['Vector Slice', 'Mag Disc', 'Polar Snare', 'Disc Storm'],
+  pyro_maw: ['Serpent Stream', 'Ignition Dash', 'Blaze Lob', 'Magma Geyser', 'Signature'],
+  tide_reaver: ['Jet Levitate', 'Lance Volley', 'Riptide Crash', 'Maelstrom'],
+  volt_hopper: ['Capacitor Charge', 'Rail Shot', 'Impulse Dash', 'Storm Grid'],
+  basalt_titan: ['Fault Punch', 'Basalt Barrage', 'Crustquake', 'Tectonic Rift', 'Signature'],
+  mire_wraith: ['Toxic Slide', 'Glob Lob', 'Toxic Bloom', 'Miasma Flood', 'Signature'],
+  gale_vixen: ['Turbine Slice', 'Aero Volley', 'Cyclone Lift', 'Tempest'],
+  glacier_ronin: ['Glacier Slide', 'Frost Draw', 'Shard Rain', 'Absolute Zero'],
+  omega_core: ['Directive Volley', 'Lockdown Pulse', 'Core Ram', 'Override Cascade', 'Final Directive', 'Signature']
 })) {
   test(`${boss} resolves every attack stage to its atlas frame`, () => {
     const atlas = JSON.parse(readFileSync(`assets/sprites/bosses/${boss}_attacks.json`, 'utf8'))
