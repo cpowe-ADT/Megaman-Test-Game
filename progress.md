@@ -4,7 +4,8 @@ The rolling handoff log for every agent (Claude, Codex, ChatGPT). Read **Now** a
 
 ## Now
 
-- **v1.1 is built and gated** on `claude/v1.1-overnight` (draft PR, not merged). Next: Craig plays it and listens to the score. Start at `docs/prompts/handoff/14-v1.1-overnight.md`; the backlog is V11-18 in `docs/prompts/14-v1.1-overnight.md`.
+- **v1.2 (boss signatures, story, attack sheets) is built** on `claude/v1.2`, on top of v1.1. Next: Craig plays it. Start at `docs/prompts/handoff/15-v1.2-bosses-story-sheets.md`.
+- **v1.1 is built and gated** on `claude/v1.1-overnight` (draft PR, not merged). Craig still has the score to hear; its open list is in `docs/prompts/handoff/14-v1.1-overnight.md`; the backlog is V11-18 in `docs/prompts/14-v1.1-overnight.md`.
 - Branch `codex/05a-feel-hero-camera`, pushed; PR #59 to `main` (https://github.com/cpowe-ADT/Megaman-Test-Game/pull/59). Prompt 05 is COMPLETE on `04bd3b8`. CI is green on PR #59 (run 36110503227, browser gates on Ubuntu; EVAL-P12-001 PASS). Never force-push.
 - The finish work order is `docs/prompts/12-finish-the-game.md` (2026-09-25, from a six-seat audit): 12a ship the branch, 12b seven mechanics, 12c mini-bosses, 12d seven warden stages, 12e Omega, 12f boss fights, 12g story, 12h audio, 12i release. Waves 1 to 4 landed (12a to 12c, 12f, 12g, 12h, 12i pad and options; green on 9dde2e9); each lane commits on its own branch and the orchestrator verifies and merges.
 - v1.0 is finished on `main` (PRs #59, #60 touch mode, #61 final fixes, then the next-model handoff). Craig paused work until a markedly stronger model arrives. **Next work starts at `docs/next/README.md`**: 24 briefs from three blind seat reviews and three ready-to-run prompts (A feel and challenge, B look and sound, C first five minutes; C first). Navigate with `docs/MAP.md` (`npm run agents:map`). Craig plays over his home Wi-Fi at the Mac's LAN address on port 4180 (`ipconfig getifaddr en0`).
@@ -80,3 +81,9 @@ The rolling handoff log for every agent (Claude, Codex, ChatGPT). Read **Now** a
   - Decisions: D-025 (Craig delegated the run); EVAL-P14-001 to 010 PASS.
   - Open: Craig's play and ears; rumble on a real pad; charge timing; `title_menu.ogg` origin; merge, tag and deploy are Craig's.
   - Tokens: far over the lean default on purpose ("Use the tokens. Just do it.").
+- 2026-12-29, prompt 15 v1.2 (bosses, story, sheets), Claude Code (orchestrating; ChatGPT lanes through the Codex CLI; seats game-director, principal-engineer, narrative-designer, art-director)
+  - Changed: ten signature attacks (`src/boss/hazards/signatureSpawners.ts`, `src/scenes/game/SignatureArt.ts`), one attack clock, boss placement (`src/bosses/BossController.ts`), attack sheets, five story beats, smokes 47, 53, 60.
+  - Gates: tests `# pass 1209`; sweep exit 0; `footprint: 21/22`; 47-full-campaign passes. The final `verify` on 1342ec9 was still running at this commit; handoff 15 has the result.
+  - Decisions: D-026; EVAL-P15-001 to 006 PASS.
+  - Open: Craig's play; no re-review after the seat fixes; smoke 62 and `titleReadyMs` need a quiet machine.
+  - Tokens: far over the lean default on purpose (D-025, D-026).

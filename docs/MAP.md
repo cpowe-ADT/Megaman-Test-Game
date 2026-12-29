@@ -468,7 +468,7 @@ TitleBackdrop.ts 167
 titleAttract.ts 69
 titleMenu.ts 36: Title rows
 
-## scripts/ (141 files)
+## scripts/ (142 files)
 ### scripts
 check-dist-runtime-assets.mjs 137
 check-public-build.mjs 111: Prompt 08 8.5...
@@ -551,6 +551,7 @@ generate-placeholder-atlases.py 187
 grade_v11.py 114: Value grade for v1.1...
 hf_sheet_to_atlas.py 764: Cut a Higgsfield...
 import-sprites.mjs 149
+pack_png.py 43: Store sprite PNGs as palette...
 palette_skin.py 80: Make a palette skin of an...
 rebuild_core_runtime_atlases.py 779
 rebuild_enemy_runtime_atlases.py 154
