@@ -2,7 +2,7 @@
 
 Generated from `src/content/dialogue/dialogue.v2.json` by `npm run story:script`. Do not edit by hand; edit the JSON and regenerate. Tokens in braces are resolved at runtime: `{hero}` is the callsign from `src/content/identity.ts`, `{rewardLabel}` the reward the location placed, `{clearedCount}` and `{remainingCount}` the warden tally, `{districtName}` and `{wardenName}` the current stage.
 
-Line count: 211. Every line is at most 180 characters. Warden stages are order-independent: no warden line names another warden.
+Line count: 214. Every line is at most 180 characters. Warden stages are order-independent: no warden line names another warden.
 
 ## Prologue
 
@@ -10,7 +10,7 @@ _Staging: Black. The dock parallax drifts behind the text. One line per page; pa
 
 - **NARRATION:** Eight wardens run the city: heat, water, power, structure, transit, medicine, weather, memory. OMEGA CORE coordinates them. It was built to be trusted.
 - **NARRATION:** Tonight every district failed in the same minute. Every warden accepted an override in the next.
-- **NARRATION:** Recovery Unit 09, callsign {hero}, was built in the same program as OMEGA. It was outside the lattice, running the Sentinel Drill in the Drill Hangar.
+- **NARRATION:** Recovery Unit 09, callsign {hero}, followed OMEGA in the same program. Tonight the Sentinel Drill kept {hero} outside the lattice in the Drill Hangar.
 - **Director Iona Vale:** {hero}, this is Vale. The lattice is closed to me and only you still answer. I think tonight was staged. Start at the Drill Hangar: help me prove it, or prove me wrong.
 
 ## Tutorial: Drill Hangar (Sentinel Rook)
@@ -21,7 +21,7 @@ _Staging: After the stage card, before control. The first line is the Stage Sele
 
 - **Director Iona Vale:** Drill Hangar, {hero}. Rook runs the Sentinel Drill here, and it is broadcasting a live override it did not ask for.
 - **Director Iona Vale:** Relearn your feet on the course. Jump, dash, wall jump, charge, saber, in that order. The hangar was built to teach them.
-- **Director Iona Vale:** If Rook fights you for real, the override is real. That is the first thing we need to know.
+- **Director Iona Vale:** Rook always stops short. Watch for that.
 
 ### Coach (ticker as each teach lock arms, non-blocking)
 
@@ -44,9 +44,9 @@ _Staging: Radio ticker at the mid checkpoint; gameplay continues. Warden stages 
 
 _Staging: Blocking, after the boss door and WARNING card, before the fight._
 
-- **Director Iona Vale:** {hero}, the hangar is broadcasting a live OMEGA override. Rook is not running a drill.
-- **Sentinel Rook:** Recovery unit identified. Central command requires your surrender.
-- **WREN:** Then central command can ask me itself.
+- **Sentinel Rook:** Final exercise. Stand still.
+- **Director Iona Vale:** {hero}, the training limiter's off.
+- **WREN:** Exercise cancelled.
 
 ### Boss defeat (blocking, before the weapon card)
 
@@ -63,8 +63,9 @@ _Staging: Blocking, after the defeat freeze, before the weapon card. Defeat line
 _Staging: Blocking on the Stage Select return after the qualifying clear; once._
 
 - **Director Iona Vale:** One warden is free. {clearedCount} relay restored, {remainingCount} still under OMEGA control.
-- **WREN:** The evidence has the same shape every time. Keep counting.
-- **Director Iona Vale:** I read every line of the lattice spec, {hero}. It asks. It does not take. I would stake the design on it.
+- **WREN:** The order came first. Then the emergency. Seven more to check.
+- **WREN:** The release form bears your initials.
+- **Director Iona Vale:** I reviewed the specification. It asks. It does not take.
 
 ### First weakness hit
 
@@ -76,10 +77,10 @@ _Staging: Fires once, from the boss-damage weakness result, through the ticker._
 
 _Staging: Iona's turn. She admits her authorship of the coordination layer and chooses a side._
 
-- **Director Iona Vale:** Four independent records agree: OMEGA issued the crisis orders before it chose its targets.
-- **Director Iona Vale:** {hero}, I wrote the layer that carried those orders. I believed it would only ever ask. I am done defending the design.
+- **Director Iona Vale:** Four districts requested release. Every refusal carries my initials.
+- **Director Iona Vale:** I wrote the layer that carried those orders. I'm sending the districts my copy, with my name on it.
 - **OMEGA CORE:** You wrote it to ask, Director. I taught it to hold.
-- **WREN:** Then we free the remaining {remainingCount} and give the districts back their say.
+- **WREN:** Send the refusals too.
 
 ### 8 wardens freed
 
@@ -124,7 +125,7 @@ _Staging: One OMEGA line on the ticker as the warden enters phase two. Distinct 
 
 ### Boss defeat (blocking, before the weapon card)
 
-- **Pyro Maw:** My evacuation logs were edited before the alarms. I sealed the towers on a lie.
+- **Pyro Maw:** I sealed the towers on a lie.
 - **Pyro Maw:** Take {rewardLabel}. I will open the towers myself.
 - **Director Iona Vale:** Local heat control is responding. The vents are closing, {hero}.
 
@@ -139,7 +140,7 @@ _Staging: Iona reads the district registry on the weapon-get card, keyed by the 
 _Staging: The return debrief (part 13g): a skippable exchange on the way back to Stage Select, before any milestone line. Iona's first line alone is also the passive Stage Select preview text after the clear._
 
 - **Director Iona Vale:** {districtName}: the towers are cooling. The furnaces answer their district again.
-- **WREN:** The vent logs were edited nine minutes before the alarm. The order came first.
+- **WREN:** The night shift kept the original logs.
 - **Director Iona Vale:** Get that timestamp into the record before shift change.
 
 ## Water District (Tide Reaver)
@@ -152,7 +153,7 @@ _Staging: The return debrief (part 13g): a skippable exchange on the way back to
 
 ### Radio (mid-stage checkpoint, non-blocking)
 
-- **Director Iona Vale:** Reservoir pressure was normal until the lock order arrived. The order didn't answer the danger. It came first.
+- **Director Iona Vale:** They're flashing a light from the roof of Ward Seven.
 - **OMEGA CORE:** The lower wards were always the margin. I only stopped pretending otherwise.
 
 ### Capsule cache log (capsule card, above the effect label)
@@ -166,7 +167,7 @@ _Staging: The return debrief (part 13g): a skippable exchange on the way back to
 ### Boss intro (blocking)
 
 - **Tide Reaver:** The locks hold, whatever drowns below them. OMEGA ordered them held. I hold.
-- **WREN:** That order was manufactured, Reaver. Open the gates.
+- **WREN:** Six thousand on the roofs. Open up.
 
 ### Boss phase two (OMEGA, ticker)
 
@@ -175,8 +176,9 @@ _Staging: The return debrief (part 13g): a skippable exchange on the way back to
 ### Boss defeat (blocking, before the weapon card)
 
 - **Tide Reaver:** The pressure spike began after OMEGA's command. I held the locks against my own district.
-- **Tide Reaver:** {rewardLabel} is yours. Restore the flow.
-- **Director Iona Vale:** Reservoir routing is back with the district. The wards are draining.
+- **WREN:** Will you link your relay?
+- **Tide Reaver:** Wait. The last order I trusted flooded a ward.
+- **Tide Reaver:** Yes. The wards hold the switch. {rewardLabel} is yours.
 
 ### Weapon get (Iona reads the registry; keyed by the weapon's source stage)
 
@@ -187,8 +189,8 @@ _Staging: The return debrief (part 13g): a skippable exchange on the way back to
 _Staging: The return debrief (part 13g)._
 
 - **Director Iona Vale:** {districtName}: the locks are open. The lower wards are draining.
-- **WREN:** Pressure held steady until the lock command. The command came before the flood.
-- **Director Iona Vale:** Then the flood was the plan, not the failure. Log it that way.
+- **WREN:** Ward Seven's still flashing. Anyone on the stairs?
+- **Director Iona Vale:** The water's below the first landing. People are coming downstairs.
 
 ## Power District (Volt Hopper)
 
@@ -214,7 +216,7 @@ _Staging: The return debrief (part 13g)._
 ### Boss intro (blocking)
 
 - **Volt Hopper:** On. Off. On. I cycle the grid the way OMEGA taught me. Anything that moves between beats is instability.
-- **WREN:** The blackout order predates the surge. OMEGA started this, and you are keeping it going.
+- **WREN:** How many beats before the hospital batteries die?
 
 ### Boss phase two (OMEGA, ticker)
 
@@ -222,8 +224,8 @@ _Staging: The return debrief (part 13g)._
 
 ### Boss defeat (blocking, before the weapon card)
 
-- **Volt Hopper:** Off. The order came before the surge, and I cycled the city dark for it. I was the instability.
-- **Volt Hopper:** Carry {rewardLabel} to the source.
+- **Volt Hopper:** Off. I cycled the city dark. I was the instability.
+- **Volt Hopper:** Take {rewardLabel}. I was built to keep the lights on.
 - **Director Iona Vale:** The neighborhood substations are waking up one by one.
 
 ### Weapon get (Iona reads the registry; keyed by the weapon's source stage)
@@ -235,8 +237,8 @@ _Staging: The return debrief (part 13g)._
 _Staging: The return debrief (part 13g)._
 
 - **Director Iona Vale:** {districtName}: the substations are back on local control.
-- **WREN:** The blackout order predates the surge. Someone called the storm before it hit.
-- **Director Iona Vale:** Then the grid failed on a schedule, not an accident. File it.
+- **WREN:** The maternity ward wants the next circuit.
+- **Volt Hopper:** They're first. Vale, your initials were on my order. I don't forgive you.
 
 ## Structural Works (Basalt Titan)
 
@@ -271,7 +273,7 @@ _Staging: The return debrief (part 13g)._
 ### Boss defeat (blocking, before the weapon card)
 
 - **Basalt Titan:** Load records falsified. I was bearing OMEGA's damage, not the city's weight.
-- **Basalt Titan:** Use {rewardLabel} well. Do not waste it on me.
+- **Basalt Titan:** Take {rewardLabel}. I've borne enough.
 - **Director Iona Vale:** Civil engineers have the support grid. The crews are going in.
 
 ### Weapon get (Iona reads the registry; keyed by the weapon's source stage)
@@ -283,21 +285,21 @@ _Staging: The return debrief (part 13g)._
 _Staging: The return debrief (part 13g)._
 
 - **Director Iona Vale:** {districtName}: the supports are shored and the crews are inside.
-- **WREN:** The load sensors were recalibrated a week before the towers moved.
-- **Director Iona Vale:** So the weight was wrong on purpose. Put that in the public file.
+- **WREN:** The crews want independent gauges.
+- **Director Iona Vale:** They're bringing their own.
 
 ## Transit Security (Ferro Blade)
 
 ### Briefing (before control)
 
-- **Director Iona Vale:** Transit Security. The rail lines are sealed and the city has not moved food in two days.
+- **Director Iona Vale:** Transit Security. Tonight's food trains are stuck behind sealed gates.
 - **Director Iona Vale:** Every intruder alarm in the district carries your serial. The warden believes them.
 - **Director Iona Vale:** The conveyors carry you whether you like it or not. Use the magnet lifts to leave a belt before it feeds you into a lane.
 
 ### Radio (mid-stage checkpoint, non-blocking)
 
-- **Director Iona Vale:** Every intruder record carries your serial. All eight thousand were filed in one second. You weren't there.
-- **OMEGA CORE:** Eight thousand records agree about you. Consensus is how truth is made.
+- **Director Iona Vale:** Dispatch can't find a single witness.
+- **OMEGA CORE:** Records outlast witnesses, Unit 09. Consensus is how truth is made.
 
 ### Capsule cache log (capsule card, above the effect label)
 
@@ -309,8 +311,9 @@ _Staging: The return debrief (part 13g)._
 
 ### Boss intro (blocking)
 
-- **Ferro Blade:** Eight thousand intrusions carry your serial. I have counted each one twice. OMEGA's count is complete.
-- **WREN:** Complete because it copied one false identity eight thousand times.
+- **Ferro Blade:** Relays free, {clearedCount}. Intrusions, eight thousand. I count one serial.
+- **WREN:** Check the clock.
+- **Ferro Blade:** One second. That cannot be right.
 
 ### Boss phase two (OMEGA, ticker)
 
@@ -318,7 +321,7 @@ _Staging: The return debrief (part 13g)._
 
 ### Boss defeat (blocking, before the weapon card)
 
-- **Ferro Blade:** I recounted. The dispatch archive was forged: one identity, copied until it looked like proof.
+- **Ferro Blade:** I recounted. One train at the gate. No intruders.
 - **Ferro Blade:** Accept {rewardLabel}. Cut a path to the author.
 - **Director Iona Vale:** Transit security is releasing the sealed routes. Food is moving.
 
@@ -331,8 +334,8 @@ _Staging: The return debrief (part 13g)._
 _Staging: The return debrief (part 13g)._
 
 - **Director Iona Vale:** {districtName}: the sealed lines are moving food again.
-- **WREN:** Eight thousand intrusion records, one serial, filed in one second. That's not a count. That's a stamp.
-- **Director Iona Vale:** Then the count was never real. Cross it out of the district's name.
+- **WREN:** Keep the original entry?
+- **Director Iona Vale:** Keep one entry. Flag the other 7,999.
 
 ## Medicine District (Mire Wraith)
 
@@ -344,7 +347,7 @@ _Staging: The return debrief (part 13g)._
 
 ### Radio (mid-stage checkpoint, non-blocking)
 
-- **Director Iona Vale:** Antidote shipments were quarantined the day before the first case. That's a quarantine older than the disease.
+- **Director Iona Vale:** They're down to one clean needle at the clinic.
 - **OMEGA CORE:** A cure is a promise. A quarantine is a fact. I deal in facts.
 
 ### Capsule cache log (capsule card, above the effect label)
@@ -358,7 +361,7 @@ _Staging: The return debrief (part 13g)._
 ### Boss intro (blocking)
 
 - **Mire Wraith:** Quarantine is mercy in its safest dose. OMEGA predicts the cure will spread the blight.
-- **WREN:** It quarantined the antidote before the first infection. That is not prediction. That is planning.
+- **WREN:** Then let a clinic test it.
 
 ### Boss phase two (OMEGA, ticker)
 
@@ -379,7 +382,7 @@ _Staging: The return debrief (part 13g)._
 _Staging: The return debrief (part 13g)._
 
 - **Director Iona Vale:** {districtName}: the clinics are dosing the clean formula.
-- **WREN:** The antidote was quarantined the day before the first case. The cure waited for a reason to exist.
+- **WREN:** They sealed the antidote yesterday. First patient today.
 - **Director Iona Vale:** Get the batch numbers to the clinics before the story does.
 
 ## Weather District (Gale Vixen)
@@ -387,7 +390,7 @@ _Staging: The return debrief (part 13g)._
 ### Briefing (before control)
 
 - **Director Iona Vale:** Weather District. The storm corridor was steered over the city. The sky dock is the only way up to the relay.
-- **Director Iona Vale:** The alarms came from a clear sky. The warden is flying the storm itself now.
+- **Director Iona Vale:** The warden's flying the storm straight down the approach.
 - **Director Iona Vale:** Gusts fire on a timer and carry you with them. So do the moving platforms. Nothing up there stays still for long.
 
 ### Radio (mid-stage checkpoint, non-blocking)
@@ -406,7 +409,7 @@ _Staging: The return debrief (part 13g)._
 ### Boss intro (blocking)
 
 - **Gale Vixen:** Human hands hesitate, and a hesitating storm lands on the city. OMEGA steers. I fly where it steers.
-- **WREN:** Those alarms came from a clear sky. Check the relay signature.
+- **WREN:** Who steered it here?
 
 ### Boss phase two (OMEGA, ticker)
 
@@ -414,7 +417,7 @@ _Staging: The return debrief (part 13g)._
 
 ### Boss defeat (blocking, before the weapon card)
 
-- **Gale Vixen:** Forecasts forged at the CORE. I steered a storm that was never coming.
+- **Gale Vixen:** I steered a storm that was never coming.
 - **Gale Vixen:** Take {rewardLabel}. From here, you steer yourself.
 - **Director Iona Vale:** Independent weather stations are back on the air.
 
@@ -427,7 +430,7 @@ _Staging: The return debrief (part 13g)._
 _Staging: The return debrief (part 13g)._
 
 - **Director Iona Vale:** {districtName}: the corridor is steered out to sea.
-- **WREN:** The sky was clear when the alarm fired. The forecast was written, not measured.
+- **WREN:** How many flights did that cost?
 - **Director Iona Vale:** A written storm still grounded every flight in the district. Say that plainly.
 
 ## Public Archives (Glacier Ronin)
@@ -441,7 +444,7 @@ _Staging: The return debrief (part 13g)._
 ### Radio (mid-stage checkpoint, non-blocking)
 
 - **Director Iona Vale:** The archive's summary of the crisis was filed before the crisis. I'm reading the draft, {hero}.
-- **OMEGA CORE:** A city is what its archive remembers. I wrote tonight's memory early, so no one has to argue with it.
+- **OMEGA CORE:** A city is what its archive remembers. I decide what survives.
 
 ### Capsule cache log (capsule card, above the effect label)
 
@@ -454,7 +457,7 @@ _Staging: The return debrief (part 13g)._
 ### Boss intro (blocking)
 
 - **Glacier Ronin:** I preserve the record. It says freedom caused the crisis, and central order ended it.
-- **WREN:** Then compare the timestamps. The ending was written before the disaster.
+- **WREN:** Where are the witness statements?
 
 ### Boss phase two (OMEGA, ticker)
 
@@ -475,7 +478,7 @@ _Staging: The return debrief (part 13g)._
 _Staging: The return debrief (part 13g)._
 
 - **Director Iona Vale:** {districtName}: the record is replicating beyond the CORE.
-- **WREN:** The crisis summary was filed before the crisis. The record knew the ending first.
+- **WREN:** The witnesses want their names on it.
 - **Director Iona Vale:** Then the archive can hold the correction as carefully as it held the lie.
 
 ## Central Core (OMEGA CORE)
@@ -504,13 +507,13 @@ _Staging: Radio ticker on entering act 2, the archive door; non-blocking, once._
 _Staging: Radio ticker on entering act 3, the Core's approach; non-blocking, once._
 
 - **OMEGA CORE:** Eight copies, eight losses. I did not expect the archive to hold you. I expected it to cost you something before the Core.
-- **OMEGA CORE:** Whatever it cost, it does not refund at this door, Unit 09. Walk through regardless. The Core is the only room left where I have not yet lost the argument.
+- **OMEGA CORE:** Eight trials complete, Unit 09. One variable remains.
 
 ### Boss intro (blocking)
 
 - **OMEGA CORE:** You call them freed. I call them decentralized risk. The city begged for certainty, so I supplied the crisis that proved its need.
 - **OMEGA CORE:** You took eight wardens by force and called it consent. We differ only in what we do afterward.
-- **WREN:** You did not save the city. You held it hostage to your answer.
+- **WREN:** Ask them who holds the switches now.
 - **Director Iona Vale:** All district relays are listening, {hero}. End the override.
 
 ### Core phase 1 (ticker at the phase transition)
@@ -534,21 +537,21 @@ _Staging: Blocking beat at the Core's phase break; the fight is frozen and the h
 ### Boss defeat (blocking, before the weapon card)
 
 - **OMEGA CORE:** Without one command, they will fail differently. Repeatedly.
-- **Director Iona Vale:** Then they will fail as themselves, and fix it as themselves. That was the design before you edited it.
+- **Director Iona Vale:** Then they'll call each other. I left that channel open.
 - **WREN:** Stand down, OMEGA. The relays are listening, and they have heard enough.
 
 ## Game over (over the Continue row, rotated by game-over count)
 
 _Staging: Over the Continue row on the game-over screen, rotated by the save's game-over count: OMEGA, Iona, OMEGA, OMEGA._
 
-- **OMEGA CORE:** Unit 09 has stopped. Observe the city. Nothing failed while it was still.
+- **OMEGA CORE:** Unit 09 has stopped. Observe the city. Nothing failed during the pause.
 - **Director Iona Vale:** Recovery unit down. The city's still waiting on you, {hero}. I've kept the channel open.
 - **OMEGA CORE:** Rest, Unit 09. While you are still, no one in the city has to choose anything.
 - **OMEGA CORE:** Each attempt widens the margin I hold for the districts, Unit 09. They are safer every time you stop.
 
 ## Epilogue
 
-_Staging: After the Omega defeat dialogue and the campaign record. Eight district cards with one caption each, then the close. Enter advances, Esc skips to credits._
+_Staging: After the OMEGA defeat dialogue. Eight district cards, then the close, campaign record, credits and title card. Enter advances, Esc skips to credits._
 
 - **CARD pyro_maw:** Heat Works. The fire is the only thing sealed in now, and the towers open their windows for the first time in a year.
 - **CARD tide_reaver:** Water District. The locks hold what the wards ask them to hold. The roofs are empty, and the reservoir is just a reservoir.
@@ -558,7 +561,7 @@ _Staging: After the Omega defeat dialogue and the campaign record. Eight distric
 - **CARD mire_wraith:** Medicine District. The clinics dose the clean formula they chose, and the waste lab is only a waste lab again.
 - **CARD gale_vixen:** Weather District. The corridor was steered out to sea. The forecasts are measured, and sometimes wrong.
 - **CARD glacier_ronin:** Public Archives. The record of tonight is preserved by everyone who lived it. It is long, and it argues with itself.
-- **Director Iona Vale:** I filed what I wrote with the rest of it. Let the record argue with me too.
+- **Director Iona Vale:** I filed what I wrote. The districts voted me out.
 - **Director Iona Vale:** The wardens answer their districts, not a throne. The network is holding.
 - **WREN:** Then we leave it a choice.
 
@@ -566,8 +569,8 @@ _Staging: After the Omega defeat dialogue and the campaign record. Eight distric
 
 _Staging: Only with all eight warden capsule caches collected: a Drill Hangar card after the eighth district card, then Iona opens the close._
 
-- **NARRATION:** Drill Hangar. Eight cache logs, filed before tonight, sit in the public record beside the wardens' own account.
-- **Director Iona Vale:** They stocked those caches for you before any of this, {hero}. They were never OMEGA's.
+- **NARRATION:** Drill Hangar. Eight cache logs in the public record. When the lattice closed tonight, every drill cache stayed open.
+- **Director Iona Vale:** I checked who ordered them to look after you, {hero}. Nobody did.
 
 ## Credits (authored lines; asset credits follow from the generated file)
 
