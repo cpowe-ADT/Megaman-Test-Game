@@ -16,6 +16,8 @@ Outputs:
 - `output/imagegen/prompts/index.json`
 - `output/imagegen/prompts/<boss-id>.md`
 
+> v1.2 boss attack sheets (2026-12-29) were drawn by ChatGPT's image tool through the Codex command line, then cut with `scripts/sprites/hf_sheet_to_atlas.py` like any other sheet (command in the bosses section below).
+
 ## 2) Generate Images with Higgsfield (primary path, 2026-09-10)
 Original character art is generated as a whole sprite sheet and cut by script, so a sheet can be regenerated and re-cut in one pass.
 

@@ -65,7 +65,7 @@ BossFireDiagnostics.ts 103
 ArenaController.ts 22
 AttackModules.ts 100
 BossAttackController.ts 244
-BossBase.ts 333
+BossBase.ts 334
 BossDamageController.ts 95
 BossPhaseController.ts 53
 BossProjectileController.ts 431
@@ -76,12 +76,12 @@ bossDefinitionMapper.ts 227
 types.ts 215: Boss framework types: states...
 ### src/boss/hazards
 hazardSpawners.ts 596
-signatureSpawners.ts 205
+signatureSpawners.ts 214
 ### src/boss/logic
 cooldown.ts 40
 pattern.ts 62
 ### src/bosses
-BossController.ts 980
+BossController.ts 1007
 BossMotionController.ts 308
 bossAttackFrames.ts 45: The second boss atlas (V12-08)...
 bossBodies.ts 88
@@ -348,7 +348,7 @@ BossIntroLogic.ts 106: Pure boss-intro timing and...
 BossBeats.ts 448
 BossBodies.ts 103
 BossDamageRouter.ts 219
-BossHazards.ts 315
+BossHazards.ts 324
 BossPresentation.ts 383
 BossTelegraphs.ts 168
 CameraDirector.ts 245
@@ -362,7 +362,7 @@ OmegaActs.ts 276
 PickupSystem.ts 215
 ProgressionDebugHooks.ts 26
 RunState.ts 240
-SignatureArt.ts 203
+SignatureArt.ts 266
 StageAtmosphere.ts 98: Draws a stage's vignette and...
 StageBackdrop.ts 156
 StageBuilder.ts 300
@@ -630,7 +630,7 @@ other (69): agents-checks, atmosphere, basalt-titan-stage, beat-shield, beats, c
 47-full-campaign (long) full-campaign.mjs: plays the whole game from an empty save...
 51-saber-combo saber-combo.mjs: crosses the tutorial_sentinel boss gate...
 52-boss-telegraphs boss-telegraphs.mjs: runs Rook, Pyro Maw and Tide Reaver on...
-53-boss-hazards boss-hazards.mjs: runs every warden but Omega on stepped...
+53-boss-hazards boss-hazards.mjs: first lets each boss, Omega too, play...
 44-boss-beats boss-beats.mjs: runs Pyro Maw and Tide Reaver on stepped...
 45-beats-flow beats-flow.mjs: runs Pyro Maw on a seven-warden save...
 62-perf-budget perf-budget.mjs: opens Pyro Maw on renderer=webgl...

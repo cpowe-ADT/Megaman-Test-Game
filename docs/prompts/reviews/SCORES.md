@@ -33,3 +33,7 @@ One row per seat review, appended by `npm run agents:reviews`. Mean is the mean 
 | 2026-09-24-5.5-hero-sheets | art-director | FIX | 4.5 | 0 | 1 | 2 | yes | 42552 |
 | 2026-09-24-5.5-hero-sheets | principal-engineer | SHIP | 4.0 | 0 | 0 | 7 | yes | 65032 |
 | 2026-09-24-5.5-hero-sheets | qa-eval | FIX | 3.8 | 0 | 1 | 1 | yes | 44564 |
+| 2026-12-29-v1.2 | game-director | FIX | 3.5 | 0 | 2 | 2 | yes |
+| 2026-12-29-v1.2 | principal-engineer | FIX | 3.8 | 0 | 2 | 2 | yes |
+| 2026-12-29-v1.2 | art-director | FIX | 3.8 | 0 | 1 | 1 | yes |
+| 2026-12-29-v1.2 | narrative-designer | FIX | 3.8 | 0 | 1 | 4 | yes |

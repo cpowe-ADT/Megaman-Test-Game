@@ -22,7 +22,7 @@ Boss fights, story and boss art, partly built by ChatGPT in separate lanes and r
 
 ### Fixed
 - A phase change in mid-attack ends on time, and last-stand hazards rise from the real floor (V12-04).
-- A plain hit no longer drops a boss out of its attack pose.
+- A plain hit no longer drops a boss out of its attack pose, and a boss that attacks as it lands no longer floats.
 
 ## Unreleased: v1.1 (prompt 14, 2026-12-28)
 
