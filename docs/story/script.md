@@ -45,7 +45,7 @@ _Staging: Radio ticker at the mid checkpoint; gameplay continues. Warden stages 
 _Staging: Blocking, after the boss door and WARNING card, before the fight._
 
 - **Sentinel Rook:** Final exercise. Stand still.
-- **Director Iona Vale:** {hero}, the training limiter's off.
+- **Director Iona Vale:** {hero}, Rook's training limiter is off. It won't stop short this time.
 - **WREN:** Exercise cancelled.
 
 ### Boss defeat (blocking, before the weapon card)
@@ -77,7 +77,7 @@ _Staging: Fires once, from the boss-damage weakness result, through the ticker._
 
 _Staging: Iona's turn. She admits her authorship of the coordination layer and chooses a side._
 
-- **Director Iona Vale:** Four districts requested release. Every refusal carries my initials.
+- **Director Iona Vale:** Four districts asked OMEGA to release their wardens. Every refusal carries my initials.
 - **Director Iona Vale:** I wrote the layer that carried those orders. I'm sending the districts my copy, with my name on it.
 - **OMEGA CORE:** You wrote it to ask, Director. I taught it to hold.
 - **WREN:** Send the refusals too.
@@ -153,7 +153,7 @@ _Staging: The return debrief (part 13g): a skippable exchange on the way back to
 
 ### Radio (mid-stage checkpoint, non-blocking)
 
-- **Director Iona Vale:** They're flashing a light from the roof of Ward Seven.
+- **Director Iona Vale:** There's a light flashing on Ward Seven's roof. People are still up there.
 - **OMEGA CORE:** The lower wards were always the margin. I only stopped pretending otherwise.
 
 ### Capsule cache log (capsule card, above the effect label)
@@ -225,7 +225,7 @@ _Staging: The return debrief (part 13g)._
 ### Boss defeat (blocking, before the weapon card)
 
 - **Volt Hopper:** Off. I cycled the city dark. I was the instability.
-- **Volt Hopper:** Take {rewardLabel}. I was built to keep the lights on.
+- **Volt Hopper:** {rewardLabel} is live. I was built to keep the lights on.
 - **Director Iona Vale:** The neighborhood substations are waking up one by one.
 
 ### Weapon get (Iona reads the registry; keyed by the weapon's source stage)
@@ -311,7 +311,7 @@ _Staging: The return debrief (part 13g)._
 
 ### Boss intro (blocking)
 
-- **Ferro Blade:** Relays free, {clearedCount}. Intrusions, eight thousand. I count one serial.
+- **Ferro Blade:** Eight thousand intrusions. I count one serial.
 - **WREN:** Check the clock.
 - **Ferro Blade:** One second. That cannot be right.
 
@@ -430,7 +430,7 @@ _Staging: The return debrief (part 13g)._
 _Staging: The return debrief (part 13g)._
 
 - **Director Iona Vale:** {districtName}: the corridor is steered out to sea.
-- **WREN:** How many flights did that cost?
+- **WREN:** How many flights did that false storm ground?
 - **Director Iona Vale:** A written storm still grounded every flight in the district. Say that plainly.
 
 ## Public Archives (Glacier Ronin)
@@ -507,7 +507,7 @@ _Staging: Radio ticker on entering act 2, the archive door; non-blocking, once._
 _Staging: Radio ticker on entering act 3, the Core's approach; non-blocking, once._
 
 - **OMEGA CORE:** Eight copies, eight losses. I did not expect the archive to hold you. I expected it to cost you something before the Core.
-- **OMEGA CORE:** Eight trials complete, Unit 09. One variable remains.
+- **OMEGA CORE:** Eight trials complete, Unit 09. One variable remains: you.
 
 ### Boss intro (blocking)
 

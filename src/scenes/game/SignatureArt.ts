@@ -126,7 +126,9 @@ export class SignatureArt {
       if (piece.body && fill === 'bolts') this.drawBolts(piece, elapsedMs)
       if (piece.body && fill === 'blade') this.drawBlade(piece)
       if (piece.body && fill === 'beam') this.drawBeam(piece, elapsedMs)
-      // `boss`: the drawn boss is the slash, so nothing goes over it.
+      if (piece.body && (fill === 'boss' || (fill === 'fit' && this.id !== 'giga_hop'))) this.drawRush(piece)
+      if (piece.body && fill === 'row') g.fillStyle(0xf2ff8a, 0.95).fillRect(piece.x - piece.size.width / 2, piece.y - piece.size.height, piece.size.width, 1)
+      // `boss`: the drawn boss is the slash, so only its rush lines are added.
       if (fill === 'bolts' || fill === 'blade' || fill === 'beam' || fill === 'boss') continue
       const source = this.sprites[used] ?? this.makeSprite(used)
       for (const tile of tileSignaturePiece(piece, { width: source.frame.realWidth, height: source.frame.realHeight }, fill)) {
@@ -243,5 +245,22 @@ export class SignatureArt {
     g.fillStyle(0xffffff, 1).fillRect(left, top + height / 2 - 2, width, 4)
     g.fillStyle(0x7a1fd0, 1)
     for (let x = (elapsedMs / 12) % 24; x < width - 3; x += 24) g.fillRect(left + x, top + 1, 3, height - 2)
+  }
+
+  /** A bright front edge and fading speed lines, so a fast body stands out from a background of its own colour. */
+  private drawRush(piece: HazardPiece): void {
+    const g = this.graphics
+    const { width, height } = piece.size!
+    const facing = piece.flipX ? -1 : 1
+    const front = piece.x + facing * width / 2
+    const mid = piece.y - height / 2
+    g.lineStyle(2, 0xffffff, 0.95)
+    g.lineBetween(front - facing * 7, piece.y - height, front, mid).lineBetween(front, mid, front - facing * 7, piece.y - 1)
+    for (let i = 0; i < 3; i += 1) {
+      const y = piece.y - height * (0.2 + 0.3 * i)
+      const back = piece.x - facing * width / 2
+      g.fillStyle(0xffffff, 0.75).fillRect(Math.min(back, back - facing * 14), y, 14, 1)
+      g.fillStyle(0xffffff, 0.35).fillRect(Math.min(back - facing * 14, back - facing * 34), y, 20, 1)
+    }
   }
 }

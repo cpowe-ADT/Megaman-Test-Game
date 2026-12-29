@@ -94,7 +94,7 @@
       { "speakerId": "omega_core", "text": "Unit 09. The heat you feel is a solved equation. Leave it solved." }
     ] },
     { "id": "tide_reaver_radio", "trigger": "radio", "stageId": "tide_reaver", "lines": [
-      { "speakerId": "director_iona", "text": "They're flashing a light from the roof of Ward Seven." },
+      { "speakerId": "director_iona", "text": "There's a light flashing on Ward Seven's roof. People are still up there." },
       { "speakerId": "omega_core", "text": "The lower wards were always the margin. I only stopped pretending otherwise." }
     ] },
     { "id": "volt_hopper_radio", "trigger": "radio", "stageId": "volt_hopper", "lines": [
@@ -133,7 +133,7 @@
     ] },
     { "id": "omega_fortress_act_three", "trigger": "omega_act_three", "stageId": "omega_fortress", "staging": "Radio ticker on entering act 3, the Core's approach; non-blocking, once.", "lines": [
       { "speakerId": "omega_core", "text": "Eight copies, eight losses. I did not expect the archive to hold you. I expected it to cost you something before the Core." },
-      { "speakerId": "omega_core", "text": "Eight trials complete, Unit 09. One variable remains." }
+      { "speakerId": "omega_core", "text": "Eight trials complete, Unit 09. One variable remains: you." }
     ] },
 
     { "id": "pyro_maw_miniboss", "trigger": "miniboss_callout", "stageId": "pyro_maw", "staging": "Radio ticker when the mini-boss gate locks; no blocking dialogue.", "lines": [
@@ -163,7 +163,7 @@
 
     { "id": "tutorial_sentinel_intro", "trigger": "boss_intro", "stageId": "tutorial_sentinel", "staging": "Blocking, after the boss door and WARNING card, before the fight.", "lines": [
       { "speakerId": "sentinel_rook", "text": "Final exercise. Stand still." },
-      { "speakerId": "director_iona", "text": "{hero}, the training limiter's off." },
+      { "speakerId": "director_iona", "text": "{hero}, Rook's training limiter is off. It won't stop short this time." },
       { "speakerId": "hero", "text": "Exercise cancelled." }
     ] },
     { "id": "pyro_maw_intro", "trigger": "boss_intro", "stageId": "pyro_maw", "lines": [
@@ -183,7 +183,7 @@
       { "speakerId": "hero", "text": "OMEGA weakened them first. Let the quarry crews take the load." }
     ] },
     { "id": "ferro_blade_intro", "trigger": "boss_intro", "stageId": "ferro_blade", "lines": [
-      { "speakerId": "ferro_blade", "text": "Relays free, {clearedCount}. Intrusions, eight thousand. I count one serial." },
+      { "speakerId": "ferro_blade", "text": "Eight thousand intrusions. I count one serial." },
       { "speakerId": "hero", "text": "Check the clock." },
       { "speakerId": "ferro_blade", "text": "One second. That cannot be right." }
     ] },
@@ -236,7 +236,7 @@
     ] },
     { "id": "volt_hopper_defeat", "trigger": "boss_defeat", "stageId": "volt_hopper", "lines": [
       { "speakerId": "volt_hopper", "text": "Off. I cycled the city dark. I was the instability." },
-      { "speakerId": "volt_hopper", "text": "Take {rewardLabel}. I was built to keep the lights on." },
+      { "speakerId": "volt_hopper", "text": "{rewardLabel} is live. I was built to keep the lights on." },
       { "speakerId": "director_iona", "text": "The neighborhood substations are waking up one by one." }
     ] },
     { "id": "basalt_titan_defeat", "trigger": "boss_defeat", "stageId": "basalt_titan", "lines": [
@@ -302,7 +302,7 @@
     ] },
     { "id": "gale_vixen_restored", "trigger": "district_restored", "stageId": "gale_vixen", "staging": "The return debrief (part 13g).", "lines": [
       { "speakerId": "director_iona", "text": "{districtName}: the corridor is steered out to sea." },
-      { "speakerId": "hero", "text": "How many flights did that cost?" },
+      { "speakerId": "hero", "text": "How many flights did that false storm ground?" },
       { "speakerId": "director_iona", "text": "A written storm still grounded every flight in the district. Say that plainly." }
     ] },
     { "id": "glacier_ronin_restored", "trigger": "district_restored", "stageId": "glacier_ronin", "staging": "The return debrief (part 13g).", "lines": [
@@ -456,7 +456,7 @@
       "clearedBossCount": 4,
       "staging": "Iona's turn. She admits her authorship of the coordination layer and chooses a side.",
       "lines": [
-        { "speakerId": "director_iona", "text": "Four districts requested release. Every refusal carries my initials." },
+        { "speakerId": "director_iona", "text": "Four districts asked OMEGA to release their wardens. Every refusal carries my initials." },
         { "speakerId": "director_iona", "text": "I wrote the layer that carried those orders. I'm sending the districts my copy, with my name on it." },
         { "speakerId": "omega_core", "text": "You wrote it to ask, Director. I taught it to hold." },
         { "speakerId": "hero", "text": "Send the refusals too." }

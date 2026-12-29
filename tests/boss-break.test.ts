@@ -285,3 +285,17 @@ test('a break that ends in the air holds until the boss lands, 600 ms more at mo
   tick(Math.ceil((BOSS_BREAK.stunMs + BOSS_BREAK.maxAirHoldMs) / TICK_MS) + 2)
   assert.equal(brain.isBroken, false, 'a boss that never lands is released after 600 ms more')
 })
+
+test('a plain hit in the wind-up or the strike leaves the attack running and the boss attacking', () => {
+  for (const lifecycle of ['windup', 'active'] as const) {
+    const { brain, tick, tickUntil, plainHit } = breakHarness()
+    tickUntil(lifecycle)
+    const id = brain.activeAttackId
+    assert.ok(id)
+    plainHit()
+    assert.equal(brain.activeAttackId, id)
+    for (let i = 0; i < 40 && brain.state === 'HURT_INVULN'; i += 1) tick()
+    assert.equal(brain.activeAttackId, id)
+    assert.equal(brain.state, 'ATTACKING', `${lifecycle}: back to the attack, not to thinking`)
+  }
+})

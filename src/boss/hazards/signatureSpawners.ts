@@ -19,8 +19,8 @@ export const SIGNATURES = {
   vector_slice: { tell: 550, active: 1100, opening: 600, damage: 2, width: 32, height: 30, speed: 300, stop: 72 },
   toxic_slide: { tell: 650, get active() { return travelMs(channels[0][0], this.speed) + this.hold }, opening: 750, damage: 2, speed: 60, gap: 112, height: 12, hold: 300 },
   turbine_slice: { tell: 600, get active() { return travelMs(WIDTH + this.width, this.speed) }, opening: 700, damage: 2, width: 44, height: 36, speed: 220 },
-  frost_draw: { tell: 480, get active() { return travelMs(WIDTH + this.width, this.speed) }, opening: 650, damage: 2, width: 64, height: 8, speed: 260, clearance: 20 },
-  lockdown_pulse: { tell: 800, get active() { return this.delay + travelMs(this.drop + this.height, this.speed) }, opening: 900, damage: 2, gap: 104, shift: 72, delay: 900, speed: 200, drop: 96, height: 20 }
+  frost_draw: { tell: 550, get active() { return travelMs(WIDTH + this.width, this.speed) }, opening: 650, damage: 2, width: 64, height: 8, speed: 260, clearance: 20 },
+  lockdown_pulse: { tell: 800, get active() { return this.delay + travelMs(this.drop + this.height, this.speed) }, opening: 900, damage: 2, gap: 104, shift: 56, delay: 900, speed: 200, drop: 96, height: 20 }
 } as const
 
 export type SignatureId = keyof typeof SIGNATURES
@@ -62,6 +62,11 @@ function walls(s: HazardSpec, centre: number, gap: number, height: number, live:
   ]
 }
 
+/** The lit floor of the pocket: where to stand, shown from the first frame of the tell until the strike ends. */
+function refugeMark(s: HazardSpec, centre: number, gap: number) {
+  return strip(centre, s.floorY, gap, 5, false, 'safe')
+}
+
 function crossing(s: HazardSpec, c: typeof SIGNATURES['ignition_dash' | 'turbine_slice' | 'frost_draw'], y: number): Plan {
   const start = s.facing > 0 ? s.minX - c.width / 2 : s.maxX + c.width / 2
   return {
@@ -96,7 +101,8 @@ const plans: Record<SignatureId, (s: HazardSpec) => Plan> = {
       pose: (t) => ({ x: mix(s.originX, x, t * 1.5 / c.tell), lift: lift(t) }),
       pieces: (t) => [
         ...walls(s, pocket, c.gap, c.height, t >= c.tell + c.dive),
-        strip(x, s.floorY - (t < c.tell ? 0 : lift(t)), c.width, t < c.tell ? c.lift : c.width, t >= c.tell && t < c.tell + c.dive)
+        strip(x, s.floorY - (t < c.tell ? 0 : lift(t)), c.width, t < c.tell ? c.lift : c.width, t >= c.tell && t < c.tell + c.dive),
+        refugeMark(s, pocket, c.gap)
       ]
     }
   },
@@ -127,7 +133,10 @@ const plans: Record<SignatureId, (s: HazardSpec) => Plan> = {
     const slam = refuge + side * (c.gap / 2 + c.offset)
     return {
       pose: (t) => ({ x: mix(s.originX, slam, t / c.tell), lift: c.lift * arc(unit(t / c.tell)) }),
-      pieces: (t) => walls(s, refuge, c.gap, t < c.tell ? 10 : c.height * unit((t - c.tell) / c.rise), t >= c.tell)
+      pieces: (t) => [
+        ...walls(s, refuge, c.gap, t < c.tell ? 10 : c.height * unit((t - c.tell) / c.rise), t >= c.tell),
+        refugeMark(s, refuge, c.gap)
+      ]
     }
   },
   vector_slice(s) {
@@ -172,7 +181,7 @@ const plans: Record<SignatureId, (s: HazardSpec) => Plan> = {
     const direction = s.heroX < (s.minX + s.maxX) / 2 ? 1 : -1
     const first = s.heroX + direction * c.shift
     return {
-      pieces: (t) => [0, 1].flatMap((i) => {
+      pieces: (t) => [...[0, 1].flatMap((i) => {
         const local = t - c.tell - i * c.delay
         const preview = s.floorY - c.drop * (i + 1)
         const y = local < 0 ? mix(preview, s.floorY - c.drop, (t - c.tell) / c.delay)
@@ -180,7 +189,7 @@ const plans: Record<SignatureId, (s: HazardSpec) => Plan> = {
         const gap = first + i * direction * c.shift
         const row = walls(s, gap, c.gap, c.height, local >= 0, y)
         return row.map((piece) => ({ ...piece, visible: piece.visible && y < s.floorY + c.height }))
-      })
+      }), refugeMark(s, first + (t < c.tell + travelMs(c.drop + c.height, c.speed) ? 0 : direction * c.shift), c.gap)]
     }
   }
 }

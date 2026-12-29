@@ -26,7 +26,7 @@ const stages = [getCampaignStage(TUTORIAL_STAGE_ID), ...getRobotMasterStages(), 
 const promised: Record<SignatureId, [number, number]> = {
   giga_hop: [700, 700], ignition_dash: [600, 700], riptide_crash: [650, 800], storm_grid: [750, 650],
   crustquake: [650, 850], vector_slice: [550, 600], toxic_slide: [650, 750], turbine_slice: [600, 700],
-  frost_draw: [480, 650], lockdown_pulse: [800, 900]
+  frost_draw: [550, 650], lockdown_pulse: [800, 900]
 }
 type Start = { x: number; feet: number }
 
@@ -283,7 +283,7 @@ test('V12-06 room dimensions, moving fronts and second strikes match the preview
   }
   assert.equal(pieces('turbine_slice', 700, 104)[0].y, 104)
   assert.equal(pieces('turbine_slice', 700, 40)[0].y, 40)
-  assert.equal(pieces('frost_draw', 480)[0].y, floor - 20)
+  assert.equal(pieces('frost_draw', 550)[0].y, floor - 20)
   assert.equal(gap(pieces('riptide_crash', 1000)), 88)
   assert.equal(gap(pieces('crustquake', 850)), 96)
   const acid = pieces('toxic_slide', 650)
@@ -298,7 +298,7 @@ test('V12-06 room dimensions, moving fronts and second strikes match the preview
   }
   assert.notEqual(dark(0), dark(970))
   const waves = pieces('lockdown_pulse', 0)
-  assert.ok(Math.abs(gapCentre(waves[0], waves[1]) - gapCentre(waves[2], waves[3])) <= 72)
+  assert.ok(Math.abs(gapCentre(waves[0], waves[1]) - gapCentre(waves[2], waves[3])) <= 56)
   for (const i of [0, 1]) {
     const t = 800 + i * 900
     const row = pieces('lockdown_pulse', t).slice(2 * i)

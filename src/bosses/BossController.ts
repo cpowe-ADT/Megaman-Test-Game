@@ -231,6 +231,9 @@ export class BossController extends Phaser.GameObjects.Container {
         const playerX = (this.scene.registry.get('player_x') as number | undefined) ?? this.x
         const grounded = this.body?.onFloor?.() || this.body?.blocked?.down || false
         if (grounded) this.lastGroundY = this.y
+        // A landing still owed by the last attack must not finish this one.
+        this.awaitingActionLanding = false
+        this.landingPresentationUntilMs = 0
         this.attackFacing = playerX < this.x ? -1 : 1
         const attackProfile = getBossAttackCombatProfile(this.blueprint.id as BossId, attack.id)
         if (attackProfile && this.motionController) {
@@ -799,7 +802,9 @@ export class BossController extends Phaser.GameObjects.Container {
 
   private playAnimationForState(): void {
     if (this.defeatStartedAtMs !== null) return
-    const runtimeState = this.bossBrain.state
+    // A plain hit in mid-attack keeps the attack's pose: only the flash shows it.
+    const flinching = this.bossBrain.state === 'HURT_INVULN' && !this.bossBrain.isBroken && Boolean(this.bossBrain.activeAttackId)
+    const runtimeState = flinching ? 'ATTACKING' : this.bossBrain.state
     const attackProfile = this.lastFiredAttackId
       ? getBossAttackCombatProfile(this.blueprint.id as BossId, this.lastFiredAttackId)
       : undefined

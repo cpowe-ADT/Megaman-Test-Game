@@ -103,7 +103,7 @@ function toAttackDefinition(blueprint: BossBlueprint, attack: AttackPattern): Bo
       warningFx: attack.telegraph.warningFx,
       anchor: attack.telegraph.anchor
     },
-    requirements: signature ? undefined : {
+    requirements: signature ? { grounded: true } : {
       grounded: combatProfile?.requiresGrounded,
       maxActiveHazards:
         attack.state === 'special' || attack.state === 'summon'

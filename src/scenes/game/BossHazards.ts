@@ -84,6 +84,7 @@ export class BossHazards {
   private serial = 0
   private muted = new Set<Phaser.Physics.Arcade.StaticBody>()
   /** The art of muted vents and rails, faded so a harmless flame does not look hot; and its own alpha. */
+  private greyed = new Set<Phaser.GameObjects.Sprite>()
   private dimmed = new Map<Phaser.GameObjects.Image, number>()
 
   constructor(private readonly host: BossHazardsHost) {}
@@ -92,6 +93,7 @@ export class BossHazards {
   reset(): void {
     this.muted.clear()
     this.dimmed.clear()
+    this.greyed.clear()
     this.views = []
     this.recent.length = 0
     this.clockMs = 0
@@ -141,11 +143,16 @@ export class BossHazards {
   private muteRoom(): void {
     const room = this.host.activeBossRoom
     if (!room) return
+    // Each frame, because the pulse clears its own tint when it turns on.
+    this.greyed.forEach((pulse) => pulse.active && pulse.setTint(0x4a4a52))
     for (const object of this.host.hazards?.getChildren() ?? []) {
       const body = object.body as Phaser.Physics.Arcade.StaticBody | null
       if (!body || body.center.x < room.x || body.center.x > room.x + room.width || body.checkCollision.none) continue
       body.checkCollision.none = true
       this.muted.add(body)
+      // A last-stand pulse draws itself and runs its own alpha, so it is greyed by tint instead.
+      const pulse = object as Phaser.GameObjects.Sprite
+      if (pulse.data?.get('bossArenaHazard')) this.greyed.add(pulse)
       for (const child of this.host.children?.list ?? []) {
         const image = child as Phaser.GameObjects.Image
         const key = image.texture?.key
@@ -305,6 +312,8 @@ export class BossHazards {
       }
       this.muted.clear()
       this.dimmed.forEach((alpha, image) => image.active && image.setAlpha(alpha))
+      this.greyed.forEach((pulse) => pulse.active && pulse.clearTint())
+      this.greyed.clear()
       this.dimmed.clear()
     }
   }
