@@ -1,6 +1,6 @@
 {
   "version": "1",
-  "generatedAt": "2026-09-24",
+  "generatedAt": "2026-12-29",
   "entries": [
     {
       "id": "boss-sentinel-rook",
@@ -727,6 +727,186 @@
       },
       "loadScope": "game",
       "notes": "Higgsfield gpt_image_2 HUD icons (buster, the nine warden weapons, saber, shield, heart, sub_tank, capsule, key_card; 16px art in 18px cells); cut by scripts/sprites/cut_vfx_sheet.py (hud_icons_v1.json); provenance assets/ui/source/ui_v1.prompts.md. Game-scene resident: the HUD weapon icon (prompt 12 part 12f wave 3)."
+    },
+    {
+      "id": "boss-sentinel-rook-attacks",
+      "atlasKey": "atlas_sentinel_rook_attacks",
+      "frame": {
+        "width": 96,
+        "height": 96
+      },
+      "status": "ready",
+      "source": {
+        "runtimeImage": "/assets/sprites/bosses/sentinel_rook_attacks.png",
+        "runtimeData": "/assets/sprites/bosses/sentinel_rook_attacks.json",
+        "localImagePath": "assets/sprites/bosses/sentinel_rook_attacks.png",
+        "localDataPath": "assets/sprites/bosses/sentinel_rook_attacks.json"
+      },
+      "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from sentinel_rook_attacks.png.",
+      "bossId": "sentinel_rook_attacks",
+      "loadScope": "stage"
+    },
+    {
+      "id": "boss-ferro-blade-attacks",
+      "atlasKey": "atlas_ferro_blade_attacks",
+      "frame": {
+        "width": 96,
+        "height": 96
+      },
+      "status": "ready",
+      "source": {
+        "runtimeImage": "/assets/sprites/bosses/ferro_blade_attacks.png",
+        "runtimeData": "/assets/sprites/bosses/ferro_blade_attacks.json",
+        "localImagePath": "assets/sprites/bosses/ferro_blade_attacks.png",
+        "localDataPath": "assets/sprites/bosses/ferro_blade_attacks.json"
+      },
+      "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from ferro_blade_attacks.png.",
+      "bossId": "ferro_blade_attacks",
+      "loadScope": "stage"
+    },
+    {
+      "id": "boss-pyro-maw-attacks",
+      "atlasKey": "atlas_pyro_maw_attacks",
+      "frame": {
+        "width": 96,
+        "height": 96
+      },
+      "status": "ready",
+      "source": {
+        "runtimeImage": "/assets/sprites/bosses/pyro_maw_attacks.png",
+        "runtimeData": "/assets/sprites/bosses/pyro_maw_attacks.json",
+        "localImagePath": "assets/sprites/bosses/pyro_maw_attacks.png",
+        "localDataPath": "assets/sprites/bosses/pyro_maw_attacks.json"
+      },
+      "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from pyro_maw_attacks.png.",
+      "bossId": "pyro_maw_attacks",
+      "loadScope": "stage"
+    },
+    {
+      "id": "boss-tide-reaver-attacks",
+      "atlasKey": "atlas_tide_reaver_attacks",
+      "frame": {
+        "width": 96,
+        "height": 96
+      },
+      "status": "ready",
+      "source": {
+        "runtimeImage": "/assets/sprites/bosses/tide_reaver_attacks.png",
+        "runtimeData": "/assets/sprites/bosses/tide_reaver_attacks.json",
+        "localImagePath": "assets/sprites/bosses/tide_reaver_attacks.png",
+        "localDataPath": "assets/sprites/bosses/tide_reaver_attacks.json"
+      },
+      "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from tide_reaver_attacks.png.",
+      "bossId": "tide_reaver_attacks",
+      "loadScope": "stage"
+    },
+    {
+      "id": "boss-volt-hopper-attacks",
+      "atlasKey": "atlas_volt_hopper_attacks",
+      "frame": {
+        "width": 96,
+        "height": 96
+      },
+      "status": "ready",
+      "source": {
+        "runtimeImage": "/assets/sprites/bosses/volt_hopper_attacks.png",
+        "runtimeData": "/assets/sprites/bosses/volt_hopper_attacks.json",
+        "localImagePath": "assets/sprites/bosses/volt_hopper_attacks.png",
+        "localDataPath": "assets/sprites/bosses/volt_hopper_attacks.json"
+      },
+      "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from volt_hopper_attacks.png.",
+      "bossId": "volt_hopper_attacks",
+      "loadScope": "stage"
+    },
+    {
+      "id": "boss-basalt-titan-attacks",
+      "atlasKey": "atlas_basalt_titan_attacks",
+      "frame": {
+        "width": 96,
+        "height": 96
+      },
+      "status": "ready",
+      "source": {
+        "runtimeImage": "/assets/sprites/bosses/basalt_titan_attacks.png",
+        "runtimeData": "/assets/sprites/bosses/basalt_titan_attacks.json",
+        "localImagePath": "assets/sprites/bosses/basalt_titan_attacks.png",
+        "localDataPath": "assets/sprites/bosses/basalt_titan_attacks.json"
+      },
+      "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from basalt_titan_attacks.png.",
+      "bossId": "basalt_titan_attacks",
+      "loadScope": "stage"
+    },
+    {
+      "id": "boss-mire-wraith-attacks",
+      "atlasKey": "atlas_mire_wraith_attacks",
+      "frame": {
+        "width": 96,
+        "height": 96
+      },
+      "status": "ready",
+      "source": {
+        "runtimeImage": "/assets/sprites/bosses/mire_wraith_attacks.png",
+        "runtimeData": "/assets/sprites/bosses/mire_wraith_attacks.json",
+        "localImagePath": "assets/sprites/bosses/mire_wraith_attacks.png",
+        "localDataPath": "assets/sprites/bosses/mire_wraith_attacks.json"
+      },
+      "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from mire_wraith_attacks.png.",
+      "bossId": "mire_wraith_attacks",
+      "loadScope": "stage"
+    },
+    {
+      "id": "boss-gale-vixen-attacks",
+      "atlasKey": "atlas_gale_vixen_attacks",
+      "frame": {
+        "width": 96,
+        "height": 96
+      },
+      "status": "ready",
+      "source": {
+        "runtimeImage": "/assets/sprites/bosses/gale_vixen_attacks.png",
+        "runtimeData": "/assets/sprites/bosses/gale_vixen_attacks.json",
+        "localImagePath": "assets/sprites/bosses/gale_vixen_attacks.png",
+        "localDataPath": "assets/sprites/bosses/gale_vixen_attacks.json"
+      },
+      "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from gale_vixen_attacks.png.",
+      "bossId": "gale_vixen_attacks",
+      "loadScope": "stage"
+    },
+    {
+      "id": "boss-glacier-ronin-attacks",
+      "atlasKey": "atlas_glacier_ronin_attacks",
+      "frame": {
+        "width": 96,
+        "height": 96
+      },
+      "status": "ready",
+      "source": {
+        "runtimeImage": "/assets/sprites/bosses/glacier_ronin_attacks.png",
+        "runtimeData": "/assets/sprites/bosses/glacier_ronin_attacks.json",
+        "localImagePath": "assets/sprites/bosses/glacier_ronin_attacks.png",
+        "localDataPath": "assets/sprites/bosses/glacier_ronin_attacks.json"
+      },
+      "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from glacier_ronin_attacks.png.",
+      "bossId": "glacier_ronin_attacks",
+      "loadScope": "stage"
+    },
+    {
+      "id": "boss-omega-core-attacks",
+      "atlasKey": "atlas_omega_core_attacks",
+      "frame": {
+        "width": 160,
+        "height": 160
+      },
+      "status": "ready",
+      "source": {
+        "runtimeImage": "/assets/sprites/bosses/omega_core_attacks.png",
+        "runtimeData": "/assets/sprites/bosses/omega_core_attacks.json",
+        "localImagePath": "assets/sprites/bosses/omega_core_attacks.png",
+        "localDataPath": "assets/sprites/bosses/omega_core_attacks.json"
+      },
+      "notes": "Original generated sheet (OpenAI image generation through Codex) cut by scripts/sprites/hf_sheet_to_atlas.py from omega_core_attacks.png.",
+      "bossId": "omega_core_attacks",
+      "loadScope": "stage"
     }
   ]
 }

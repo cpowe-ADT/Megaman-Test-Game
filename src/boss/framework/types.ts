@@ -1,4 +1,5 @@
 /** Boss framework types: states, stats, hit specs, attacks, telegraphs and phase definitions for data-driven bosses. */
+import type { SignatureId } from '../hazards/signatureSpawners'
 import type { TelegraphSpec } from '../../bosses/types'
 
 export type BossState =
@@ -50,12 +51,15 @@ export interface AttackParams {
 }
 
 export interface BossAttackDefinition {
+  signature?: SignatureId
   id: string
   displayName?: string
   type: 'melee' | 'projectile' | 'hazard' | 'dash' | 'slam'
   enabled?: boolean
   windupTime: number
   activeTime: number
+  /** Real intervals for this attack, locked with its phase timings on entry. */
+  shotTiming?: { streamIntervalMs: number; volleyIntervalMs: number }
   recoveryTime: number
   cooldown: number
   rangeMin: number

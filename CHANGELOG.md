@@ -3,6 +3,27 @@
 All notable changes to OMEGA Relay. Versions follow the prompt batches in `docs/prompts/`; the ledger
 (`docs/prompts/EVAL_LEDGER.md`) holds the evidence for each eval id named here.
 
+## Unreleased: v1.2 (prompt 15, 2026-12-29)
+
+Boss fights, story and boss art, partly built by ChatGPT in separate lanes and reviewed before merging (D-026).
+
+### Added
+- One signature attack for each of the ten bosses, using its room: a clear warning, a way out that is lit on the floor,
+  and an opening to hit back. It comes at every third attack (V12-06).
+- Drawn wind-up, strike and recovery poses for every boss attack, loaded with the boss (V12-08).
+- Story beats: Rook breaks its own safety rule, a doubt about Vale, Ferro sees the clock, Vale signs her name, and a freed
+  warden chooses (V12-07).
+
+### Changed
+- An attack's hit, movement, shots and warning now follow one clock in every phase (V12-01).
+- A warning shows where the shots really go (V12-02). Storm Grid fires a bolt and a floor orb (V12-03).
+- Assist and Veteran change boss health in the campaign, as the difficulty screen says (V12-05).
+- Seventeen lines rewritten for clarity and voice (V12-07).
+
+### Fixed
+- A phase change in mid-attack ends on time, and last-stand hazards rise from the real floor (V12-04).
+- A plain hit no longer drops a boss out of its attack pose, and a boss that attacks as it lands no longer floats.
+
 ## Unreleased: v1.1 (prompt 14, 2026-12-28)
 
 An audit of v1.0, eighteen tickets (`docs/prompts/14-v1.1-overnight.md`) and the fixes that came out of it.

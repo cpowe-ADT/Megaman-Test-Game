@@ -1,4 +1,5 @@
 import type { AttackPattern, TelegraphSpec } from '../bosses/types'
+import { planBossSpawns, type BossSpawn } from './shotPlan'
 import { telegraphFrame, type TelegraphGroup } from './telegraphArt'
 
 /**
@@ -10,8 +11,8 @@ import { telegraphFrame, type TelegraphGroup } from './telegraphArt'
  *   otherwise `charge_glow` at the muzzle (beams, charges, lobs).
  * - `wave`: a row of `floor_marker`s on the floor where the strike lands: from the boss's feet in its
  *   facing for `self` anchors, centred on the hero's column for `target` anchors.
- * - `fan-lines`: `charge_glow` at the muzzle and lines fanning out from it, aimed at the hero for
- *   `target` anchors and along the facing otherwise.
+ * - `fan-lines`: a muzzle glow and the locked shot trajectories. A falling bolt always marks
+ *   its locked column on the floor, including when paired with a horizontal orb.
  */
 export type WarningFx = TelegraphSpec['warningFx']
 export type TelegraphAnchor = TelegraphSpec['anchor']
@@ -29,8 +30,6 @@ export const TELEGRAPH_GROUP_ORIGIN: Record<TelegraphGroup, { x: number; y: numb
 
 export const WAVE_MARKER_COUNT = 3
 export const WAVE_MARKER_SPACING_PX = 48
-export const FAN_LINE_COUNT = 3
-export const FAN_LINE_SPREAD_RAD = 0.5
 export const FAN_LINE_LENGTH_PX = 120
 /** Frames per group in `telegraphs_v1`; the wind-up plays them once, 000 at the start and 003 at the end. */
 export const TELEGRAPH_FRAME_COUNT = 4
@@ -73,7 +72,8 @@ export interface TelegraphPlan {
   lines: TelegraphLine[]
 }
 
-export type TelegraphAttack = Pick<AttackPattern, 'state' | 'telegraph'> & {
+export type TelegraphAttack = Pick<AttackPattern, 'state' | 'telegraph' | 'spawns'> & {
+  spawnPlan?: readonly BossSpawn[]
   /** The runtime definition's attack type (`melee`, `projectile`, `hazard`, `dash`, `slam`), when known. */
   kind?: string
 }
@@ -88,7 +88,23 @@ export function planBossTelegraph(attack: TelegraphAttack, geometry: TelegraphGe
   const { hero, facing, muzzle, boss, floorY } = geometry
   const marks: TelegraphMark[] = []
   const lines: TelegraphLine[] = []
-  switch (fx) {
+  const spawns = attack.spawnPlan ?? planBossSpawns(attack, undefined, facing, 0, hero?.x)
+  for (const spawn of spawns) {
+    if (spawn.kind === 'bolt') marks.push({ group: 'floor_marker', x: spawn.x, y: floorY, follow: 'none' })
+  }
+  const hasBolt = marks.length > 0
+  if (hasBolt || fx === 'fan-lines') {
+    for (const spawn of spawns) {
+      if (spawn.kind === 'bolt' || spawn.angle == null) continue
+      lines.push({
+        x1: muzzle.x,
+        y1: muzzle.y,
+        x2: muzzle.x + Math.cos(spawn.angle) * FAN_LINE_LENGTH_PX,
+        y2: muzzle.y + Math.sin(spawn.angle) * FAN_LINE_LENGTH_PX
+      })
+    }
+    if (!hasBolt || lines.length) marks.push({ group: 'charge_glow', x: muzzle.x, y: muzzle.y, follow: 'boss' })
+  } else switch (fx) {
     case 'reticle': {
       marks.push(
         hero
@@ -113,22 +129,6 @@ export function planBossTelegraph(attack: TelegraphAttack, geometry: TelegraphGe
           ? (index === 0 ? 0 : (index % 2 === 1 ? -1 : 1) * Math.ceil(index / 2)) * WAVE_MARKER_SPACING_PX
           : facing * WAVE_MARKER_SPACING_PX * (index + 1)
         marks.push({ group: 'floor_marker', x: (onHero ? hero.x : boss.x) + offset, y: floorY, follow: 'none' })
-      }
-      break
-    }
-    case 'fan-lines': {
-      marks.push({ group: 'charge_glow', x: muzzle.x, y: muzzle.y, follow: 'none' })
-      const base =
-        anchor === 'target' && hero ? Math.atan2(hero.y - muzzle.y, hero.x - muzzle.x) : facing === -1 ? Math.PI : 0
-      for (let index = 0; index < FAN_LINE_COUNT; index += 1) {
-        const t = index / Math.max(1, FAN_LINE_COUNT - 1)
-        const angle = base - FAN_LINE_SPREAD_RAD / 2 + t * FAN_LINE_SPREAD_RAD
-        lines.push({
-          x1: muzzle.x,
-          y1: muzzle.y,
-          x2: muzzle.x + Math.cos(angle) * FAN_LINE_LENGTH_PX,
-          y2: muzzle.y + Math.sin(angle) * FAN_LINE_LENGTH_PX
-        })
       }
       break
     }

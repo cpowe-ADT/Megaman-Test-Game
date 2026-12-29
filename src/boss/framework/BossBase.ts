@@ -87,6 +87,10 @@ export class BossBase implements IBoss {
     return this.attackController.activeAttackId
   }
 
+  get activeAttackElapsedMs(): number | undefined {
+    return this.attackController.activeElapsedMs
+  }
+
   get activeAttackLifecycle(): string | undefined {
     return this.attackController.activeLifecycle
   }
@@ -222,7 +226,8 @@ export class BossBase implements IBoss {
           this.breakAirHoldMs += ctx.dtMs
           break
         }
-        this.transitionTo('THINK')
+        // A plain hit does not end the attack it landed in; a break has already cleared it.
+        this.transitionTo(this.attackController.activeAttackId ? 'ATTACKING' : 'THINK')
         break
       }
       case 'PHASE_TRANSITION': {

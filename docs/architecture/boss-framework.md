@@ -28,8 +28,58 @@
 ## How To Add A New Attack Type
 1. Extend `BossAttackDefinition['type']` in `src/boss/framework/types.ts`.
 2. Add lifecycle behavior in `src/boss/framework/AttackModules.ts` (if timing behavior differs).
-3. Add spawn/execution behavior in `src/scenes/Game.ts` inside `spawnBossProjectile(...)`.
+3. Register a hazard in `src/boss/hazards/hazardSpawners.ts` or a shot in `src/boss/shotPlan.ts`.
 4. Add/adjust tests under `src/boss/__tests__/`.
+
+## Room signatures (V12-06)
+
+Each roster entry calls `signatureAttack` once. Its spawn ID selects a row in
+`src/boss/hazards/signatureSpawners.ts`. The attack is available in every phase.
+After two other starts, the next selection takes priority over panic, deck order and cooldown.
+`TimedAttackModule` preserves real combat milliseconds for these attacks at every phase speed.
+
+At entry, `BossMotionController` locks the hero position, current anchors and arena bounds.
+The same object supplies the pose and the hazard sample. The projectile controller clears old
+shots and spawns the hazard immediately. Its pending entry holds the charge glow only.
+`BossHazards` replaces earlier hazards, draws the sampled warning, and moves the damage zones.
+Game updates hazards just before the brain, so they sample the running clock plus that frame's delta.
+A break drops the snapshot. Recovery clears the zones and holds the boss in shooting range.
+
+During a signature, ordinary boss contact deals zero. The boss's hurtbox stays available.
+Room vents, rail arcs, acid beds and desperation pulses keep their timers, with overlap checks
+masked through the opening. The adapter restores checks on completion, interruption or cleanup.
+This prevents a second damage source inside a marked refuge. The stage art can still animate.
+The floor, channels, walls, caps, ledges and conveyors remain in play.
+
+| Attack | How to avoid it | Opening (ms) |
+| --- | --- | ---: |
+| Giga Hop | Step outside the 36 px landing mark before the 500 ms hop ends. The wall inset leaves only about 51 px of running after reaction. | 700 |
+| Ignition Dash | Jump the 28 px flame front or stay on a 60 px pillar cap. | 700 |
+| Riptide Crash | Move into the 88 px pocket beside the locked dive. Jump out of a channel if needed. | 800 |
+| Storm Grid | The two installed rail centres divide the floor into three lanes. Follow the dark lane on both strikes. | 650 |
+| Crustquake | Cross the crack into the 96 px refuge. The slam lands outside it. | 850 |
+| Vector Slice | Bait the lit anchor and jump or retreat into the final 72 px. | 600 |
+| Toxic Slide | Reach the marked 112 px outer bank as acid spreads from both channels. | 750 |
+| Turbine Slice | Change height. The arrows follow the floor or the nearest of the two shaft ledges. | 700 |
+| Frost Draw | Duck under 20 px of clearance. The proposed 36 px cleared both standing (22 px) and crouching (18 px). | 650 |
+| Lockdown Pulse | Follow the two previewed 104 px gaps, 72 px apart. | 900 |
+
+Storm Grid moved out of desperation. Rail Shot now carries the locked bolt and floor orb.
+Serpent Stream and Lance Volley enter in phase two. The fixed-time signatures stay in the kit
+when their paired moves retire or speed up.
+
+### Fairness model
+
+`tests/boss-signature-fairness.test.ts` samples every 60 Hz frame from rest through the opening.
+It checks a continuous input sequence and a no-input run from each standing surface every 8 px,
+including the gate, walls, edges and channel beds, in both directions and at every phase speed.
+The model uses player body profiles, acceleration, 220 px/s running, held-jump gravity, terminal
+speed, one-way landings, solid sides and ceilings, and conveyor carry. No inputs arrive for 250 ms.
+It uses axis-aligned integration and scripted inputs, omitting Phaser separation tolerances,
+wall adhesion, coyote time, jump cuts, combat and animation. The ice case crouches from rest.
+The test covers a single signature with room damage masked as above. A separate adapter test
+checks the masking, zone lifetime and cancellation with scene doubles. Live animation, input
+latency and the transition back to stage hazards still need play review.
 
 ## Debug / Verification Hooks
 - Runtime debug object: `window.bossDebug`

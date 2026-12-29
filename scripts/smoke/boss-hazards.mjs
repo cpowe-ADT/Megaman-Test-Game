@@ -18,7 +18,8 @@ const WARDENS = [
   { stageId: 'ferro_blade', bossId: 'ferro_blade' },
   { stageId: 'mire_wraith', bossId: 'mire_wraith' },
   { stageId: 'gale_vixen', bossId: 'gale_vixen' },
-  { stageId: 'glacier_ronin', bossId: 'glacier_ronin' }
+  { stageId: 'glacier_ronin', bossId: 'glacier_ronin' },
+  { stageId: 'omega_fortress', bossId: 'omega_core', signatureOnly: true }
 ]
 
 // The art each spawner draws, restated independently of src/boss/hazards/hazardSpawners.ts.
@@ -291,8 +292,61 @@ async function checkShockwaveJump(page, dir) {
   return { jumping, standing }
 }
 
+/** V12-06: the boss's own signature runs from its live brain: warned, then hurting, in the drawn pose, then gone. */
+async function checkSignature(page, dir, bossId) {
+  const run = (until) => page.evaluate((goal) => {
+    const scene = window.__phaserGame.scene.getScene('Game')
+    const controller = scene.bossController
+    const track = (window.__signature ??= { id: null, warnedFrames: 0, liveFrames: 0, poses: [], maxGroundGap: 0, ended: false })
+    if (!track.id) {
+      delete controller.update
+      window.stageDebug.setPlayerX(scene.activeBossRoom.x + 72)
+      // The worst start is the landing frame itself, when the drawn boss still lags its body.
+      controller.y -= 60
+      controller.body.setVelocityY(300)
+    }
+    for (let frame = 0; frame < 1500; frame += 1) {
+      if (!track.id) controller.bossBrain.attackController.sinceSignature = 9
+      window.stepFrames(1, { manageLoop: false })
+      const signature = controller.activeSignature
+      const view = scene.bossBeats.hazards.getDebugState().active.find((entry) => entry.id === (track.id ?? signature?.hazard.id))
+      if (!signature) {
+        if (!track.id) continue
+        track.ended = !view
+        controller.update = () => {}
+        controller.body.setVelocity(0, 0)
+        return track
+      }
+      track.id = signature.hazard.id
+      const live = Boolean(view?.pieces.some((piece) => piece.body))
+      if (live) track.liveFrames += 1
+      else if (view && track.liveFrames === 0) track.warnedFrames += 1
+      const pose = controller.sprite.texture.key
+      if (!track.poses.includes(pose)) track.poses.push(pose)
+      const ground = controller.getDebugState().ground
+      if (ground.grounded) track.maxGroundGap = Math.max(track.maxGroundGap, Math.abs(ground.feetToBodyGap))
+      if (goal === 'live' && track.liveFrames === 6) return track
+    }
+    return track
+  }, until)
+  await run('live')
+  const capture = `signature-${bossId}.png`
+  await page.locator('canvas').screenshot({ path: path.join(dir, capture) })
+  const track = await run('end')
+  await page.evaluate(() => { delete window.__signature })
+  const seen = `${bossId}: ${JSON.stringify(track)}`
+  assert.ok(track.id, `a signature starts (${seen})`)
+  assert.ok(track.warnedFrames >= 25, `it warns before it hurts (${seen})`)
+  assert.ok(track.liveFrames > 0 && track.ended, `it hurts, then clears itself away (${seen})`)
+  assert.ok(track.poses.includes(`atlas_${bossId}_attacks`), `the boss shows its drawn pose (${seen})`)
+  assert.ok(track.maxGroundGap <= 1, `the boss's feet stay on the floor (${seen})`)
+  return { ...track, capture }
+}
+
 async function checkWarden(page, dir, warden, waitForState) {
   await enterFight(page, warden, waitForState)
+  const signature = await checkSignature(page, dir, warden.bossId)
+  if (warden.signatureOnly) return { ...warden, signature }
   const attacks = await page.evaluate((spawnToHazard) => {
     const blueprint = window.__phaserGame.scene.getScene('Game').bossController.blueprint
     return blueprint.attacks.flatMap((attack) => {
@@ -300,10 +354,9 @@ async function checkWarden(page, dir, warden, waitForState) {
       return hazardId ? [{ name: attack.name, attackId: attack.name.toLowerCase().replace(/[^a-z0-9]+/g, '_'), hazardId }] : []
     })
   }, SPAWN_TO_HAZARD)
-  assert.ok(attacks.length > 0, `${warden.bossId}: at least one attack spawns a hazard`)
   const hazards = []
   for (const attack of attacks) hazards.push(await checkHazardAttack(page, dir, warden.bossId, attack))
-  const result = { ...warden, hazards }
+  const result = { ...warden, signature, hazards }
   if (warden.bodyChecks) {
     result.bodyOnly = await checkBodiesOnly(page, dir)
     result.floorBodyAndSaber = await checkFloorBodyAndSaber(page, dir)

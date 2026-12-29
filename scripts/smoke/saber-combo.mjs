@@ -64,7 +64,8 @@ export async function runSaberComboScenario(name, { outputDir, url, readState, w
     const frames = []
     const sample = () => {
       const combat = runtime.lastCombatSnapshot ?? {}
-      frames.push({ phase: combat.slashPhase ?? null, move: combat.slashMove ?? null, dashing: Boolean(runtime.lastMotorSnapshot?.dashing), bossHp: scene.bossHp?.current ?? null })
+      frames.push({ phase: combat.slashPhase ?? null, move: combat.slashMove ?? null, dashing: Boolean(runtime.lastMotorSnapshot?.dashing), bossHp: scene.bossHp?.current ?? null,
+        boss: { left: boss.body.left, right: boss.body.right, top: boss.body.top, bottom: boss.body.bottom, attack: scene.bossController?.getDebugState?.().activeAttackId ?? null } })
     }
     const before = scene.swordHitRouter.getDebugState()
     scene.events.on('postupdate', sample)
@@ -117,15 +118,44 @@ export async function runSaberComboScenario(name, { outputDir, url, readState, w
     assert.ok(endedAt - recoveryAt < 6, `the dash cut recovery short (${endedAt - recoveryAt} of 6 frames)`)
     assert.equal(dash.frames[endedAt].dashing, true, 'the swing ended on the dash')
 
+    // Rook's Giga Hop carries it clean over a level shot: hold it standing, between attacks, for the reflected one.
+    const standing = await page.evaluate(() => {
+      const controller = window.__phaserGame.scene.getScene('Game').bossController
+      for (let frame = 0; frame < 900; frame += 1) {
+        const debug = controller.getDebugState()
+        if (debug.activeAttackId == null && debug.grounded) {
+          controller.update = () => {}
+          controller.body.setVelocity(0, 0)
+          return true
+        }
+        window.stageDebug.replayInputs([{ frame: 0, held: [] }, { frame: 1, held: [] }])
+      }
+      return false
+    })
+    assert.ok(standing, 'Rook stands between attacks')
     const reflect = await runReplay(REFLECT_ROWS, { offsetX: -150, shot: { ahead: 60, speed: 200 } })
     fs.writeFileSync(path.join(dir, 'reflect.json'), JSON.stringify(reflect, null, 2))
     const bounced = reflect.reflects.find((entry) => entry.from === 'enemy_shot_basic')
     assert.ok(bounced?.shotSpawned, 'the enemy shot was reflected as a player shot')
     assert.equal(bounced.vx, 250, 'straight back at 1.25x')
     const hpStart = reflect.frames[0].bossHp
-    const hpEnd = reflect.frames[reflect.frames.length - 1].bossHp
+    // The reflect's hit-stop runs on real time, so stepped frames can outrun it: wait until the shot is spent, on
+    // the boss or past it, and only then read the damage.
+    let after = null
+    for (let wait = 0; wait < 300 && !after?.spent; wait += 1) {
+      await advanceFrames(page, 2)
+      after = await page.evaluate(() => {
+        const scene = window.__phaserGame.scene.getScene('Game')
+        const flying = scene.physics.world.bodies.entries.some((body) => body.enable && body.gameObject?.active &&
+          body.velocity.x > 90 && body.gameObject.texture?.key === 'atlas_projectiles_hero')
+        return { spent: !flying, hp: scene.bossHp.current }
+      })
+    }
+    assert.ok(after?.spent, 'the reflected shot lands or leaves')
+    const hpEnd = after.hp
     assert.ok(hpStart - hpEnd >= bounced.damage, `the reflected shot damaged the boss (${hpStart} -> ${hpEnd})`)
 
+    await page.evaluate(() => { delete window.__phaserGame.scene.getScene('Game').bossController.update })
     const charge = await runReplay(CHARGE_ROWS, { offsetX: -200 }, { keepHeld: true })
     assert.equal(charge.aura.visible, true, 'charge aura visible while charging')
     assert.ok(charge.aura.level >= 2, `charge aura at level ${charge.aura.level}`)

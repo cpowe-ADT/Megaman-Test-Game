@@ -1,4 +1,6 @@
+import { BOSS_ROOM_FLOOR_Y } from '../boss/bossRoomLayout'
 import Phaser from 'phaser'
+import { bossAttackAtlasKey, resolveBossAttackFrame, signatureRow } from './bossAttackFrames'
 import { GAME_WIDTH } from '../config/renderPolicy'
 import { computeBossBodyOffset, measureContactOffset } from './bossBodyAlignment'
 import { BossBlueprint, AttackPattern, type BossGroundReport, type BossId } from './types'
@@ -6,8 +8,7 @@ import { ArenaController } from '../boss/framework/ArenaController'
 import { BossBase } from '../boss/framework/BossBase'
 import { BossDefinition, DamageEvent, HitResult } from '../boss/framework/types'
 import { clampBossXToBounds, type MovementBounds } from '../content/stageArenaLayout'
-import { normalizedId, resolveAttackDamage, toAttackPatternFromDefinition, toBossDefinition } from '../boss/framework/bossDefinitionMapper'
-import { scaleBossMaxHp } from '../progression/difficulty'
+import { normalizedId, resolveAttackDamage, toAttackPatternFromDefinition, resolveEncounterDefinition } from '../boss/framework/bossDefinitionMapper'
 import { Save } from '../systems/Save'
 import { defaultBossBodyPlan, resolveBossBodies, type BossBodyBoxes, type BossContactAttack } from './bossBodies'
 import { getBossJumpInterval, getBossMotionProfile } from './bossMotionProfile'
@@ -78,6 +79,7 @@ function seedBossPattern(id: string): number {
 }
 
 export class BossController extends Phaser.GameObjects.Container {
+  static readonly resolveEncounterDefinition = resolveEncounterDefinition
   readonly blueprint: BossBlueprint
 
   private readonly sprite: Phaser.GameObjects.Sprite
@@ -104,6 +106,8 @@ export class BossController extends Phaser.GameObjects.Container {
   private lastLifecyclePhase: BossAttackLifecyclePhase = 'done'
   private lastMotionIntent: BossMotionIntentKind = 'hold'
   private lastGroundY = 0
+  /** A pose holds the boss in the air; the body's floor flags stay stale until physics next steps. */
+  private liftedByPose = false
   private readonly telegraphProbe?: () => unknown
   private readonly hazardProbe?: () => unknown
   /** Each attack's id, authored contact hitbox and hit damage, for `getBodyBoxes`. */
@@ -142,12 +146,8 @@ export class BossController extends Phaser.GameObjects.Container {
   constructor(scene: Phaser.Scene, blueprint: BossBlueprint, config: BossControllerConfig) {
     super(scene, config.spawn.x, config.spawn.y)
     this.blueprint = blueprint
-    // Part 13c (EVAL-P6-012): difficulty scales HP only on the mapped-from-blueprint path; an explicit
-    // `config.runtimeDefinition` (automation configs, the Omega rematch) keeps its own authored number.
-    this.runtimeDefinition = config.runtimeDefinition ?? {
-      ...toBossDefinition(blueprint),
-      maxHP: scaleBossMaxHp(blueprint.baseStats.maxHp, Save.load().difficulty)
-    }
+    // Game supplies a complete encounter definition. Standalone controllers resolve their own once.
+    this.runtimeDefinition = config.runtimeDefinition ?? resolveEncounterDefinition(blueprint, Save.load().difficulty)
     this.combatProfile = BOSS_COMBAT_PROFILES[blueprint.id as BossId]
     this.motionController = this.combatProfile ? new BossMotionController(this.combatProfile.room) : undefined
     this.patternRngState = seedBossPattern(this.runtimeDefinition.boss_id) || 1
@@ -231,8 +231,12 @@ export class BossController extends Phaser.GameObjects.Container {
         this.lastFiredAttackId = attack.id
         this.lastFiredAttackAtMs = Math.max(0, Math.round(this.scene.time.now ?? 0))
         const playerX = (this.scene.registry.get('player_x') as number | undefined) ?? this.x
-        const grounded = this.body?.onFloor?.() || this.body?.blocked?.down || false
-        if (grounded) this.lastGroundY = this.y
+        const grounded = this.isStanding()
+        if (grounded) this.lastGroundY = this.bodyRestY()
+        // A landing still owed by the last attack must not finish this one.
+        this.awaitingActionLanding = false
+        this.landingPresentationUntilMs = 0
+        this.attackFacing = playerX < this.x ? -1 : 1
         const attackProfile = getBossAttackCombatProfile(this.blueprint.id as BossId, attack.id)
         if (attackProfile && this.motionController) {
           this.motionController.beginAttack(
@@ -241,9 +245,9 @@ export class BossController extends Phaser.GameObjects.Container {
             attackProfile,
             this.x,
             playerX,
-            this.lastGroundY || this.y
+            attack.signature ? BOSS_ROOM_FLOOR_Y - this.contactOffsetY : this.lastGroundY || this.y,
+            { bounds: this.getSafeMovementBounds(), playerY: this.scene.registry.get('player_y') ?? this.y }
           )
-          this.attackFacing = playerX < this.x ? -1 : 1
           this.lastLifecyclePhase = 'windup'
           this.lastMotionIntent = attackProfile.motion.kind
           this.pushRuntimeTrace('attack_started')
@@ -257,9 +261,9 @@ export class BossController extends Phaser.GameObjects.Container {
       },
       onAttackResolved: () => {
         this.pushRuntimeTrace('attack_resolved')
-        const grounded = this.body?.onFloor?.() || this.body?.blocked?.down || false
+        const grounded = this.isStanding()
         const waitsForLanding =
-          !grounded &&
+          !this.motionController?.signature && !grounded &&
           (this.lastMotionIntent === 'jump_to' ||
             this.lastMotionIntent === 'dive_to' ||
             this.lastMotionIntent === 'slam_to_floor')
@@ -350,12 +354,12 @@ export class BossController extends Phaser.GameObjects.Container {
     const body = this.body
     return resolveBossBodies({
       plan: this.blueprint.bodies ?? defaultBossBodyPlan(this.blueprint.spritePlan.frame),
-      contactDamage: this.blueprint.baseStats.contactDamage,
+      contactDamage: this.motionController?.signature ? 0 : this.blueprint.baseStats.contactDamage,
       feet: { x: body?.center?.x ?? this.x, y: body?.bottom ?? this.y },
       facing: this.sprite.flipX ? -1 : 1,
       activeAttackId: this.bossBrain.activeAttackId ?? null,
       lifecycle: this.bossBrain.activeAttackLifecycle ?? null,
-      attacks: this.contactAttacks
+      attacks: this.motionController?.signature ? [] : this.contactAttacks
     })
   }
 
@@ -408,7 +412,7 @@ export class BossController extends Phaser.GameObjects.Container {
     const heroX = (this.scene.registry.get('player_x') as number | undefined) ?? this.x
     const direction = breakDirection(this.x, heroX, this.sprite.flipX ? -1 : 1)
     const style: BossBreakStyle = this.combatProfile?.locomotion === 'aerial' ? 'hover' : 'hop'
-    const grounded = this.body?.onFloor?.() || this.body?.blocked?.down || false
+    const grounded = this.isStanding()
     this.motionController?.finishAttack()
     this.awaitingActionLanding = false
     this.landingPresentationUntilMs = 0
@@ -489,7 +493,7 @@ export class BossController extends Phaser.GameObjects.Container {
       activeAttackLifecycle: this.bossBrain.activeAttackLifecycle ?? null,
       traceCount: this.runtimeTraces.length,
       traceTail: this.runtimeTraces.slice(-8),
-      grounded: this.body?.onFloor?.() || this.body?.blocked?.down || false,
+      grounded: this.isStanding(),
       ground: this.getGroundReport(),
       telegraph: this.telegraphProbe?.() ?? null,
       bodies: this.getBodyBoxes(),
@@ -507,7 +511,7 @@ export class BossController extends Phaser.GameObjects.Container {
     const playerX = (this.scene.registry.get('player_x') as number | undefined) ?? this.x
     const playerY = (this.scene.registry.get('player_y') as number | undefined) ?? this.y
     const distance = Math.abs(playerX - this.x)
-    const groundedBeforeTick = this.body.onFloor() || this.body.blocked.down
+    const groundedBeforeTick = this.isStanding()
     if (this.awaitingActionLanding && groundedBeforeTick) {
       this.awaitingActionLanding = false
       this.landingPresentationUntilMs =
@@ -542,11 +546,12 @@ export class BossController extends Phaser.GameObjects.Container {
 
     this.moveDirection = tick.movementDirection
     const speed = (this.runtimeDefinition.moveSpeed ?? this.blueprint.baseStats.moveSpeed) * 0.9
-    const grounded = this.body.onFloor() || this.body.blocked.down
-    if (grounded) this.lastGroundY = this.y
+    const grounded = this.isStanding()
+    if (grounded) this.lastGroundY = this.bodyRestY()
 
     if (this.breakKnockback) {
       // The break owns the body until its knockback ends: no attack motion, walk or passive jump.
+      this.liftedByPose = false
       this.stepBreakKnockback(delta)
       this.sprite.setFlipX(playerX < this.x)
       this.playAnimationForState()
@@ -554,6 +559,7 @@ export class BossController extends Phaser.GameObjects.Container {
     }
 
     const motionFrame = this.motionController?.update({
+      attackElapsedMs: this.bossBrain.activeAttackElapsedMs,
       nowMs: this.scene.time.now,
       x: this.x,
       y: this.y,
@@ -566,10 +572,11 @@ export class BossController extends Phaser.GameObjects.Container {
       bounds: this.getSafeMovementBounds()
     })
 
+    this.liftedByPose = motionFrame?.setY != null && motionFrame.setY < this.lastGroundY - 1
     if (motionFrame) {
       this.body.setAllowGravity(motionFrame.allowGravity)
-      if (motionFrame.setX != null) this.x = clampBossXToBounds(motionFrame.setX, this.getSafeMovementBounds())
-      if (motionFrame.setY != null) this.y = motionFrame.setY
+      if (motionFrame.setX != null) this.placeAxis('x', clampBossXToBounds(motionFrame.setX, this.getSafeMovementBounds()))
+      if (motionFrame.setY != null) this.placeAxis('y', motionFrame.setY)
       if (motionFrame.velocityX != null) this.body.setVelocityX(motionFrame.velocityX)
       if (motionFrame.velocityY != null) this.body.setVelocityY(motionFrame.velocityY)
       this.attackFacing = motionFrame.facing
@@ -660,6 +667,24 @@ export class BossController extends Phaser.GameObjects.Container {
     this.bossBrain.unlockIntro()
   }
 
+  /** The container y that matches the body now: `this.y` still lags by this frame's step until postUpdate. */
+  private bodyRestY(): number {
+    return this.body.bottom - this.contactOffsetY
+  }
+
+  /** Moves the boss and its body together, so postUpdate does not add this frame's step on top. */
+  private placeAxis(axis: 'x' | 'y', value: number): void {
+    const body = this.body
+    this[axis] = value
+    body.position[axis] = axis === 'x' ? value - body.width / 2 : value + this.contactOffsetY - body.height
+    body.prevFrame[axis] = body.position[axis]
+    body.updateCenter()
+  }
+
+  private isStanding(): boolean {
+    return !this.liftedByPose && (this.body?.onFloor?.() || this.body?.blocked?.down || false)
+  }
+
   /**
    * Where the drawn feet are versus the physics body. `feetToBodyGap` is 0 when the art stands
    * exactly where the body does; `grounded` with a non-zero gap means the boss looks like it floats.
@@ -675,13 +700,19 @@ export class BossController extends Phaser.GameObjects.Container {
       bodyBottom: Math.round((body?.bottom ?? this.y) * 100) / 100,
       feetToBodyGap: Math.round(((body?.bottom ?? feetY) - feetY) * 100) / 100,
       contactOffsetY: Math.round(this.contactOffsetY * 100) / 100,
-      grounded: body?.onFloor?.() || body?.blocked?.down || false,
+      grounded: this.isStanding(),
       allowGravity: body?.allowGravity ?? true,
       velocityY: Math.round(body?.velocity?.y ?? 0),
       lastGroundY: Math.round(this.lastGroundY),
       motionIntent: this.lastMotionIntent,
       lifecyclePhase: this.lastLifecyclePhase
     }
+  }
+
+  get activeSignature() {
+    const hazard = this.motionController?.signature
+    const elapsedMs = this.bossBrain.activeAttackElapsedMs
+    return hazard && elapsedMs != null ? { hazard, elapsedMs } : undefined
   }
 
   getAttackFacing(): -1 | 1 {
@@ -793,7 +824,9 @@ export class BossController extends Phaser.GameObjects.Container {
 
   private playAnimationForState(): void {
     if (this.defeatStartedAtMs !== null) return
-    const runtimeState = this.bossBrain.state
+    // A plain hit in mid-attack keeps the attack's pose: only the flash shows it.
+    const flinching = this.bossBrain.state === 'HURT_INVULN' && !this.bossBrain.isBroken && Boolean(this.bossBrain.activeAttackId)
+    const runtimeState = flinching ? 'ATTACKING' : this.bossBrain.state
     const attackProfile = this.lastFiredAttackId
       ? getBossAttackCombatProfile(this.blueprint.id as BossId, this.lastFiredAttackId)
       : undefined
@@ -905,6 +938,7 @@ export class BossController extends Phaser.GameObjects.Container {
     this.sprite.setScale(1)
     this.sprite.setAngle(0)
     if (runtimeState !== 'ATTACKING') return
+    if (this.showDrawnAttack(lifecycle)) return
 
     if (lifecycle === 'windup') {
       this.sprite.setTint(this.blueprint.theme.glow)
@@ -922,6 +956,23 @@ export class BossController extends Phaser.GameObjects.Container {
       this.sprite.setScale(1.1, 0.88)
       this.sprite.setTint(this.blueprint.theme.primary)
     }
+  }
+
+  /** The drawn pose for this moment of the attack (V12-08); false when the boss has no sheet, so the old pose shows. */
+  private showDrawnAttack(lifecycle: BossAttackLifecyclePhase): boolean {
+    const id = this.lastFiredAttackId
+    const key = bossAttackAtlasKey(this.blueprint.id)
+    if (!id || !this.scene.textures.exists(key)) return false
+    const attack = this.runtimeDefinition.attacks.find((entry) => entry.id === id)
+    const windupMs = this.motionController?.activeAttack?.windupTime ?? attack?.windupTime ?? 1
+    const progress = (this.bossBrain.activeAttackElapsedMs ?? 0) / Math.max(1, windupMs)
+    const row = attack?.signature ? signatureRow(this.blueprint.id, id) : id
+    const frame = resolveBossAttackFrame(this.blueprint.id, row, lifecycle, progress)
+    if (!frame) return false
+    this.sprite.anims.stop()
+    this.sprite.setTexture(key, frame)
+    if (lifecycle === 'windup') this.sprite.setTint(this.blueprint.theme.glow)
+    return true
   }
 
   private pushRuntimeTrace(event: BossRuntimeTrace['event']): void {
