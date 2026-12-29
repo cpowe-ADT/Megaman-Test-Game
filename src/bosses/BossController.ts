@@ -6,8 +6,7 @@ import { ArenaController } from '../boss/framework/ArenaController'
 import { BossBase } from '../boss/framework/BossBase'
 import { BossDefinition, DamageEvent, HitResult } from '../boss/framework/types'
 import { clampBossXToBounds, type MovementBounds } from '../content/stageArenaLayout'
-import { normalizedId, resolveAttackDamage, toAttackPatternFromDefinition, toBossDefinition } from '../boss/framework/bossDefinitionMapper'
-import { scaleBossMaxHp } from '../progression/difficulty'
+import { normalizedId, resolveAttackDamage, toAttackPatternFromDefinition, resolveEncounterDefinition } from '../boss/framework/bossDefinitionMapper'
 import { Save } from '../systems/Save'
 import { defaultBossBodyPlan, resolveBossBodies, type BossBodyBoxes, type BossContactAttack } from './bossBodies'
 import { getBossJumpInterval, getBossMotionProfile } from './bossMotionProfile'
@@ -78,6 +77,7 @@ function seedBossPattern(id: string): number {
 }
 
 export class BossController extends Phaser.GameObjects.Container {
+  static readonly resolveEncounterDefinition = resolveEncounterDefinition
   readonly blueprint: BossBlueprint
 
   private readonly sprite: Phaser.GameObjects.Sprite
@@ -142,12 +142,8 @@ export class BossController extends Phaser.GameObjects.Container {
   constructor(scene: Phaser.Scene, blueprint: BossBlueprint, config: BossControllerConfig) {
     super(scene, config.spawn.x, config.spawn.y)
     this.blueprint = blueprint
-    // Part 13c (EVAL-P6-012): difficulty scales HP only on the mapped-from-blueprint path; an explicit
-    // `config.runtimeDefinition` (automation configs, the Omega rematch) keeps its own authored number.
-    this.runtimeDefinition = config.runtimeDefinition ?? {
-      ...toBossDefinition(blueprint),
-      maxHP: scaleBossMaxHp(blueprint.baseStats.maxHp, Save.load().difficulty)
-    }
+    // Game supplies a complete encounter definition. Standalone controllers resolve their own once.
+    this.runtimeDefinition = config.runtimeDefinition ?? resolveEncounterDefinition(blueprint, Save.load().difficulty)
     this.combatProfile = BOSS_COMBAT_PROFILES[blueprint.id as BossId]
     this.motionController = this.combatProfile ? new BossMotionController(this.combatProfile.room) : undefined
     this.patternRngState = seedBossPattern(this.runtimeDefinition.boss_id) || 1
@@ -233,6 +229,7 @@ export class BossController extends Phaser.GameObjects.Container {
         const playerX = (this.scene.registry.get('player_x') as number | undefined) ?? this.x
         const grounded = this.body?.onFloor?.() || this.body?.blocked?.down || false
         if (grounded) this.lastGroundY = this.y
+        this.attackFacing = playerX < this.x ? -1 : 1
         const attackProfile = getBossAttackCombatProfile(this.blueprint.id as BossId, attack.id)
         if (attackProfile && this.motionController) {
           this.motionController.beginAttack(
@@ -243,7 +240,6 @@ export class BossController extends Phaser.GameObjects.Container {
             playerX,
             this.lastGroundY || this.y
           )
-          this.attackFacing = playerX < this.x ? -1 : 1
           this.lastLifecyclePhase = 'windup'
           this.lastMotionIntent = attackProfile.motion.kind
           this.pushRuntimeTrace('attack_started')
@@ -554,6 +550,7 @@ export class BossController extends Phaser.GameObjects.Container {
     }
 
     const motionFrame = this.motionController?.update({
+      attackElapsedMs: this.bossBrain.activeAttackElapsedMs,
       nowMs: this.scene.time.now,
       x: this.x,
       y: this.y,

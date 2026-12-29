@@ -3,6 +3,7 @@ import AudioService from '../../audio'
 import {
   BOSS_DEATH_TIMING,
   BOSS_INTRO_TIMING,
+  arenaPulsePosition,
   bossDeathTimeline,
   burstOffset,
   resolveDesperationArena,
@@ -285,11 +286,13 @@ export class BossPresentation {
     if (!host.hazards || !room) return
     this.desperation.pulses += 1
     const texture = arena.kind === 'vents_all_on' ? GAMEPLAY_TEXTURE_KEYS.flameVent : GAMEPLAY_TEXTURE_KEYS.spikeBank
-    const floorY = controller.getGroundY() + 16
+    const floorY = controller.getFloorY()
     const minX = room.x + 24
     const span = Math.max(0, room.width - 48)
     arena.hazardFractions.forEach((fraction) => {
-      const hazard = host.hazards!.create(minX + span * fraction, floorY + (arena.kind === 'pillars_rising' ? 10 : 0), texture) as Phaser.Physics.Arcade.Sprite
+      const hazard = host.hazards!.create(minX + span * fraction, floorY, texture) as Phaser.Physics.Arcade.Sprite
+      const { activeY, warningY } = arenaPulsePosition(floorY, hazard.displayHeight, arena.kind)
+      hazard.y = warningY
       hazard.setDataEnabled?.()
       hazard.data?.set?.('damageSourceType', 'boss_projectile')
       hazard.data?.set?.('damageSourceId', `desperation_${arena.kind}`)
@@ -303,7 +306,7 @@ export class BossPresentation {
       this.after(arena.warnMs, () => {
         if (!hazard.active) return
         hazard.clearTint().setAlpha(0.92)
-        hazard.y = floorY
+        hazard.y = activeY
         hazard.refreshBody()
         if (body) body.enable = true
       })

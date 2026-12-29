@@ -65,7 +65,7 @@ export class BossAttackController {
       return {}
     }
 
-    const attackResult = active.Tick(dtMs * ctx.speedMultiplier, ctx)
+    const attackResult = active.Tick(dtMs, ctx)
     if (attackResult.spawnedHitbox || attackResult.spawnedProjectile || attackResult.spawnedHazard) {
       return { active: active.definition, fired: active.definition }
     }
@@ -161,6 +161,10 @@ export class BossAttackController {
 
   isEnabled(id: string): boolean {
     return this.enabledOverrides.get(id) !== false
+  }
+
+  get activeElapsedMs(): number | undefined {
+    return this.activeModule?.elapsedMs
   }
 
   get activeLifecycle(): string | undefined {

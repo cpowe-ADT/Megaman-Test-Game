@@ -14,6 +14,8 @@ export interface BossMotionBounds {
 
 export interface BossMotionFrameInput {
   nowMs: number
+  /** Elapsed combat time excludes hit-stop and pauses on the scene clock. */
+  attackElapsedMs?: number
   x: number
   y: number
   velocityX: number
@@ -126,7 +128,7 @@ export class BossMotionController {
       action.wasAirborne = true
     }
 
-    const elapsed = Math.max(0, input.nowMs - action.startedAtMs)
+    const elapsed = input.attackElapsedMs ?? Math.max(0, input.nowMs - action.startedAtMs)
     const nextPhase = resolveBossAttackLifecycle(
       elapsed,
       action.attack,

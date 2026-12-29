@@ -137,6 +137,12 @@ export function resolveDesperationArena(room: BossRoomDynamicsProfile): Desperat
   }
 }
 
+/** Arena sprites have a centred origin. A rising pillar starts partly below the floor during its tell. */
+export function arenaPulsePosition(floorY: number, height: number, kind: DesperationArenaKind) {
+  const activeY = floorY - height / 2
+  return { activeY, warningY: activeY + (kind === 'pillars_rising' ? Math.min(10, height / 2) : 0) }
+}
+
 /** Mines everywhere: every anchor plus the midpoints between them. */
 function spreadFractions(anchors: number[]): number[] {
   const sorted = [...anchors].sort((a, b) => a - b)
@@ -144,11 +150,11 @@ function spreadFractions(anchors: number[]): number[] {
   return [...sorted, ...midpoints].sort((a, b) => a - b)
 }
 
-/** Each anchor moves half the gap toward its neighbour (the last one moves back), inside 0.08 to 0.92. */
+/** Keep the safe midpoints between anchors. The last moves halfway toward the outer edge. */
 function shiftAnchors(anchors: number[]): number[] {
   const sorted = [...anchors].sort((a, b) => a - b)
   return sorted.map((value, index) => {
-    const next = sorted[index + 1] ?? sorted[index - 1] ?? value
+    const next = sorted[index + 1] ?? 0.92
     return round3(Math.min(0.92, Math.max(0.08, value + (next - value) / 2)))
   })
 }

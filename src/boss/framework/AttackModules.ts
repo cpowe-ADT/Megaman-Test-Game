@@ -1,3 +1,5 @@
+import { resolveBossAttackLifecycle } from '../../bosses/bossCombatProfiles'
+import { LANCE_VOLLEY, SERPENT_STREAM } from '../pilotAttacks'
 import {
   AttackContext,
   AttackTickResult,
@@ -14,8 +16,8 @@ export class TimedAttackModule implements IAttack {
   private effective: BossAttackDefinition
 
   private phase: AttackLifecyclePhase = 'idle'
-  private phaseRemainingMs = 0
-  private emittedActiveSpawn = false
+  private timing?: AttackTimingOverride
+  private elapsed = 0
 
   constructor(definition: BossAttackDefinition) {
     this.baseDefinition = definition
@@ -23,7 +25,7 @@ export class TimedAttackModule implements IAttack {
     this.id = definition.id
   }
 
-  /** The attack as it plays in the current phase: the authored one, or its phase-kit retime. */
+  /** The snapshot for this use, unchanged by a phase transition. */
   get definition(): BossAttackDefinition {
     return this.effective
   }
@@ -38,59 +40,51 @@ export class TimedAttackModule implements IAttack {
 
   /** A phase kit's retime (prompt 07 phase 7.2); undefined restores the authored timing. Takes effect on the next Enter. */
   setTiming(timing?: AttackTimingOverride): void {
-    this.effective = timing
-      ? {
-          ...this.baseDefinition,
-          windupTime: timing.windupTime ?? this.baseDefinition.windupTime,
-          cooldown: timing.cooldown ?? this.baseDefinition.cooldown
-        }
-      : this.baseDefinition
+    this.timing = timing
   }
 
-  Enter(_ctx: AttackContext): void {
+  get elapsedMs(): number {
+    return this.elapsed
+  }
+
+  Enter(ctx: AttackContext): void {
+    const base = this.baseDefinition
+    const speed = ctx.speedMultiplier > 0 ? ctx.speedMultiplier : 1
+    this.effective = {
+      ...base,
+      windupTime: Math.max(180, (this.timing?.windupTime ?? base.windupTime) / speed),
+      activeTime: base.activeTime / speed,
+      recoveryTime: base.recoveryTime / speed,
+      cooldown: this.timing?.cooldown ?? base.cooldown,
+      shotTiming: {
+        streamIntervalMs: SERPENT_STREAM.intervalMs / speed,
+        volleyIntervalMs: LANCE_VOLLEY.intervalMs / speed
+      }
+    }
     this.phase = 'windup'
-    this.phaseRemainingMs = this.definition.windupTime
-    this.emittedActiveSpawn = false
+    this.elapsed = 0
   }
 
   Tick(dtMs: number, _ctx: AttackContext): AttackTickResult {
-    if (this.phase === 'idle' || this.phase === 'done') {
-      return { phase: 'done' }
-    }
+    if (this.phase === 'idle' || this.phase === 'done') return { phase: 'done' }
 
-    this.phaseRemainingMs -= dtMs
-    if (this.phaseRemainingMs > 0) {
-      return { phase: this.phase === 'windup' ? 'windup' : this.phase === 'active' ? 'active' : 'recovery' }
+    // Carry fractional frames across boundaries just as motion does. Landing is visual only.
+    this.elapsed += dtMs
+    const next = resolveBossAttackLifecycle(this.elapsed, this.definition)
+    const firstActive = this.phase === 'windup' && next === 'active'
+    this.phase = next === 'landing' ? 'done' : next
+    if (!firstActive) return { phase: this.phase }
+    return {
+      phase: 'active',
+      spawnedHitbox: this.definition.type === 'melee' || this.definition.type === 'dash',
+      spawnedProjectile: this.definition.type === 'projectile',
+      spawnedHazard: this.definition.type === 'hazard' || this.definition.type === 'slam'
     }
-
-    if (this.phase === 'windup') {
-      this.phase = 'active'
-      this.phaseRemainingMs = this.definition.activeTime
-      const firstActive = !this.emittedActiveSpawn
-      this.emittedActiveSpawn = true
-      return {
-        phase: 'active',
-        spawnedHitbox: firstActive && (this.definition.type === 'melee' || this.definition.type === 'dash'),
-        spawnedProjectile: firstActive && this.definition.type === 'projectile',
-        spawnedHazard: firstActive && (this.definition.type === 'hazard' || this.definition.type === 'slam')
-      }
-    }
-
-    if (this.phase === 'active') {
-      this.phase = 'recovery'
-      this.phaseRemainingMs = this.definition.recoveryTime
-      return { phase: 'recovery' }
-    }
-
-    this.phase = 'done'
-    this.phaseRemainingMs = 0
-    return { phase: 'done' }
   }
 
   Exit(_ctx: AttackContext): void {
     this.phase = 'idle'
-    this.phaseRemainingMs = 0
-    this.emittedActiveSpawn = false
+    this.elapsed = 0
   }
 
   CanUse(ctx: AttackContext): boolean {
