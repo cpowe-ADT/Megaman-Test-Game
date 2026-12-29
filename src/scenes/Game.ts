@@ -547,12 +547,12 @@ export class Game extends Phaser.Scene {
     this.activeBossId = selectedBossId
     this.activeStageId = stage.id
     const blueprint = getBossById(selectedBossId)
-    const runtimeDefinitionId =
-      (AUTOMATION.enabled ? params?.get('bossConfig') : null) ??
-      (data as any)?.runtimeBossConfigId ??
-      stage.runtimeBossConfigId
-    const runtimeDefinition = runtimeDefinitionId ? resolveBossDefinition(runtimeDefinitionId) : undefined
-    const bossMaxHp = runtimeDefinition?.maxHP ?? blueprint.baseStats?.maxHp ?? 20
+    const override = AUTOMATION.enabled ? params?.get('bossConfig') : null
+    const runtimeDefinitionId = override ?? (data as any)?.runtimeBossConfigId ?? stage.runtimeBossConfigId
+    const runtimeDefinition = BossController.resolveEncounterDefinition(
+      blueprint, this.progressionSave.difficulty, runtimeDefinitionId ? resolveBossDefinition(runtimeDefinitionId) : undefined, runtimeDefinitionId, override
+    )
+    const bossMaxHp = runtimeDefinition.maxHP
     const bossCodename = runtimeDefinition?.displayName ?? blueprint.codename ?? blueprint.id
     const width = GAME_WIDTH
     const height = GAME_HEIGHT

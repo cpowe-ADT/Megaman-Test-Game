@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { getBossDefinitionById, validateBossDefinition } from '../src/boss/config/index'
+import { BossMotionController } from '../src/bosses/BossMotionController'
 import { BossBase } from '../src/boss/framework/BossBase'
 import type { BossContext, BossDefinition } from '../src/boss/framework/types'
 import {
   BOSS_DEATH_TIMING,
   BOSS_INTRO_TIMING,
+  arenaPulsePosition,
   barFillAt,
   bossDeathTimeline,
   deathBeatAt,
@@ -96,7 +98,8 @@ function traceFight(bossId: string) {
   brain.OnFightStart()
   brain.unlockIntro()
   const rng = xorshift(0x5eed)
-  const distances = [24, 60, 110, 170, 210]
+  // Exercise the overlap between Tide's preferred range (80+) and its special attacks (up to 100).
+  const distances = [24, 60, 90, 110, 170, 210]
   let now = 0
   const run = (frames: number) => {
     for (let frame = 0; frame < frames; frame += 1) {
@@ -148,7 +151,8 @@ test('the trace proves the retired attack never starts in phase two, the retime 
     const authoredWindup = definition.attacks.find((attack) => attack.id === retimedId)!.windupTime
     phaseOne.filter((entry) => entry.id === retimedId).forEach((entry) => assert.equal(entry.windup, authoredWindup))
     const retimedStarts = phaseTwo.filter((entry) => entry.id === retimedId)
-    assert.ok(retimedStarts.length > 0 && retimedStarts.every((entry) => entry.windup === kit[1].retimed[retimedId].windupTime), `${bossId}: retimed wind-up`)
+    const expectedWindup = Math.max(180, kit[1].retimed[retimedId].windupTime! / definition.phases[1].speedMultiplier!)
+    assert.ok(retimedStarts.length > 0 && retimedStarts.every((entry) => entry.windup === expectedWindup), `${bossId}: retimed wind-up`)
     assert.ok(desperation.some((entry) => entry.id === kit[2].added[0]), `${bossId}: desperation fires ${kit[2].added[0]}`)
   })
 })
@@ -232,6 +236,7 @@ test('intro, bar fill, death and desperation beats keep their timings', () => {
   assert.equal(paletteFlashColor(60, [1, 2, 3]), 2)
   assert.equal(paletteFlashColor(5000, [1, 2, 3]), null)
   const shifted = resolveDesperationArena({ kind: 'teleport_anchors', maxActiveHazards: 2, anchorFractions: [0.16, 0.5, 0.84] })
+  assert.equal(new Set(shifted.anchorFractions).size, 3)
   assert.notDeepEqual(shifted.anchorFractions, [0.16, 0.5, 0.84])
   assert.ok(shifted.anchorFractions.every((fraction) => fraction >= 0.08 && fraction <= 0.92))
   assert.equal(resolveDesperationArena({ kind: 'mine_lanes', maxActiveHazards: 3, anchorFractions: [0.22, 0.5, 0.78] }).hazardFractions.length, 5)
@@ -251,4 +256,67 @@ test('the phase panel names the desperation phase and its attack', () => {
   const basalt = BOSS_ROSTER.basalt_titan
   assert.equal(bossPhaseHudText(basalt, 'MAGMA CORE', 'ACTION • TECTONIC RIFT'), 'MAGMA CORE\nRIFT')
   assert.equal(bossPhaseHudText(basalt, 'MAGMA CORE'), 'MAGMA CORE')
+})
+
+test('V12-01/04: a mid-dash phase change resumes on time with the original movement and hit windows', () => {
+  const base = getBossDefinitionById('volt_hopper')!
+  const dash = base.attacks.find((attack) => attack.id === 'impulse_dash')!
+  const profile = getBossAttackCombatProfile('volt_hopper', dash.id)!
+  const motion = new BossMotionController(BOSS_COMBAT_PROFILES.volt_hopper.room)
+  const brain = new BossBase({
+    ...base, introLockMs: 0, attacks: [dash], defense: 0,
+    phases: [
+      { threshold: 1, speedMultiplier: 1.5 },
+      { threshold: 0.9, speedMultiplier: 2, transitionLockMs: 40, attackTiming: { [dash.id]: { windupTime: 900 } } }
+    ]
+  }, {
+    onAttackStarted(attack) {
+      assert.equal(attack.windupTime, 180)
+      assert.equal(attack.activeTime, 120)
+      assert.equal(attack.recoveryTime, dash.recoveryTime / 1.5)
+      motion.beginAttack(0, attack, profile, 200, 100, 210)
+    },
+    onAttackResolved: () => motion.finishAttack()
+  })
+  const tick = (dtMs: number) => brain.TickAI({
+    nowMs: 0, dtMs, bossPosition: { x: 200, y: 210 }, playerPosition: { x: 100, y: 210 },
+    distanceToPlayer: 100, lineOfSight: true, rng: () => 0, phaseIndex: 0, speedMultiplier: 1,
+    thinkTimeMultiplier: 1, bossGrounded: true
+  })
+  const frame = () => motion.update({
+    nowMs: 9999, attackElapsedMs: brain.activeAttackElapsedMs, x: 200, y: 210, velocityX: 0, velocityY: 0,
+    grounded: true, playerX: 100, playerY: 210, groundY: 210, bounds: { minX: 0, maxX: 400 }
+  })
+  brain.OnFightStart()
+  brain.unlockIntro()
+  tick(1)
+  assert.equal(tick(180).state, 'ATTACKING')
+  tick(120)
+  assert.equal(brain.activeAttackLifecycle, 'windup')
+  assert.equal(frame()?.velocityX, 0)
+  brain.ApplyDamage({ amount: Math.ceil(base.maxHP / 4), type: 'normal', source: 'test' })
+  assert.equal(tick(39).transitionLocked, true)
+  assert.equal(tick(1).state, 'ATTACKING')
+  assert.equal(tick(19).firedAttack, undefined)
+  assert.equal(tick(2).firedAttack?.id, dash.id)
+  assert.equal(frame()?.velocityX, -profile.motion.speed!)
+  tick(118)
+  assert.equal(brain.activeAttackLifecycle, 'active')
+  tick(1)
+  assert.equal(brain.activeAttackLifecycle, 'recovery')
+  assert.equal(frame()?.velocityX, 0)
+  tick(147)
+  assert.equal(brain.activeAttackId, undefined)
+  assert.equal(frame(), null)
+})
+
+test('V12-04: pulse bodies stand on the measured floor at any texture height', () => {
+  for (const height of [16, 32]) {
+    for (const kind of ['pillars_rising', 'vents_all_on', 'mines_everywhere'] as const) {
+      const { activeY, warningY } = arenaPulsePosition(211, height, kind)
+      assert.equal(activeY + height / 2, 211)
+      assert.ok(warningY - height / 2 < 211)
+      assert.equal(warningY > activeY, kind === 'pillars_rising')
+    }
+  }
 })

@@ -3,7 +3,11 @@ import assert from 'node:assert/strict'
 import { getBossDefinitionById, validateBossDefinition } from '../src/boss/config/index'
 import { TimedAttackModule } from '../src/boss/framework/AttackModules'
 import type { BossAttackDefinition } from '../src/boss/framework/types'
-import { TUTORIAL_STAGE_ID, getCampaignStage, getRobotMasterStages } from '../src/content/campaign'
+import { resolveEncounterDefinition } from '../src/boss/framework/bossDefinitionMapper'
+import { BossBase } from '../src/boss/framework/BossBase'
+import { getBossById } from '../src/bosses/roster'
+import { rematchConfigId, resolveBossDefinition } from '../src/content/omegaRematch'
+import { FINAL_STAGE_ID, TUTORIAL_STAGE_ID, getCampaignStage, getRobotMasterStages } from '../src/content/campaign'
 
 const gameplayStageIds = [TUTORIAL_STAGE_ID, ...getRobotMasterStages().map((stage) => stage.id)]
 
@@ -62,11 +66,11 @@ test('timed attack modules emit dash and slam execution events', () => {
   const context = {} as any
   const dash = new TimedAttackModule(base)
   dash.Enter(context)
-  assert.equal(dash.Tick(11, context).spawnedHitbox, true)
+  assert.equal(dash.Tick(180, context).spawnedHitbox, true)
 
   const slam = new TimedAttackModule({ ...base, id: 'slam', type: 'slam' })
   slam.Enter(context)
-  assert.equal(slam.Tick(11, context).spawnedHazard, true)
+  assert.equal(slam.Tick(180, context).spawnedHazard, true)
 })
 
 test('Omega phases expose deterministic authored pattern decks', () => {
@@ -79,4 +83,28 @@ test('Omega phases expose deterministic authored pattern decks', () => {
     'directive_volley',
     'lockdown_pulse'
   ])
+})
+
+test('V12-05: scene and brain share one difficulty-scaled max HP for every campaign boss', () => {
+  for (const stageId of [...gameplayStageIds, FINAL_STAGE_ID]) {
+    const stage = getCampaignStage(stageId)
+    const blueprint = getBossById(stage.bossId)
+    const id = stage.runtimeBossConfigId!
+    const base = resolveBossDefinition(id)!
+    const authored = base.maxHP
+    for (const [mode, scale] of [['assist', 0.85], ['normal', 1], ['veteran', 1.25]] as const) {
+      const encounter = resolveEncounterDefinition(blueprint, mode, base, id)
+      const max = Math.round(authored * scale)
+      assert.equal(encounter.maxHP, max, stage.id)
+      assert.deepEqual(new BossBase(encounter).hpSnapshot, { current: max, max })
+      assert.equal(base.maxHP, authored)
+      assert.equal(resolveEncounterDefinition(blueprint, mode, base, id, id), base, 'explicit same-id automation override')
+    }
+  }
+  const warden = getBossById('volt_hopper')
+  const id = rematchConfigId('volt_hopper')
+  const rematch = resolveBossDefinition(id)!
+  assert.equal(resolveEncounterDefinition(warden, 'assist', rematch, id), rematch)
+  const probe = resolveBossDefinition('volt_golem')!
+  assert.equal(resolveEncounterDefinition(warden, 'veteran', probe, 'volt_golem', 'volt_golem'), probe)
 })

@@ -5,7 +5,6 @@ import { toAttackPatternFromDefinition, toBossDefinition } from '../src/boss/fra
 import { BOSS_ROSTER } from '../src/bosses/roster'
 import {
   describeTelegraph,
-  FAN_LINE_COUNT,
   planBossTelegraph,
   telegraphFrameIndex,
   WAVE_MARKER_COUNT,
@@ -62,15 +61,14 @@ test('wave lays a row of floor markers: ahead of the boss for self anchors, cent
   assert.deepEqual(centred.marks.map((mark) => mark.x), [180, 180 - WAVE_MARKER_SPACING_PX, 180 + WAVE_MARKER_SPACING_PX])
 })
 
-test('fan-lines glow at the muzzle and fan lines out along the facing, or at the hero for target anchors', () => {
-  const along = planBossTelegraph(attack('shoot', 'fan-lines', 'self'), geometry)
-  assert.equal(along.marks[0].group, 'charge_glow')
-  assert.equal(along.lines.length, FAN_LINE_COUNT)
-  assert.ok(along.lines.every((line) => line.x1 === 288 && line.y1 === 224 && line.x2 < line.x1), 'lines run west, the facing')
-  const aimed = planBossTelegraph(attack('shoot', 'fan-lines', 'target'), { ...geometry, hero: { x: 180, y: 170 } })
-  const middle = aimed.lines[1]
-  const toHero = Math.atan2(170 - 224, 180 - 288)
-  assert.ok(Math.abs(Math.atan2(middle.y2 - middle.y1, middle.x2 - middle.x1) - toHero) < 1e-9, 'the middle line points at the hero')
+test('a single target-anchored pellet warns along the locked facing even when the hero jumps', () => {
+  const pellet = { ...attack('shoot', 'fan-lines', 'target'), spawns: ['slow_bullet'] }
+  const plan = planBossTelegraph(pellet, { ...geometry, hero: { x: 380, y: 170 } })
+  assert.equal(plan.marks[0].group, 'charge_glow')
+  assert.equal(plan.lines.length, 1)
+  const [line] = plan.lines
+  assert.ok(line.x2 < line.x1)
+  assert.ok(Math.abs(line.y2 - line.y1) < 1e-9)
 })
 
 test('the four frames play once over the wind-up; describeTelegraph reports the drawn frame and time left', () => {

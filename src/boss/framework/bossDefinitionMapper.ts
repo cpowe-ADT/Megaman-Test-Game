@@ -1,6 +1,8 @@
 import { BossBlueprint, AttackPattern } from '../../bosses/types'
 import { BossAttackDefinition, BossDefinition, BossPhaseDefinition } from './types'
 import { BOSS_COMBAT_PROFILES } from '../../bosses/bossCombatProfiles'
+import { scaleBossMaxHp } from '../../progression/difficulty'
+import type { Difficulty } from '../../progression/types'
 import { resolvePhaseKits } from '../phaseKit'
 
 function toAttackType(pattern: AttackPattern): BossAttackDefinition['type'] {
@@ -166,6 +168,22 @@ export function toBossDefinition(blueprint: BossBlueprint): BossDefinition {
     phases,
     attacks
   }
+}
+
+/**
+ * One definition for the bar, scene and brain. Campaign ids match the blueprint, whereas
+ * archive rematches have their own config id and HP. Never mutate a shared roster config.
+ */
+export function resolveEncounterDefinition(
+  blueprint: BossBlueprint,
+  difficulty: Difficulty,
+  definition?: BossDefinition,
+  configId?: string,
+  automationOverride?: string | null
+): BossDefinition {
+  if (definition && (automationOverride != null || configId !== blueprint.id)) return definition
+  const base = definition ?? toBossDefinition(blueprint)
+  return { ...base, maxHP: scaleBossMaxHp(base.maxHP, difficulty) }
 }
 
 export function toAttackPatternFromDefinition(attack: BossAttackDefinition): AttackPattern {

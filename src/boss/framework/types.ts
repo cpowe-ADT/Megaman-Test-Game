@@ -56,6 +56,8 @@ export interface BossAttackDefinition {
   enabled?: boolean
   windupTime: number
   activeTime: number
+  /** Real intervals for this attack, locked with its phase timings on entry. */
+  shotTiming?: { streamIntervalMs: number; volleyIntervalMs: number }
   recoveryTime: number
   cooldown: number
   rangeMin: number

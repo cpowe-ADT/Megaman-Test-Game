@@ -22,7 +22,7 @@ export interface BossTelegraphsHost {
   player?: Phaser.Physics.Arcade.Sprite
   bossTarget?: Phaser.Physics.Arcade.Sprite
   bossBody?: Phaser.Physics.Arcade.Sprite
-  bossController?: { getGroundY(): number }
+  bossController?: { getFloorY(): number }
   bossProjectileController?: { getPendingTelegraphs(): readonly PendingBossTelegraph[] }
 }
 
@@ -71,6 +71,7 @@ export class BossTelegraphs {
         continue
       }
       this.views.set(entry, view)
+      view.startedAt = entry.startedAt
       this.tickView(view, now)
       newest = view
     }
@@ -109,6 +110,7 @@ export class BossTelegraphs {
     const plan = planBossTelegraph(
       {
         state: entry.attack.state,
+        spawnPlan: entry.spawns,
         telegraph: entry.attack.telegraph,
         kind: typeof entry.attackData?.type === 'string' ? entry.attackData.type : undefined
       },
@@ -117,7 +119,7 @@ export class BossTelegraphs {
         muzzle: { x: origin.x + 12 * facing, y: resolveBossMuzzleY(origin.y, body) },
         facing,
         hero: host.player?.active ? { x: host.player.x, y: host.player.y } : null,
-        floorY: host.bossController?.getGroundY() ?? body?.bottom ?? origin.y
+        floorY: host.bossController?.getFloorY() ?? body?.bottom ?? origin.y
       }
     )
     const marks = plan.marks.map((mark) => {
@@ -151,7 +153,11 @@ export class BossTelegraphs {
     if (view.graphics) {
       view.graphics.clear()
       view.graphics.lineStyle(1, FAN_LINE_COLOR, 0.35 + index * 0.15)
-      view.plan.lines.forEach((line) => view.graphics?.lineBetween(line.x1, line.y1, line.x2, line.y2))
+      // A hovering boss carries the muzzle through wind-up. Only the origin moves, never the aim.
+      const muzzle = view.marks.find(({ mark }) => mark.group === 'charge_glow')
+      const dx = muzzle ? muzzle.sprite.x - muzzle.mark.x : 0
+      const dy = muzzle ? muzzle.sprite.y - muzzle.mark.y : 0
+      view.plan.lines.forEach((line) => view.graphics?.lineBetween(line.x1 + dx, line.y1 + dy, line.x2 + dx, line.y2 + dy))
     }
   }
 
