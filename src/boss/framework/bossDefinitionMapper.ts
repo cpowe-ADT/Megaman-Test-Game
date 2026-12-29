@@ -1,3 +1,4 @@
+import { isSignature, SIGNATURES } from '../hazards/signatureSpawners'
 import { BossBlueprint, AttackPattern } from '../../bosses/types'
 import { BossAttackDefinition, BossDefinition, BossPhaseDefinition } from './types'
 import { BOSS_COMBAT_PROFILES } from '../../bosses/bossCombatProfiles'
@@ -29,6 +30,8 @@ function resolveDamageType(blueprint: BossBlueprint): string {
 
 /** An attack's hit damage: its hazards, its shots and (while it is active) its contact hitbox deal this much. */
 export function resolveAttackDamage(pattern: AttackPattern): number {
+  const spawn = pattern.spawns?.[0]
+  if (isSignature(spawn)) return SIGNATURES[spawn].damage
   if (pattern.state === 'dash' || pattern.state === 'special') {
     return 2
   }
@@ -68,16 +71,19 @@ function inferRange(blueprint: BossBlueprint, pattern: AttackPattern): { min: nu
 }
 
 function toAttackDefinition(blueprint: BossBlueprint, attack: AttackPattern): BossAttackDefinition {
-  const range = inferRange(blueprint, attack)
+  const spawn = attack.spawns?.[0]
+  const signature = isSignature(spawn) ? spawn : undefined
+  const range = signature ? { min: 0, max: Number.MAX_SAFE_INTEGER } : inferRange(blueprint, attack)
   const combatProfile =
     BOSS_COMBAT_PROFILES[blueprint.id as keyof typeof BOSS_COMBAT_PROFILES]?.attacks[normalizedId(attack.name)]
   return {
     id: normalizedId(attack.name),
     displayName: attack.name,
-    type: toAttackType(attack),
+    signature,
+    type: signature ? 'hazard' : toAttackType(attack),
     windupTime: attack.telegraph.telegraphMs,
     activeTime: Math.max(80, attack.executeMs),
-    recoveryTime: 220,
+    recoveryTime: signature ? SIGNATURES[signature].opening : 220,
     cooldown: attack.cooldownMs,
     rangeMin: range.min,
     rangeMax: range.max,
@@ -97,7 +103,7 @@ function toAttackDefinition(blueprint: BossBlueprint, attack: AttackPattern): Bo
       warningFx: attack.telegraph.warningFx,
       anchor: attack.telegraph.anchor
     },
-    requirements: {
+    requirements: signature ? undefined : {
       grounded: combatProfile?.requiresGrounded,
       maxActiveHazards:
         attack.state === 'special' || attack.state === 'summon'

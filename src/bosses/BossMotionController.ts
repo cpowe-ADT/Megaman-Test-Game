@@ -1,3 +1,6 @@
+import { createBossHazard, type BossHazard } from '../boss/hazards/hazardSpawners'
+import { BOSS_ROOM_VIEWPORT_WIDTH } from '../content/stageArenaLayout'
+import { BOSS_ROOM_FLOOR_Y } from '../boss/bossRoomLayout'
 import type { BossAttackDefinition } from '../boss/framework/types'
 import type {
   BossAttackCombatProfile,
@@ -51,6 +54,8 @@ export interface BossMotionDebugState {
 }
 
 type ActiveBossAction = {
+  signature?: BossHazard
+  groundY: number
   attack: BossAttackDefinition
   profile: BossAttackCombatProfile
   startedAtMs: number
@@ -89,16 +94,30 @@ export class BossMotionController {
     return this.room.anchorFractions
   }
 
+  get signature(): BossHazard | undefined {
+    return this.active?.signature
+  }
+
   beginAttack(
     nowMs: number,
     attack: BossAttackDefinition,
     profile: BossAttackCombatProfile,
     bossX: number,
     playerX: number,
-    groundY: number
+    groundY: number,
+    aim?: { bounds: BossMotionBounds; playerY: number }
   ): void {
     this.lastGroundY = groundY
+    const { minX, maxX } = aim?.bounds ?? { minX: 0, maxX: BOSS_ROOM_VIEWPORT_WIDTH }
+    const left = (minX + maxX - BOSS_ROOM_VIEWPORT_WIDTH) / 2
+    const signature = attack.signature ? createBossHazard({
+      id: attack.signature, originX: bossX, heroX: playerX, heroY: aim?.playerY,
+      minX: left, maxX: left + BOSS_ROOM_VIEWPORT_WIDTH, facing: signFacing(playerX, bossX),
+      anchorX: resolveBossAnchorX(this.room.anchorFractions, minX, maxX, playerX),
+      floorY: BOSS_ROOM_FLOOR_Y, ceilingY: 0, muzzleY: groundY, damage: attack.hit.damageAmount
+    }) : undefined
     this.active = {
+      signature, groundY,
       attack,
       profile,
       startedAtMs: Math.max(0, nowMs),
@@ -154,6 +173,17 @@ export class BossMotionController {
       phaseChanged,
       motionStarted: false,
       landed
+    }
+
+    const pose = action.signature?.pose?.(elapsed)
+    if (pose) {
+      const motionStarted = !action.motionStarted && (pose.lift > 0 || nextPhase === 'active')
+      if (motionStarted) action.motionStarted = true
+      return {
+        ...output, motionStarted, facing: pose.facing ?? action.facing,
+        setX: pose.x, setY: action.groundY - pose.lift, allowGravity: pose.lift === 0,
+        velocityX: 0, velocityY: 0
+      }
     }
 
     const motion = action.profile.motion

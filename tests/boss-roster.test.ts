@@ -25,9 +25,9 @@ test('Sentinel Rook Guard Shot fires the slow bullet projectile', () => {
   assert.deepEqual(guardShot.spawns, ['slow_bullet'])
 })
 
-// Part 13c (EVAL-P13-006): Craig's first-boss note. Every number below matches the part's Decision
+// Part 13c (EVAL-P13-006): Craig's first-boss note. V12-06 keeps the HP and damage Decision
 // table; every wind-up (including the phase-two retime) stays at or above 300 ms.
-test('Sentinel Rook: the 13c balance pass lands every Decision number', () => {
+test('Sentinel Rook: the 13c health and damage stay put with the marked hop', () => {
   const rook = getBossById(sentinelId)
   assert.equal(rook.baseStats.maxHp, 60)
   assert.equal(rook.baseStats.contactDamage, 1)
@@ -45,8 +45,9 @@ test('Sentinel Rook: the 13c balance pass lands every Decision number', () => {
   const phaseTwo = rook.phases[1]
   assert.equal(phaseTwo.threshold, 0.4)
   assert.equal(phaseTwo.cadenceMultiplier, 1.1)
-  const guardShotRetime = phaseTwo.retimeAttacks?.['Guard Shot']
-  assert.deepEqual(guardShotRetime, { telegraphMs: 300, cooldownMs: 560 })
+  assert.equal(gigaHop.telegraph.telegraphMs, 500)
+  const stompRetime = phaseTwo.retimeAttacks?.['Stomp Shock']
+  assert.deepEqual(stompRetime, { telegraphMs: 300, cooldownMs: 560 })
 
   assert.ok(rook.desperation, 'Rook keeps a desperation phase')
   assert.equal(rook.desperation!.threshold, 0.15)
@@ -55,7 +56,7 @@ test('Sentinel Rook: the 13c balance pass lands every Decision number', () => {
   const windups = [
     gigaHop.telegraph.telegraphMs,
     guardShot.telegraph.telegraphMs,
-    guardShotRetime!.telegraphMs!,
+    stompRetime!.telegraphMs!,
     stompShock.telegraph.telegraphMs,
     rook.desperation!.attack.telegraph.telegraphMs
   ]

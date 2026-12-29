@@ -50,7 +50,7 @@ export class TimedAttackModule implements IAttack {
   Enter(ctx: AttackContext): void {
     const base = this.baseDefinition
     const speed = ctx.speedMultiplier > 0 ? ctx.speedMultiplier : 1
-    this.effective = {
+    this.effective = base.signature ? base : {
       ...base,
       windupTime: Math.max(180, (this.timing?.windupTime ?? base.windupTime) / speed),
       activeTime: base.activeTime / speed,

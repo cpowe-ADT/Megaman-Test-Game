@@ -1,4 +1,6 @@
 import type Phaser from 'phaser'
+import type { BossController } from '../../bosses/BossController'
+import { drawSignatureCues } from './BossTelegraphs'
 import { resolveBossMuzzleY } from '../../boss/framework/BossProjectileController'
 import { HAZARDS_ATLAS } from '../../boss/hazardArt'
 import {
@@ -42,6 +44,9 @@ export interface BossHazardsHost {
   player?: Phaser.Physics.Arcade.Sprite
   bossTarget?: Phaser.Physics.Arcade.Sprite
   bossBody?: Phaser.Physics.Arcade.Sprite
+  bossController?: Pick<BossController, 'activeSignature'>
+  activeBossRoom?: { x: number; width: number }
+  hazards?: Phaser.Physics.Arcade.StaticGroup
 }
 
 interface HazardView {
@@ -54,6 +59,7 @@ interface HazardView {
   zones: Array<Phaser.GameObjects.Zone | undefined>
   solids: Array<Phaser.GameObjects.Zone | undefined>
   markers: Array<Phaser.GameObjects.Sprite | undefined>
+  cues?: Phaser.GameObjects.Graphics
   field?: Phaser.GameObjects.Graphics
   last: HazardFrame | null
 }
@@ -73,11 +79,13 @@ export class BossHazards {
   private views: HazardView[] = []
   private clockMs = 0
   private serial = 0
+  private muted = new Set<Phaser.Physics.Arcade.StaticBody>()
 
   constructor(private readonly host: BossHazardsHost) {}
 
   /** A new run of the scene: the old objects went with the old display list and physics world. */
   reset(): void {
+    this.muted.clear()
     this.views = []
     this.recent.length = 0
     this.clockMs = 0
@@ -87,7 +95,12 @@ export class BossHazards {
 
   spawn(spec: HazardSpec, attack: string): void {
     if (!this.group) this.reset()
-    const hazard = createBossHazard(spec)
+    const locked = this.host.bossController?.activeSignature?.hazard
+    const hazard = locked?.id === spec.id ? locked : createBossHazard(spec)
+    if (hazard.pose) {
+      this.clear()
+      this.muteRoom()
+    }
     const view: HazardView = { serial: (this.serial += 1), hazard, attack, floorY: spec.floorY, startedAt: this.clockMs, sprites: [], zones: [], solids: [], markers: [], last: null }
     this.views.push(view)
     this.recent.push({ id: hazard.id, attack, serial: view.serial, atMs: Math.round(this.clockMs) })
@@ -100,13 +113,34 @@ export class BossHazards {
     this.clockMs += Math.max(0, deltaMs)
     let pullX = 0
     this.views = this.views.filter((view) => {
-      const frame = this.tick(view, this.clockMs - view.startedAt)
+      // Game updates hazards immediately before TickAI with the same delta. A break drops the snapshot.
+      const signature = this.host.bossController?.activeSignature
+      if (view.hazard.pose && signature?.hazard !== view.hazard) {
+        this.destroyView(view)
+        return false
+      }
+      if (view.hazard.pose) this.muteRoom()
+      const elapsed = view.hazard.pose && signature ? signature.elapsedMs + deltaMs : this.clockMs - view.startedAt
+      const frame = this.tick(view, elapsed)
       pullX += frame.pullX
       if (frame.done) this.destroyView(view)
       return !frame.done
     })
     const player = this.host.player
     if (pullX !== 0 && player?.active) player.x += (pullX * Math.max(0, deltaMs)) / 1000
+  }
+
+  // The stage owns body.enable (vent and rail timers). Mask only overlap checks, including new
+  // desperation pulses, so each timer is still at the right point when the opening ends.
+  private muteRoom(): void {
+    const room = this.host.activeBossRoom
+    if (!room) return
+    for (const object of this.host.hazards?.getChildren() ?? []) {
+      const body = object.body as Phaser.Physics.Arcade.StaticBody | null
+      if (!body || body.center.x < room.x || body.center.x > room.x + room.width || body.checkCollision.none) continue
+      body.checkCollision.none = true
+      this.muted.add(body)
+    }
   }
 
   countActive(): number {
@@ -159,6 +193,16 @@ export class BossHazards {
     const frame = view.hazard.sample(elapsedMs, this.env())
     view.last = frame
     const art = BOSS_HAZARD_ART[view.hazard.id]
+    if (view.hazard.pose) {
+      view.cues ??= this.host.add.graphics().setDepth(HAZARD_DEPTH + 1)
+      drawSignatureCues(view.cues, frame.pieces, elapsedMs)
+    }
+    for (let i = frame.pieces.length; i < view.sprites.length; i++) {
+      view.sprites[i].setVisible(false)
+      this.placeZone(view, view.zones, i, this.group, null, true)
+      this.placeZone(view, view.solids, i, this.solids, null, false)
+      this.placeMarker(view, i, null, elapsedMs)
+    }
     frame.pieces.forEach((entry, index) => {
       const sprite =
         view.sprites[index] ?? (view.sprites[index] = this.host.add.sprite(entry.x, entry.y, SHEET_KEYS[art.sheet], hazardArtFrame(art, 0)).setDepth(HAZARD_DEPTH))
@@ -169,7 +213,8 @@ export class BossHazards {
         .setAlpha(entry.alpha)
         .setScale(entry.scale)
         .setFlipX(entry.flipX)
-        .setVisible(entry.visible)
+        .setVisible(entry.visible && entry.cue !== 'safe' && entry.cue !== 'dark')
+      if (entry.size) sprite.setDisplaySize(entry.size.width, entry.size.height)
       this.placeZone(view, view.zones, index, this.group, hazardBodyRect(entry), true)
       this.placeZone(view, view.solids, index, this.solids, hazardSolidRect(entry), false)
       this.placeMarker(view, index, entry.visible && entry.marker ? entry.x : null, elapsedMs)
@@ -238,6 +283,13 @@ export class BossHazards {
     view.solids.forEach((zone) => zone?.destroy())
     view.markers.forEach((marker) => marker?.destroy())
     view.field?.destroy()
+    view.cues?.destroy()
+    if (view.hazard.pose) {
+      for (const body of this.muted) {
+        if (body.gameObject) body.checkCollision.none = false
+      }
+      this.muted.clear()
+    }
   }
 }
 

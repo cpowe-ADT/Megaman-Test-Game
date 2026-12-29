@@ -32,8 +32,8 @@ test('roster runtime configs preserve attack spawn identity and phase unlocks', 
   assert.equal(pyro.attacks.find((attack) => attack.id === 'serpent_stream')?.params?.spawns, 'flame_cone')
   assert.equal(tide.attacks.find((attack) => attack.id === 'riptide_crash')?.type, 'hazard')
   assert.equal(glacier.attacks.find((attack) => attack.id === 'glacier_slide')?.type, 'dash')
-  assert.deepEqual(pyro.phases[0].unlockAttacks, ['serpent_stream', 'blaze_lob'])
-  assert.deepEqual(pyro.phases[1].unlockAttacks, ['ignition_dash'])
+  assert.deepEqual(pyro.phases[0].unlockAttacks, ['ignition_dash', 'blaze_lob'])
+  assert.deepEqual(pyro.phases[1].unlockAttacks, ['serpent_stream'])
 })
 
 test('boss definition validation rejects malformed timing, ranges, phase thresholds, and unlocks', () => {
