@@ -301,6 +301,9 @@ async function checkSignature(page, dir, bossId) {
     if (!track.id) {
       delete controller.update
       window.stageDebug.setPlayerX(scene.activeBossRoom.x + 72)
+      // The worst start is the landing frame itself, when the drawn boss still lags its body.
+      controller.y -= 60
+      controller.body.setVelocityY(300)
     }
     for (let frame = 0; frame < 1500; frame += 1) {
       if (!track.id) controller.bossBrain.attackController.sinceSignature = 9
@@ -321,7 +324,7 @@ async function checkSignature(page, dir, bossId) {
       const pose = controller.sprite.texture.key
       if (!track.poses.includes(pose)) track.poses.push(pose)
       const ground = controller.getDebugState().ground
-      if (track.warnedFrames + track.liveFrames > 3 && ground.grounded) track.maxGroundGap = Math.max(track.maxGroundGap, Math.abs(ground.feetToBodyGap))
+      if (ground.grounded) track.maxGroundGap = Math.max(track.maxGroundGap, Math.abs(ground.feetToBodyGap))
       if (goal === 'live' && track.liveFrames === 6) return track
     }
     return track
